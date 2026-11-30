@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
 import { HeroCanvasBackground } from '@/components/ui/HeroCanvasBackground';
-import { ArrowRight, Mail, ShieldCheck, Lock, Loader2 } from 'lucide-react';
+import { ArrowRight, Mail, ShieldCheck, Lock, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginContent() {
   const searchParams = useSearchParams();
@@ -16,8 +16,10 @@ export default function LoginContent() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
 
   const getErrorMessage = (err: string | null) => {
     if (!err) return null;
@@ -33,9 +35,10 @@ export default function LoginContent() {
     return `Sign in error (${err}). Please check your credentials and try again.`;
   };
 
-  const errorMessage = getErrorMessage(errorParam);
+  const errorMessage = inlineError || getErrorMessage(errorParam);
 
   const handleGoogleSignIn = () => {
+    setInlineError(null);
     setLoading(true);
     signIn('google', { callbackUrl });
   };
@@ -43,13 +46,26 @@ export default function LoginContent() {
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || password.length < 6) return;
+    setInlineError(null);
     setLoading(true);
-    await signIn('credentials', {
-      email: email.trim().toLowerCase(),
-      password,
-      name: name.trim() || email.split('@')[0],
-      callbackUrl,
-    });
+    try {
+      const res = await signIn('credentials', {
+        email: email.trim().toLowerCase(),
+        password,
+        name: name.trim() || email.split('@')[0],
+        redirect: false,
+        callbackUrl,
+      });
+      if (res?.error) {
+        setInlineError(getErrorMessage(res.error));
+        setLoading(false);
+        return;
+      }
+      window.location.href = res?.url || callbackUrl;
+    } catch {
+      setInlineError('Network error while signing in. Please try again.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -121,18 +137,27 @@ export default function LoginContent() {
             <label className="text-[11px] font-bold text-[#1A202C] block">Password (min 6 characters)</label>
             <div className="relative">
               <input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 id="login-password"
                 name="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 minLength={6}
                 required
                 suppressHydrationWarning
-                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0D5771] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-[#1A202C] outline-none transition-all pl-9"
+                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0D5771] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-[#1A202C] outline-none transition-all pl-9 pr-10"
               />
               <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3 top-3" />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-2.5 p-0.5 text-[#64748B] hover:text-[#0D5771] cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 

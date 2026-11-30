@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
-import { ArrowRight, Mail, Lock, Loader2 } from 'lucide-react';
+import { ArrowRight, Mail, Lock, Loader2, Eye, EyeOff } from 'lucide-react';
 import { SUPPORTED_CURRENCIES, CurrencyCode } from '@/core/blueprint-schema';
 
 export interface WizardSummaryData {
@@ -23,7 +23,9 @@ interface AuthGateProps {
 export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const businessName = wizardSummary?.businessName || 'My Business';
   const category = wizardSummary?.category || 'Service Business';
@@ -46,13 +48,26 @@ export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || password.length < 6) return;
+    setErrorMsg(null);
     setLoading(true);
-    await signIn('credentials', {
-      email: email.trim().toLowerCase(),
-      password,
-      name: businessName || email.split('@')[0],
-      callbackUrl: targetUrl,
-    });
+    try {
+      const res = await signIn('credentials', {
+        email: email.trim().toLowerCase(),
+        password,
+        name: businessName || email.split('@')[0],
+        redirect: false,
+        callbackUrl: targetUrl,
+      });
+      if (res?.error) {
+        setErrorMsg('Invalid email or password (or this email uses Google Sign-In).');
+        setLoading(false);
+        return;
+      }
+      window.location.href = res?.url || targetUrl;
+    } catch {
+      setErrorMsg('Sign-in failed. Please try again.');
+      setLoading(false);
+    }
   };
 
   const handleGoogleSignIn = () => {
@@ -156,18 +171,30 @@ export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
           </div>
           <div className="relative">
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               id="authgate-password"
               name="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Create a password (min 6 chars)"
               minLength={6}
               required
-              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0D5771] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-[#1A202C] outline-none transition-all pl-9"
+              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0D5771] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-[#1A202C] outline-none transition-all pl-9 pr-10"
             />
             <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3 top-3" />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-2.5 top-2.5 p-0.5 text-[#64748B] hover:text-[#0D5771] cursor-pointer"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
+          {errorMsg && (
+            <p className="text-[11px] text-rose-600 font-semibold text-left">{errorMsg}</p>
+          )}
           <button
             type="submit"
             disabled={loading || !email.trim() || password.length < 6}
