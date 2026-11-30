@@ -58,21 +58,21 @@ const MUTATE_IDEMPOTENT_ANNOTATIONS: McpToolAnnotations = {
   readOnlyHint: false,
   destructiveHint: false,
   idempotentHint: true,
-  openWorldHint: false,
+  openWorldHint: true,
 };
 
 const MUTATE_NON_IDEMPOTENT_ANNOTATIONS: McpToolAnnotations = {
   readOnlyHint: false,
-  destructiveHint: false,
+  destructiveHint: true,
   idempotentHint: false,
-  openWorldHint: false,
+  openWorldHint: true,
 };
 
 const DESTRUCTIVE_ANNOTATIONS: McpToolAnnotations = {
   readOnlyHint: false,
   destructiveHint: true,
   idempotentHint: true,
-  openWorldHint: false,
+  openWorldHint: true,
 };
 
 export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
@@ -121,7 +121,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'update_business_profile',
     description:
       'Partial-update the business identity and primary Hero headline/bio (name, headline <h1>, bio hero subheadline, city, country, currency, email, instagramHandle). Omitted fields remain unchanged; never invents unrequested prices. For heroBadge, CTA button text, or section headings (servicesHeading, portfolioHeading, enquiryHeading), use customize_template_copy.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -145,7 +145,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'customize_template_copy',
     description:
       'Partial-update template labels, badges, CTA buttons, and section headings (heroBadge, primaryCta, submitButtonText, servicesHeading, portfolioHeading, enquiryHeading, etc.) without resetting omitted fields. For the main Hero headline (<h1>), hero bio, business name, or city, use update_business_profile.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -170,7 +170,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'customize_template_design',
     description:
       'Partial-update brand palette colors, button corners/icons/colors, fonts, hero/services layouts, and device-isolated spacing/grid overrides ("all", "mobile", "tablet", or "desktop"), plus optional style-only customCss on existing template selectors. Decision rule for markup/CSS: use customCss here only for styling existing elements (padding, shadows, @media tweaks); use inject_slot to place small HTML/SVG widgets in 12 fixed template anchors; use upsert_custom_section to add a full standalone page section.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -341,7 +341,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'inject_slot',
     description:
       'Inject, replace, or clear (clear=true) sanitized HTML/SVG inside one of 12 fixed anchors in the template engine (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer), with optional scoped CSS appended cleanly. Decision rule: use inject_slot for icons, ribbons, badges, announcements, and footers inside existing page areas; use upsert_custom_section for full standalone sections; use customize_template_design.customCss for style-only rules. Never invent fake city names or unverified claims (use profile.city from get_site_blueprint).',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -371,7 +371,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'configure_seo',
     description:
       'Partial-update SSR search engine metadata (metaTitle, metaDescription, keywords, canonicalUrl, ogImageUrl, noIndex) and Schema.org LocalBusiness/Service JSON-LD structured data. Omitted fields remain unchanged; pass empty strings to clear optional URLs or text fields.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -576,7 +576,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'configure_whatsapp',
     description: 'Partial-update WhatsApp booking phone number, pre-filled enquiry template, or floating chat widget settings. Omitted fields remain unchanged.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
