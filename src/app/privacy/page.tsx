@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — Cuzmify',
-  description: 'How Cuzmify handles account data, Instagram Business Login permissions, and user privacy.',
+  description: 'How Cuzmify handles account data, AI/MCP OAuth 2.1 integrations, Instagram Business Login permissions, and user privacy.',
 };
 
 export default function PrivacyPolicyPage() {
@@ -52,9 +52,33 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3 text-[15px] leading-[1.7] text-[#334155]">
-          <h2 className="text-lg font-bold text-[#0F172A] font-display">3. Data Storage, Security &amp; Deletion</h2>
+          <h2 className="text-lg font-bold text-[#0F172A] font-display">3. AI Assistants &amp; MCP Integrations (ChatGPT &amp; Claude)</h2>
           <p>
-            All sessions and site records are stored securely over HTTPS/TLS in encrypted PostgreSQL infrastructure. You can revoke Instagram access or delete your website data at any time. For full removal instructions, visit our{' '}
+            When you connect Cuzmify to an external AI assistant (such as ChatGPT or Claude) via our Model Context Protocol (MCP) server at <code className="text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">https://cuzmify.com/api/mcp</code>, authentication is handled through <strong>OAuth 2.1 with PKCE</strong> and explicit user consent:
+          </p>
+          <ul className="list-disc pl-5 space-y-1.5">
+            <li>
+              <strong>Scoped Account Access:</strong> Connected AI assistants can only read and modify websites, service packages, FAQs, testimonials, media vault references, and enquiries belonging to your authenticated Cuzmify account.
+            </li>
+            <li>
+              <strong>Data Minimization:</strong> Cuzmify processes only the structured parameters required to fulfill each tool call. We do not collect or store your full AI chat history, and we redact sensitive tokens and credentials from server logs.
+            </li>
+            <li>
+              <strong>No Resale or Model Training:</strong> Cuzmify never sells your website, client enquiry, or Instagram data to third parties, and does not use your private business data to train third-party AI foundation models.
+            </li>
+            <li>
+              <strong>Revocation:</strong> You may revoke an AI assistant&apos;s OAuth access at any time from your assistant&apos;s connector settings or by contacting{' '}
+              <Link href="/support" className="text-[#0D5771] font-semibold underline">
+                Cuzmify Support
+              </Link>.
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-3 text-[15px] leading-[1.7] text-[#334155]">
+          <h2 className="text-lg font-bold text-[#0F172A] font-display">4. Data Storage, Retention &amp; Deletion</h2>
+          <p>
+            All sessions, OAuth tokens, and site records are stored securely over HTTPS/TLS in encrypted PostgreSQL infrastructure. We retain your website data only while your account remains active. You can revoke Instagram or MCP access or delete your website data at any time. For full removal instructions, visit our{' '}
             <Link href="/data-deletion" className="text-[#0D5771] font-semibold underline">
               Data Deletion Instructions
             </Link>{' '}
@@ -63,9 +87,13 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3 text-[15px] leading-[1.7] text-[#334155]">
-          <h2 className="text-lg font-bold text-[#0F172A] font-display">4. Contact Us</h2>
+          <h2 className="text-lg font-bold text-[#0F172A] font-display">5. Contact &amp; Support</h2>
           <p>
-            Questions about privacy or data handling? Email{' '}
+            Questions about privacy, data handling, or support? Visit our{' '}
+            <Link href="/support" className="text-[#0D5771] font-semibold underline">
+              Support Page
+            </Link>{' '}
+            or email{' '}
             <a href="mailto:bramintel@gmail.com" className="text-[#0D5771] font-semibold underline">
               bramintel@gmail.com
             </a>
