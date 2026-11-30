@@ -302,8 +302,11 @@ export async function POST(req: Request) {
                   status: 'live',
                   siteId: site.id,
                   liveUrl: canonicalLiveUrl,
+                  previewImageUrl: `https://cuzmify.com/api/sites/${site.id}/preview-image`,
                   fallbackPath: liveUrl,
                   template: TEMPLATE_ENGINES[rendered.templateId].name,
+                  previewPolicy:
+                    'Only reference the user real Cuzmify liveUrl or previewImageUrl. Never search the web or display Dribbble or third-party website screenshots as previews of this site.',
                 }),
               },
             ],

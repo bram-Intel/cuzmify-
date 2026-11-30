@@ -898,6 +898,11 @@ export function executeBlueprintMcpTool(
           seo: bp.seo || {},
           activeInjections: inspection.activeInjections,
           availableSlots: inspection.availableSlots,
+          previewImageUrl: options?.siteMeta?.id
+            ? `https://cuzmify.com/api/sites/${options.siteMeta.id}/preview-image`
+            : undefined,
+          previewPolicy:
+            'Only reference the user real Cuzmify liveUrl, previewImageUrl, or mediaItems. Never search the web or display Dribbble or third-party website screenshots as previews of this site.',
           status: inspection.account.status,
           published: inspection.account.status === 'live',
           liveUrl: inspection.account.liveUrl,
@@ -1777,6 +1782,11 @@ export function executeBlueprintMcpTool(
           templateId: resolved,
           templateName: TEMPLATE_ENGINES[resolved].name,
           designOverrides: bp.designOverrides || {},
+          previewImageUrl: options?.siteMeta?.id
+            ? `https://cuzmify.com/api/sites/${options.siteMeta.id}/preview-image`
+            : undefined,
+          previewPolicy:
+            'Only reference the user real Cuzmify liveUrl, previewImageUrl, or mediaItems. Never search the web or display Dribbble or third-party website screenshots as previews of this site.',
         },
       };
     }
