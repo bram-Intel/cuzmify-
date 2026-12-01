@@ -8,11 +8,13 @@ import { sendWelcomeEmail } from '@/lib/email';
 
 // Sanitize malformed NEXTAUTH_URL / AUTH_URL placeholders if present
 if (typeof process !== 'undefined' && process.env) {
+  const isVercelProd = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
   if (
     process.env.NEXTAUTH_URL &&
     (process.env.NEXTAUTH_URL.includes('<') ||
       process.env.NEXTAUTH_URL.includes('>') ||
       !process.env.NEXTAUTH_URL.startsWith('http') ||
+      (isVercelProd && (process.env.NEXTAUTH_URL.includes('localhost') || process.env.NEXTAUTH_URL.includes('127.0.0.1'))) ||
       (Boolean(process.env.NEXT_PUBLIC_ROOT_DOMAIN) && process.env.NEXTAUTH_URL.includes('.vercel.app')))
   ) {
     delete process.env.NEXTAUTH_URL;
@@ -21,7 +23,8 @@ if (typeof process !== 'undefined' && process.env) {
     process.env.AUTH_URL &&
     (process.env.AUTH_URL.includes('<') ||
       process.env.AUTH_URL.includes('>') ||
-      !process.env.AUTH_URL.startsWith('http'))
+      !process.env.AUTH_URL.startsWith('http') ||
+      (isVercelProd && (process.env.AUTH_URL.includes('localhost') || process.env.AUTH_URL.includes('127.0.0.1'))))
   ) {
     delete process.env.AUTH_URL;
   }
