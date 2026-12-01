@@ -43,6 +43,53 @@ function EditorShellInner() {
     activeModuleModal,
     setActiveModuleModal,
   } = useEditor();
+
+  const [liveSiteUrl, setLiveSiteUrl] = useState<string | null>(null);
+
+  const resolveLiveSiteHref = (opts: {
+    subdomain?: string | null;
+    customDomain?: string | null;
+    domainVerified?: boolean;
+    liveUrl?: string | null;
+  }): string | null => {
+    if (opts.customDomain && opts.domainVerified) {
+      return `https://${opts.customDomain}`;
+    }
+    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
+    if (opts.subdomain && rootDomain) {
+      return `https://${opts.subdomain}.${rootDomain}`;
+    }
+    return opts.liveUrl || (opts.subdomain ? `/s/${opts.subdomain}` : null);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!projectId || projectId === 'proj_default') {
+      setLiveSiteUrl(null);
+      return;
+    }
+    fetch(`/api/sites?mode=studio&siteId=${encodeURIComponent(projectId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.site) return;
+        if (data.site.status === 'live') {
+          setLiveSiteUrl(
+            resolveLiveSiteHref({
+              subdomain: data.site.subdomain,
+              customDomain: data.site.customDomain,
+              domainVerified: data.site.domainVerified,
+              liveUrl: data.site.liveUrl,
+            })
+          );
+        } else {
+          setLiveSiteUrl(null);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
   const [showPublish, setShowPublish] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
@@ -130,6 +177,7 @@ function EditorShellInner() {
         throw new Error('Failed to publish website');
       }
       service.saveToLocalStorage(projectId);
+      setLiveSiteUrl(resolveLiveSiteHref({ subdomain: cleanSubdomain, liveUrl: publicUrl }));
     }
 
     setIsPublishing(false);
@@ -147,6 +195,7 @@ function EditorShellInner() {
         <TopBar
           onPublish={() => setShowPublish(true)}
           isPublishing={isPublishing}
+          liveUrl={liveSiteUrl}
           isRightPanelOpen={isRightPanelOpen}
           onToggleRightPanel={() => setIsRightPanelOpen(!isRightPanelOpen)}
         />

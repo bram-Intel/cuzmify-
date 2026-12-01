@@ -18,7 +18,7 @@ import {
   PanelLeft,
   PanelRight,
   Layers,
-  Sliders,
+  ExternalLink,
   ChevronLeft,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
@@ -32,6 +32,7 @@ import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
 interface TopBarProps {
   onPublish: () => void;
   isPublishing: boolean;
+  liveUrl?: string | null;
   isRightPanelOpen?: boolean;
   onToggleRightPanel?: () => void;
 }
@@ -83,6 +84,7 @@ function SaveIndicator() {
 export function TopBar({
   onPublish,
   isPublishing,
+  liveUrl,
   isRightPanelOpen = true,
   onToggleRightPanel,
 }: TopBarProps) {
@@ -290,17 +292,21 @@ export function TopBar({
         </div>
       </div>
 
-      {/* ─── RIGHT: Setup, Save, Preview & Publish ─── */}
+      {/* ─── RIGHT: View Live, Save, Preview & Publish ─── */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => setActiveModuleModal('media')}
-          className="hidden lg:flex px-3 py-1.5 rounded-xl text-xs font-semibold items-center gap-1.5 bg-[#0D5771]/8 hover:bg-[#0D5771]/15 text-[#0D5771] border border-[#0D5771]/20 transition-all cursor-pointer"
-          title="Manage Instagram Photos, Services, WhatsApp & Custom Domain"
-        >
-          <Sliders className="w-3.5 h-3.5 text-[#0D5771]" />
-          <span>Content &amp; Domain</span>
-        </button>
+        {liveUrl && (
+          <a
+            href={liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden lg:flex px-3 py-1.5 rounded-xl text-xs font-semibold items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-all cursor-pointer whitespace-nowrap"
+            title="Open your live published website in a new tab"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>View Live</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
 
         <button
           type="button"
