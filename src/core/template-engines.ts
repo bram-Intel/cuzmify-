@@ -301,10 +301,18 @@ function buildDesignOverrideCss(templateId: TemplateEngineId, bp: BusinessBluepr
     ? scopeCssToTemplate(sanitizedCustomCss, `[data-cuzmify-template="${templateId}"]`)
     : '';
 
+  const sharedSectionLayoutCss = [
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonial-card{margin:0;padding:22px;border-radius:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-list{display:flex;flex-direction:column;gap:12px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-item{padding:18px 20px;border-radius:16px;}`,
+  ].join('\n');
+
   return [
     varsCss,
     fontOverrideCss,
     radiusCss,
+    sharedSectionLayoutCss,
     baseDeviceCss,
     mobileCss ? `@media (max-width:767px){${mobileCss}}` : '',
     tabletCss ? `@media (min-width:768px) and (max-width:1023px){${tabletCss}}` : '',
@@ -565,11 +573,11 @@ function renderSharedTestimonialsSection(bp: BusinessBlueprint, isDark: boolean)
   return `<section id="testimonials" data-cuzmify-type="testimonials" style="padding:52px 0;border-top:1px solid ${border};">
     <div style="max-width:1080px;margin:0 auto;padding:0 20px;box-sizing:border-box;">
       <h2 data-cuzmify-field="testimonials-heading" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0 0 24px;">${escapeHtml(heading)}</h2>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
+      <div class="cz-testimonials-grid">
         ${indexed
           .slice(0, 6)
           .map(
-            ({ item: t, rawIdx }) => `<blockquote data-cuzmify-target-id="${escapeHtml(t.id || '')}" data-cuzmify-item-index="${rawIdx}" style="margin:0;padding:22px;border-radius:18px;border:1px solid ${border};background:${cardBg};display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+            ({ item: t, rawIdx }) => `<blockquote class="cz-testimonial-card" data-cuzmify-target-id="${escapeHtml(t.id || '')}" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${cardBg};">
               <p data-cuzmify-field="testimonial-quote" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:14px;line-height:1.65;">“${escapeHtml(t.quote)}”</p>
               <footer data-cuzmify-field="testimonial-client" data-cuzmify-item-index="${rawIdx}" style="font-size:12px;font-weight:700;color:${muted};">— ${escapeHtml(t.clientName)}${t.roleOrEvent ? ` • ${escapeHtml(t.roleOrEvent)}` : ''}</footer>
             </blockquote>`
@@ -592,11 +600,11 @@ function renderSharedFaqSection(bp: BusinessBlueprint, isDark: boolean): string 
   return `<section id="faq" data-cuzmify-type="faq" style="padding:52px 0;border-top:1px solid ${border};">
     <div style="max-width:820px;margin:0 auto;padding:0 20px;box-sizing:border-box;">
       <h2 data-cuzmify-field="faq-heading" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0 0 22px;">${escapeHtml(heading)}</h2>
-      <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="cz-faq-list">
         ${indexed
           .slice(0, 10)
           .map(
-            ({ item: f, rawIdx }) => `<div data-cuzmify-target-id="${escapeHtml(f.id || '')}" data-cuzmify-item-index="${rawIdx}" style="padding:18px 20px;border-radius:16px;border:1px solid ${border};background:${cardBg};">
+            ({ item: f, rawIdx }) => `<div class="cz-faq-item" data-cuzmify-target-id="${escapeHtml(f.id || '')}" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${cardBg};">
               <h3 data-cuzmify-field="faq-question" data-cuzmify-item-index="${rawIdx}" style="margin:0 0 6px;font-size:15px;font-weight:700;">${escapeHtml(f.question)}</h3>
               <p data-cuzmify-field="faq-answer" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:13px;line-height:1.6;color:${muted};">${escapeHtml(f.answer)}</p>
             </div>`
