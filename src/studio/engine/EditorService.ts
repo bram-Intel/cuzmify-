@@ -1830,10 +1830,55 @@ export class EditorService {
       'cuzmify-testimonials': 'testimonials',
     };
 
+    if (blockId === 'cuzmify-cta') {
+      const bp = this.blueprintManager.getBlueprint();
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      const existing = bp.customSections || [];
+      if (!existing.some((s) => s.id === 'closing-cta')) {
+        bp.customSections = [
+          ...existing,
+          {
+            id: 'closing-cta',
+            eyebrow: 'Ready When You Are',
+            title: 'Reserve Your Session Today',
+            subtitle: 'Have a specific date or custom request in mind? Message us directly on WhatsApp.',
+            layout: 'banner_cta',
+            ctaText: 'Book via WhatsApp',
+            ctaHref: '#booking',
+          },
+        ];
+      }
+      bp.updatedAt = new Date().toISOString();
+      this.syncCanvasWithBlueprint(bp);
+      this.blueprintListeners.forEach((fn) => fn(bp));
+      this.recordSnapshot('Added Closing Call-to-Action', 'block_insert');
+      this.notifyChange();
+      return;
+    }
+
     const sectionKey = BUILTIN_BLOCK_MAP[blockId];
     if (sectionKey) {
       const bp = this.blueprintManager.getBlueprint();
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sectionKey]: true };
+
+      if (blockId === 'cuzmify-services' && (!bp.modules.services.items || bp.modules.services.items.length === 0)) {
+        bp.modules.services = {
+          ...bp.modules.services,
+          enabled: true,
+          items: [
+            {
+              id: 'srv_starter_1',
+              name: 'Signature Session',
+              description: 'Tailored consultation and full-service session customized to your goals.',
+              price: 25000,
+              priceMode: 'fixed',
+              durationMinutes: 60,
+              locationType: 'in_studio',
+              enabled: true,
+            },
+          ],
+        };
+      }
 
       if (blockId === 'cuzmify-testimonials' && (!bp.testimonials || bp.testimonials.length === 0)) {
         bp.testimonials = [
