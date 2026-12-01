@@ -581,14 +581,19 @@ export class GrapesAdapter implements EditorAdapter {
     const wrapper = this.editor.getWrapper();
     if (!wrapper) return [];
 
-    let candidateChildren: any[] = wrapper.components()?.models || [];
+    const topChildren: any[] = wrapper.components()?.models || [];
+    const candidateChildren: any[] = [];
 
-    // If the entire page was wrapped inside a single root container, unwrap to find child sections
-    if (candidateChildren.length === 1) {
-      const singleChild = candidateChildren[0];
-      const nestedChildren = singleChild.components?.()?.models || [];
-      if (nestedChildren.length > 1) {
-        candidateChildren = nestedChildren;
+    // Unwrap any non-section root shell <div>/<main> containers so sections inside and outside shells are all preserved
+    for (const child of topChildren) {
+      const childTag = (child.get?.('tagName') || '').toLowerCase();
+      const childAttrs = child.get?.('attributes') || {};
+      const hasSectionMarker = Boolean(childAttrs['data-cuzmify-type'] || childAttrs['id']);
+      const nestedChildren: any[] = child.components?.()?.models || [];
+      if (!hasSectionMarker && (childTag === '' || childTag === 'div' || childTag === 'main') && nestedChildren.length > 1) {
+        candidateChildren.push(...nestedChildren);
+      } else {
+        candidateChildren.push(child);
       }
     }
 
@@ -797,9 +802,22 @@ export class GrapesAdapter implements EditorAdapter {
     const wrapper = this.editor.getWrapper();
 
     if (wrapper) {
-      wrapper.append(content as any);
-      const children = wrapper.components()?.models || [];
-      const addedComp = children[children.length - 1];
+      // If the template uses a single root shell container, append inside it so all sections share the same flow
+      const topChildren: any[] = wrapper.components()?.models || [];
+      let targetParent: any = wrapper;
+      if (topChildren.length === 1) {
+        const rootShell = topChildren[0];
+        const rootTag = (rootShell.get?.('tagName') || '').toLowerCase();
+        const rootAttrs = rootShell.get?.('attributes') || {};
+        const isShell = !rootAttrs['data-cuzmify-type'] && !rootAttrs['id'] && (rootTag === '' || rootTag === 'div' || rootTag === 'main');
+        if (isShell && (rootShell.components?.()?.models || []).length > 0) {
+          targetParent = rootShell;
+        }
+      }
+
+      const added = targetParent.append(content as any);
+      const children = targetParent.components()?.models || [];
+      const addedComp = Array.isArray(added) ? added[0] : added || children[children.length - 1];
       if (addedComp) {
         this.editor.select(addedComp);
         try {
@@ -809,8 +827,10 @@ export class GrapesAdapter implements EditorAdapter {
           // ignore
         }
       }
+      this.editor.trigger('cuzmify:change');
     } else {
       this.editor.addComponents(content as any);
+      this.editor.trigger('cuzmify:change');
     }
   }
 

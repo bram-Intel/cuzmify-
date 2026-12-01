@@ -30,7 +30,7 @@ import { AIPanel } from './ai/AIPanel';
 import { BLOCK_HTML_MAP } from './engine/BlockRegistry';
 
 const TABS: { id: PanelTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'add', label: 'AI & Add', icon: <Sparkles className="w-3.5 h-3.5" /> },
+  { id: 'add', label: 'AI', icon: <Sparkles className="w-3.5 h-3.5" /> },
   { id: 'pages', label: 'Sections', icon: <Layers className="w-3.5 h-3.5" /> },
   { id: 'modules', label: 'Business', icon: <Puzzle className="w-3.5 h-3.5" /> },
 ];
@@ -292,24 +292,7 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
   );
 }
 
-function AddTab({ service }: { service: ReturnType<typeof useEditor>['service'] }) {
-  const handleDragStart = (blockId: string, e: React.DragEvent) => {
-    const rawHtml = BLOCK_HTML_MAP[blockId];
-    if (rawHtml) {
-      e.dataTransfer.setData('text/html', rawHtml);
-      e.dataTransfer.setData('text/plain', rawHtml);
-    }
-  };
-
-  const handleAddBlock = (blockId: string) => {
-    if (!service) return;
-    if (typeof service.addBlock === 'function') {
-      service.addBlock(blockId);
-    } else {
-      (service as any).adapter?.addBlock?.(blockId);
-    }
-  };
-
+function AddTab() {
   return (
     <div className="space-y-4 w-full max-w-full overflow-hidden">
       <div className="space-y-2">
@@ -322,40 +305,6 @@ function AddTab({ service }: { service: ReturnType<typeof useEditor>['service'] 
           </span>
         </div>
         <AIPanel />
-      </div>
-
-      <div className="h-px bg-slate-200" />
-
-      <div className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
-            Add Section Blocks
-          </span>
-          <span className="text-[10px] text-slate-400">Click or drag</span>
-        </div>
-
-        <div className="space-y-2">
-          {SECTION_BLOCKS.map((block) => (
-            <div
-              key={block.id}
-              onClick={() => handleAddBlock(block.id)}
-              draggable
-              onDragStart={(e) => handleDragStart(block.id, e)}
-              className="group flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#0D5771]/60 transition-all cursor-pointer hover:shadow-sm"
-            >
-              <div className={`p-2 rounded-lg ${block.bg} border border-slate-200/80 shrink-0`}>
-                {block.icon}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-[#0F172A] group-hover:text-[#0D5771] transition-colors">
-                  {block.label}
-                </p>
-                <p className="text-[11px] text-slate-500 leading-snug truncate">{block.desc}</p>
-              </div>
-              <Plus className="w-4 h-4 text-slate-400 group-hover:text-[#0D5771] shrink-0" />
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -506,7 +455,7 @@ export function LeftPanel() {
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
-        {leftPanelTab === 'add' && <AddTab service={service} />}
+        {leftPanelTab === 'add' && <AddTab />}
         {leftPanelTab === 'pages' && <SectionsTab service={service} />}
         {leftPanelTab === 'modules' && <BusinessSetupTab />}
       </div>
