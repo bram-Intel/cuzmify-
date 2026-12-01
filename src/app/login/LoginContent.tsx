@@ -134,7 +134,12 @@ export default function LoginContent() {
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#1A202C] block">Password (min 6 characters)</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-bold text-[#1A202C] block">Password (min 6 characters)</label>
+              <Link href="/forgot-password" className="text-[11px] font-semibold text-[#0D5771] hover:underline">
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}

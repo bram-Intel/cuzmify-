@@ -74,8 +74,8 @@ export default async function DataDeletionPage({
           </div>
           <p className="text-sm text-[#475569]">
             Email{' '}
-            <a href="mailto:bramintel@gmail.com" className="text-[#0D5771] font-semibold underline">
-              bramintel@gmail.com
+            <a href="mailto:hello@cuzmify.com" className="text-[#0D5771] font-semibold underline">
+              hello@cuzmify.com
             </a>{' '}
             from your registered email address with subject <strong>Delete My Cuzmify Account</strong> and we will erase your account record within 48 hours.
           </p>

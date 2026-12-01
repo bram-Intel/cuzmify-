@@ -30,8 +30,8 @@ export default function SupportPage() {
           <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 space-y-2">
             <p className="text-sm font-semibold text-[#0F172A]">
               Email Support:{' '}
-              <a href="mailto:bramintel@gmail.com" className="text-[#0D5771] underline">
-                bramintel@gmail.com
+              <a href="mailto:hello@cuzmify.com" className="text-[#0D5771] underline">
+                hello@cuzmify.com
               </a>
             </p>
             <p className="text-xs text-[#64748B]">

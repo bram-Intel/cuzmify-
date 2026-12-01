@@ -4,6 +4,7 @@ import Credentials from 'next-auth/providers/credentials';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import { prisma } from '@/lib/prisma';
 import { hashPassword, verifyPassword } from '@/lib/password';
+import { sendWelcomeEmail } from '@/lib/email';
 
 // Sanitize malformed NEXTAUTH_URL / AUTH_URL placeholders if present
 if (typeof process !== 'undefined' && process.env) {
@@ -115,6 +116,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
         });
 
+        void sendWelcomeEmail(created.email, created.name).catch((err) => {
+          console.error('[auth] Welcome email failed:', err);
+        });
+
         return {
           id: created.id,
           name: created.name,
@@ -139,6 +144,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.id = token.id as string;
       }
       return session;
+    },
+  },
+  events: {
+    async createUser({ user }) {
+      if (user.email) {
+        void sendWelcomeEmail(user.email, user.name).catch((err) => {
+          console.error('[auth] OAuth welcome email failed:', err);
+        });
+      }
     },
   },
   pages: {

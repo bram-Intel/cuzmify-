@@ -94,8 +94,8 @@ export default function PrivacyPolicyPage() {
               Support Page
             </Link>{' '}
             or email{' '}
-            <a href="mailto:bramintel@gmail.com" className="text-[#0D5771] font-semibold underline">
-              bramintel@gmail.com
+            <a href="mailto:hello@cuzmify.com" className="text-[#0D5771] font-semibold underline">
+              hello@cuzmify.com
             </a>
             .
           </p>
