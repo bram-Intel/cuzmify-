@@ -737,7 +737,7 @@ export function ModuleConfigModal() {
                           </span>
                         )}
                         <span>•</span>
-                        <span className="capitalize">{srv.locationType.replace('_', ' ')}</span>
+                        <span className="capitalize">{(srv.locationType || 'on_site').replace('_', ' ')}</span>
                       </div>
                       </div>
                     </div>
