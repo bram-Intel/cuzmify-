@@ -1822,6 +1822,44 @@ export class EditorService {
   }
 
   addBlock(blockId: string): void {
+    const BUILTIN_BLOCK_MAP: Record<string, keyof NonNullable<BusinessBlueprint['sectionVisibility']>> = {
+      'cuzmify-hero': 'hero',
+      'cuzmify-gallery': 'portfolio',
+      'cuzmify-services': 'services',
+      'cuzmify-booking': 'booking',
+      'cuzmify-testimonials': 'testimonials',
+    };
+
+    const sectionKey = BUILTIN_BLOCK_MAP[blockId];
+    if (sectionKey) {
+      const bp = this.blueprintManager.getBlueprint();
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sectionKey]: true };
+
+      if (blockId === 'cuzmify-testimonials' && (!bp.testimonials || bp.testimonials.length === 0)) {
+        bp.testimonials = [
+          {
+            id: 'test_starter_1',
+            clientName: 'Amara O.',
+            roleOrEvent: 'Verified Client',
+            quote: 'Seamless booking from start to finish and exceptional attention to detail. Highly recommended.',
+          },
+          {
+            id: 'test_starter_2',
+            clientName: 'Tunde A.',
+            roleOrEvent: 'Repeat Client',
+            quote: 'Polished, reliable, and truly elevated quality. Exceeded every expectation.',
+          },
+        ];
+      }
+
+      bp.updatedAt = new Date().toISOString();
+      this.syncCanvasWithBlueprint(bp);
+      this.blueprintListeners.forEach((fn) => fn(bp));
+      this.recordSnapshot(`Added ${sectionKey} section`, 'block_insert');
+      this.notifyChange();
+      return;
+    }
+
     this.hasCustomCanvasBlocks = true;
     this.adapter.addBlock(blockId);
     this.recordSnapshot(`Added ${blockId}`, 'block_insert');
