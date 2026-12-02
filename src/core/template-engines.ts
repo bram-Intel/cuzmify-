@@ -303,9 +303,24 @@ function buildDesignOverrideCss(templateId: TemplateEngineId, bp: BusinessBluepr
 
   const sharedSectionLayoutCss = [
     `[data-cuzmify-template="${templateId}"] .cz-testimonials-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-grid.cz-testimonials-carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding-bottom:10px;-webkit-overflow-scrolling:touch;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-grid.cz-testimonials-carousel .cz-testimonial-card{flex:0 0 min(85%,360px);scroll-snap-align:start;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-marquee{overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-track{display:flex;gap:16px;width:max-content;animation:czTestiMarquee 28s linear infinite;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-marquee:hover .cz-testimonials-track{animation-play-state:paused;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-track .cz-testimonial-card{flex:0 0 340px;width:340px;max-width:82vw;}`,
+    `@keyframes czTestiMarquee{0%{transform:translate3d(0,0,0);}100%{transform:translate3d(-50%,0,0);}}`,
+    `@media (prefers-reduced-motion:reduce){[data-cuzmify-template="${templateId}"] .cz-testimonials-marquee{overflow-x:auto;-webkit-mask-image:none;mask-image:none;}[data-cuzmify-template="${templateId}"] .cz-testimonials-track{animation:none;}}`,
     `[data-cuzmify-template="${templateId}"] .cz-testimonial-card{margin:0;padding:22px;border-radius:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;}`,
     `[data-cuzmify-template="${templateId}"] .cz-faq-list{display:flex;flex-direction:column;gap:12px;}`,
-    `[data-cuzmify-template="${templateId}"] .cz-faq-item{padding:18px 20px;border-radius:16px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-item{padding:16px 20px;border-radius:16px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:700;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-summary::-webkit-details-marker{display:none;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-item[open] .cz-faq-chevron{transform:rotate(180deg);}`,
+    `[data-cuzmify-template="${templateId}"] .cz-faq-chevron{transition:transform 0.2s ease;opacity:0.65;flex-shrink:0;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-product-card{border-radius:18px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;}`,
+    `[data-cuzmify-template="${templateId}"] .gallery-grid img,[data-cuzmify-template="${templateId}"] .gallery-grid video{cursor:pointer;}`,
   ].join('\n');
 
   return [
@@ -570,20 +585,31 @@ function renderSharedTestimonialsSection(bp: BusinessBlueprint, isDark: boolean)
   const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
   const cardBg = isDark ? 'var(--cz-noir-card, #141418)' : 'var(--cz-surface, #FFFFFF)';
   const muted = isDark ? '#A1A1AA' : '#57534E';
+  const layout = bp.designOverrides?.testimonialsLayout || 'grid';
+  const items = indexed.slice(0, 6);
+
+  const renderCard = ({ item: t, rawIdx }: { item: (typeof items)[number]['item']; rawIdx: number }, isClone = false) =>
+    `<blockquote class="cz-testimonial-card"${isClone ? ' aria-hidden="true"' : ` data-cuzmify-target-id="${escapeHtml(t.id || '')}" data-cuzmify-item-index="${rawIdx}"`} style="border:1px solid ${border};background:${cardBg};">
+      <p${isClone ? '' : ` data-cuzmify-field="testimonial-quote" data-cuzmify-item-index="${rawIdx}"`} style="margin:0;font-size:14px;line-height:1.65;">“${escapeHtml(t.quote)}”</p>
+      <footer${isClone ? '' : ` data-cuzmify-field="testimonial-client" data-cuzmify-item-index="${rawIdx}"`} style="font-size:12px;font-weight:700;color:${muted};">— ${escapeHtml(t.clientName)}${t.roleOrEvent ? ` • ${escapeHtml(t.roleOrEvent)}` : ''}</footer>
+    </blockquote>`;
+
+  const bodyHtml =
+    layout === 'marquee'
+      ? `<div class="cz-testimonials-marquee">
+          <div class="cz-testimonials-track">
+            ${items.map((entry) => renderCard(entry, false)).join('')}
+            ${items.map((entry) => renderCard(entry, true)).join('')}
+          </div>
+        </div>`
+      : `<div class="cz-testimonials-grid${layout === 'carousel' ? ' cz-testimonials-carousel' : ''}">
+          ${items.map((entry) => renderCard(entry, false)).join('')}
+        </div>`;
+
   return `<section id="testimonials" data-cuzmify-type="testimonials" style="padding:52px 0;border-top:1px solid ${border};">
     <div style="max-width:1080px;margin:0 auto;padding:0 20px;box-sizing:border-box;">
       <h2 data-cuzmify-field="testimonials-heading" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0 0 24px;">${escapeHtml(heading)}</h2>
-      <div class="cz-testimonials-grid">
-        ${indexed
-          .slice(0, 6)
-          .map(
-            ({ item: t, rawIdx }) => `<blockquote class="cz-testimonial-card" data-cuzmify-target-id="${escapeHtml(t.id || '')}" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${cardBg};">
-              <p data-cuzmify-field="testimonial-quote" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:14px;line-height:1.65;">“${escapeHtml(t.quote)}”</p>
-              <footer data-cuzmify-field="testimonial-client" data-cuzmify-item-index="${rawIdx}" style="font-size:12px;font-weight:700;color:${muted};">— ${escapeHtml(t.clientName)}${t.roleOrEvent ? ` • ${escapeHtml(t.roleOrEvent)}` : ''}</footer>
-            </blockquote>`
-          )
-          .join('')}
-      </div>
+      ${bodyHtml}
     </div>
   </section>`;
 }
@@ -604,11 +630,72 @@ function renderSharedFaqSection(bp: BusinessBlueprint, isDark: boolean): string 
         ${indexed
           .slice(0, 10)
           .map(
-            ({ item: f, rawIdx }) => `<div class="cz-faq-item" data-cuzmify-target-id="${escapeHtml(f.id || '')}" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${cardBg};">
-              <h3 data-cuzmify-field="faq-question" data-cuzmify-item-index="${rawIdx}" style="margin:0 0 6px;font-size:15px;font-weight:700;">${escapeHtml(f.question)}</h3>
-              <p data-cuzmify-field="faq-answer" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:13px;line-height:1.6;color:${muted};">${escapeHtml(f.answer)}</p>
-            </div>`
+            ({ item: f, rawIdx }, idx) => `<details class="cz-faq-item"${idx === 0 ? ' open' : ''} data-cuzmify-target-id="${escapeHtml(f.id || '')}" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${cardBg};">
+              <summary class="cz-faq-summary" data-cuzmify-field="faq-question" data-cuzmify-item-index="${rawIdx}">
+                <span>${escapeHtml(f.question)}</span>
+                <span class="cz-faq-chevron" aria-hidden="true">▾</span>
+              </summary>
+              <p data-cuzmify-field="faq-answer" data-cuzmify-item-index="${rawIdx}" style="margin:10px 0 0;font-size:13px;line-height:1.6;color:${muted};">${escapeHtml(f.answer)}</p>
+            </details>`
           )
+          .join('')}
+      </div>
+    </div>
+  </section>`;
+}
+
+function renderSharedProductsSection(
+  bp: BusinessBlueprint,
+  templateId: TemplateEngineId,
+  currencySymbol: string
+): string {
+  const items = (bp.modules.products?.items || []).filter((p) => Boolean(p?.name?.trim()));
+  if (items.length === 0 || !isSectionVisible(bp, 'products')) return '';
+
+  const isDark = templateId === 'noir-showcase';
+  const accent = isDark ? 'var(--cz-noir-accent)' : templateId === 'modern-studio' ? 'var(--cz-ms-primary)' : 'var(--cz-accent)';
+  const border = isDark ? 'rgba(255,255,255,0.1)' : templateId === 'modern-studio' ? 'var(--cz-ms-border)' : 'var(--cz-border)';
+  const cardBg = isDark ? 'var(--cz-noir-card, #141418)' : templateId === 'modern-studio' ? 'var(--cz-ms-card, #FFFFFF)' : 'var(--cz-surface, #FFFFFF)';
+  const muted = isDark ? '#A1A1AA' : '#57534E';
+  const containerCls = isDark ? 'cz-nr-container' : templateId === 'modern-studio' ? 'cz-ms-container' : 'cz-ea-container';
+  const headingCls = isDark ? 'cz-nr-display' : templateId === 'modern-studio' ? 'cz-ms-heading' : 'cz-ea-serif';
+  const waPhone = (bp.modules.whatsapp?.phoneNumber || '').replace(/[^\d]/g, '');
+
+  return `<section id="products" data-cuzmify-type="products" style="padding:52px 0;border-top:1px solid ${border};">
+    <div class="${containerCls}">
+      <div style="margin-bottom:24px;">
+        <span data-cuzmify-field="products-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">Shop &amp; Products</span>
+        <h2 data-cuzmify-field="products-heading" class="${headingCls}" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0;">Featured Products</h2>
+      </div>
+      <div class="cz-products-grid">
+        ${items
+          .slice(0, 12)
+          .map((p, idx) => {
+            const priceLabel = `${currencySymbol}${Number(p.price || 0).toLocaleString()}`;
+            const orderText = `Hello ${bp.profile.name || 'Studio'}, I would like to order ${p.name} (${priceLabel}).`;
+            const href = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(orderText)}` : '#booking';
+            const targetAttr = waPhone ? ' target="_blank" rel="noopener noreferrer"' : '';
+            const safeImg =
+              p.imageUrl && /^(https?:\/\/|\/|data:image\/)/i.test(p.imageUrl.trim())
+                ? p.imageUrl.trim()
+                : '';
+            return `<article class="cz-product-card" data-cuzmify-target-id="${escapeHtml(p.id || '')}" data-cuzmify-item-index="${idx}" style="border:1px solid ${border};background:${cardBg};">
+              ${safeImg ? `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;" />` : ''}
+              <div style="padding:18px;display:flex;flex-direction:column;gap:8px;flex:1;justify-content:space-between;">
+                <div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                    <h3 style="margin:0;font-size:16px;font-weight:700;">${escapeHtml(p.name)}</h3>
+                    <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid ${border};color:${p.inStock === false ? '#EF4444' : accent};white-space:nowrap;">${p.inStock === false ? 'Out of Stock' : 'In Stock'}</span>
+                  </div>
+                  ${p.description ? `<p style="margin:0;font-size:13px;line-height:1.5;color:${muted};">${escapeHtml(p.description)}</p>` : ''}
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid ${border};">
+                  <strong style="font-size:15px;color:${accent};">${escapeHtml(priceLabel)}</strong>
+                  <a href="${escapeHtml(href)}"${targetAttr} data-cuzmify-action="whatsapp:order" data-cuzmify-item-id="${escapeHtml(p.id || '')}" style="padding:8px 14px;border-radius:999px;background:${accent};color:${isDark ? '#09090B' : '#FFFFFF'};font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;">${p.inStock === false ? 'Enquire' : 'Order via WhatsApp'}</a>
+                </div>
+              </div>
+            </article>`;
+          })
           .join('')}
       </div>
     </div>
@@ -1104,6 +1191,7 @@ function renderEditorialAtelier(bp: BusinessBlueprint, niche: NicheBlueprint, si
     {
       hero: heroSectionHtml,
       services: servicesHtml,
+      products: renderSharedProductsSection(bp, 'editorial-atelier', currencySymbol),
       portfolio: galleryHtml,
       custom: renderSharedCustomSections(bp, 'editorial-atelier'),
       testimonials: renderSharedTestimonialsSection(bp, false),
@@ -1111,7 +1199,7 @@ function renderEditorialAtelier(bp: BusinessBlueprint, niche: NicheBlueprint, si
       booking: bookingSectionHtml,
     },
     activeOv?.sectionOrder,
-    ['hero', 'services', 'portfolio', 'custom', 'testimonials', 'faq', 'booking']
+    ['hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking']
   );
 
   const navbarHtml = isSectionVisible(bp, 'navbar')
@@ -1291,13 +1379,14 @@ function renderNoirShowcase(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
       hero: heroSectionHtml,
       portfolio: galleryHtml,
       services: servicesHtml,
+      products: renderSharedProductsSection(bp, 'noir-showcase', currencySymbol),
       custom: renderSharedCustomSections(bp, 'noir-showcase'),
       testimonials: renderSharedTestimonialsSection(bp, true),
       faq: renderSharedFaqSection(bp, true),
       booking: bookingSectionHtml,
     },
     activeOv?.sectionOrder,
-    ['hero', 'portfolio', 'services', 'custom', 'testimonials', 'faq', 'booking']
+    ['hero', 'portfolio', 'services', 'products', 'custom', 'testimonials', 'faq', 'booking']
   );
 
   const navbarHtml = isSectionVisible(bp, 'navbar')
@@ -1490,6 +1579,7 @@ function renderModernStudio(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
     {
       hero: heroSectionHtml,
       services: servicesHtml,
+      products: renderSharedProductsSection(bp, 'modern-studio', currencySymbol),
       portfolio: galleryHtml,
       custom: renderSharedCustomSections(bp, 'modern-studio'),
       testimonials: renderSharedTestimonialsSection(bp, false),
@@ -1497,7 +1587,7 @@ function renderModernStudio(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
       booking: bookingSectionHtml,
     },
     activeOv?.sectionOrder,
-    ['hero', 'services', 'portfolio', 'custom', 'testimonials', 'faq', 'booking']
+    ['hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking']
   );
 
   const navbarHtml = isSectionVisible(bp, 'navbar')
@@ -1580,10 +1670,36 @@ function applyTemplateSlotInjections(
   wrapSection('booking', 'booking_above', 'booking_below');
 
   const footer = renderSlotHtml(bp, 'footer', 6000, templateId);
-  if (footer) {
-    const lastDivIdx = out.lastIndexOf('</div>');
-    if (lastDivIdx !== -1) {
+  const lastDivIdx = out.lastIndexOf('</div>');
+  if (lastDivIdx !== -1) {
+    if (footer) {
       out = `${out.slice(0, lastDivIdx)}\n  <footer data-cuzmify-type="footer" data-cuzmify-slot="footer">${footer}</footer>\n${out.slice(lastDivIdx)}`;
+    } else {
+      const igHandle = (bp.profile?.instagramHandle || bp.profile?.instagram || '').replace(/^@/, '').trim();
+      const email = (bp.profile?.email || '').trim();
+      const loc = [bp.profile?.city, bp.profile?.country].filter(Boolean).join(', ');
+      const isDark = templateId === 'noir-showcase';
+      const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
+      const muted = isDark ? '#A1A1AA' : '#64748B';
+      const accent = isDark ? 'var(--cz-noir-accent)' : templateId === 'modern-studio' ? 'var(--cz-ms-primary)' : 'var(--cz-accent)';
+      const links = [
+        igHandle
+          ? `<a href="https://instagram.com/${escapeHtml(igHandle)}" target="_blank" rel="noopener noreferrer" style="color:${accent};text-decoration:none;font-weight:600;">@${escapeHtml(igHandle)}</a>`
+          : '',
+        email
+          ? `<a href="mailto:${escapeHtml(email)}" style="color:${accent};text-decoration:none;font-weight:600;">${escapeHtml(email)}</a>`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('<span style="opacity:0.4;">•</span>');
+
+      if (links || loc) {
+        const defaultFooterHtml = `<div style="max-width:1080px;margin:0 auto;padding:24px 20px;border-top:1px solid ${border};display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:${muted};">
+          <span><strong>${escapeHtml(bp.profile?.name || 'Studio')}</strong>${loc ? ` • ${escapeHtml(loc)}` : ''}</span>
+          ${links ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${links}</div>` : ''}
+        </div>`;
+        out = `${out.slice(0, lastDivIdx)}\n  <footer data-cuzmify-type="footer" data-cuzmify-slot="footer">${defaultFooterHtml}</footer>\n${out.slice(lastDivIdx)}`;
+      }
     }
   }
 

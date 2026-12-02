@@ -1,7 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { buildCustomerToVendorWhatsAppUrl } from '@/lib/enquiry-utils';
+
+interface LightboxMediaItem {
+  src: string;
+  alt: string;
+  isVideo: boolean;
+}
 
 /**
  * Lightweight (<2KB) delegated client runtime mounted on live published sites (`/s/[domain]`).
@@ -20,9 +26,49 @@ export function PublicEnquiryRuntime({
   businessName: string;
   whatsappPhone?: string | null;
 }) {
+  const [lightboxItems, setLightboxItems] = useState<LightboxMediaItem[]>([]);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (lightboxIdx === null) return;
+      if (e.key === 'Escape') setLightboxIdx(null);
+      else if (e.key === 'ArrowRight' && lightboxItems.length > 1) {
+        setLightboxIdx((prev) => (prev === null ? null : (prev + 1) % lightboxItems.length));
+      } else if (e.key === 'ArrowLeft' && lightboxItems.length > 1) {
+        setLightboxIdx((prev) => (prev === null ? null : (prev - 1 + lightboxItems.length) % lightboxItems.length));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIdx, lightboxItems.length]);
+
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest?.('[data-select-service]') as HTMLElement | null;
+      const el = e.target as HTMLElement | null;
+      const galleryMedia = el?.closest?.('[data-cuzmify-img-role="gallery"]') as HTMLImageElement | HTMLVideoElement | null;
+      if (galleryMedia && !galleryMedia.closest('a')) {
+        const allNodes = Array.from(
+          document.querySelectorAll<HTMLImageElement | HTMLVideoElement>('[data-cuzmify-img-role="gallery"]')
+        );
+        const items: LightboxMediaItem[] = allNodes
+          .map((node) => ({
+            src: node.currentSrc || node.getAttribute('src') || '',
+            alt: node.getAttribute('alt') || businessName || 'Portfolio item',
+            isVideo: node.tagName.toLowerCase() === 'video' || node.getAttribute('data-cuzmify-media-kind') === 'video',
+          }))
+          .filter((item) => Boolean(item.src));
+        const clickedSrc = galleryMedia.currentSrc || galleryMedia.getAttribute('src') || '';
+        const idx = Math.max(0, items.findIndex((i) => i.src === clickedSrc));
+        if (items.length > 0) {
+          e.preventDefault();
+          setLightboxItems(items);
+          setLightboxIdx(idx);
+          return;
+        }
+      }
+
+      const target = el?.closest?.('[data-select-service]') as HTMLElement | null;
       if (!target) return;
       const serviceVal = target.getAttribute('data-select-service');
       if (!serviceVal) return;
@@ -123,5 +169,77 @@ export function PublicEnquiryRuntime({
     };
   }, [siteId, domain, businessName, whatsappPhone]);
 
-  return null;
+  if (lightboxIdx === null || !lightboxItems[lightboxIdx]) {
+    return null;
+  }
+
+  const active = lightboxItems[lightboxIdx];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Portfolio media viewer"
+      onClick={() => setLightboxIdx(null)}
+      className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
+    >
+      <button
+        type="button"
+        onClick={() => setLightboxIdx(null)}
+        aria-label="Close viewer"
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-xl font-bold flex items-center justify-center cursor-pointer"
+      >
+        ×
+      </button>
+
+      {lightboxItems.length > 1 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxIdx((lightboxIdx - 1 + lightboxItems.length) % lightboxItems.length);
+          }}
+          aria-label="Previous item"
+          className="absolute left-3 sm:left-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center cursor-pointer"
+        >
+          ‹
+        </button>
+      )}
+
+      <div onClick={(e) => e.stopPropagation()} className="max-w-4xl max-h-[85vh] flex flex-col items-center gap-3">
+        {active.isVideo ? (
+          <video
+            src={active.src}
+            controls
+            autoPlay
+            playsInline
+            className="max-h-[75vh] max-w-full rounded-xl shadow-2xl bg-black"
+          />
+        ) : (
+          <img
+            src={active.src}
+            alt={active.alt}
+            className="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl"
+          />
+        )}
+        <p className="text-xs sm:text-sm text-white/80 text-center max-w-xl">
+          {active.alt} {lightboxItems.length > 1 ? `(${lightboxIdx + 1}/${lightboxItems.length})` : ''}
+        </p>
+      </div>
+
+      {lightboxItems.length > 1 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxIdx((lightboxIdx + 1) % lightboxItems.length);
+          }}
+          aria-label="Next item"
+          className="absolute right-3 sm:right-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center cursor-pointer"
+        >
+          ›
+        </button>
+      )}
+    </div>
+  );
 }

@@ -196,6 +196,7 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   buttonRadius?: 'pill' | 'rounded' | 'sharp';
   fontMood?: 'editorial_serif' | 'modern_sans' | 'bold_display';
   servicesLayout?: 'editorial_list' | 'card_grid' | 'compact_menu';
+  testimonialsLayout?: 'grid' | 'carousel' | 'marquee';
   sectionOrder?: string[];
   submitButtonIcon?: 'auto' | 'whatsapp' | 'sparkles' | 'calendar' | 'none';
   submitButtonColor?: string;
