@@ -1826,8 +1826,10 @@ export class EditorService {
       'cuzmify-hero': 'hero',
       'cuzmify-gallery': 'portfolio',
       'cuzmify-services': 'services',
+      'cuzmify-products': 'products',
       'cuzmify-booking': 'booking',
       'cuzmify-testimonials': 'testimonials',
+      'cuzmify-faq': 'faq',
     };
 
     if (blockId === 'cuzmify-cta') {
@@ -1893,6 +1895,38 @@ export class EditorService {
             clientName: 'Tunde A.',
             roleOrEvent: 'Repeat Client',
             quote: 'Polished, reliable, and truly elevated quality. Exceeded every expectation.',
+          },
+        ];
+      }
+
+      if (blockId === 'cuzmify-products' && (!bp.modules.products?.items || bp.modules.products.items.length === 0)) {
+        bp.modules.products = {
+          enabled: true,
+          currency: bp.modules.products?.currency || bp.profile.currency || 'NGN',
+          items: [
+            {
+              id: 'prod_starter_1',
+              name: 'Signature Care Kit',
+              description: 'Curated essentials packaged for pickup or fast delivery.',
+              price: 15000,
+              inStock: true,
+              enabled: true,
+            },
+          ],
+        };
+      }
+
+      if (blockId === 'cuzmify-faq' && (!bp.faqs || bp.faqs.length === 0)) {
+        bp.faqs = [
+          {
+            id: 'faq_starter_1',
+            question: 'How far in advance should I book?',
+            answer: 'We recommend booking at least 48 hours ahead to lock in your preferred date and time.',
+          },
+          {
+            id: 'faq_starter_2',
+            question: 'How do payments and confirmations work?',
+            answer: 'Send your enquiry via WhatsApp and we will confirm availability and next steps immediately.',
           },
         ];
       }

@@ -23,6 +23,7 @@ import {
   Instagram,
   Scissors,
   Store,
+  HelpCircle,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
 import type { PanelTab } from './engine/EditorContext';
@@ -77,6 +78,20 @@ const SECTION_BLOCKS = [
     desc: 'Final booking prompt at the bottom of your site',
     icon: <Zap className="w-4 h-4 text-[#0D5771]" />,
     bg: 'bg-teal-50',
+  },
+  {
+    id: 'cuzmify-products',
+    label: 'Products & Shop',
+    desc: 'Featured products with stock badge & WhatsApp order',
+    icon: <Store className="w-4 h-4 text-indigo-600" />,
+    bg: 'bg-indigo-50',
+  },
+  {
+    id: 'cuzmify-faq',
+    label: 'FAQ Accordion',
+    desc: 'Collapsible answers to common client questions',
+    icon: <HelpCircle className="w-4 h-4 text-emerald-600" />,
+    bg: 'bg-emerald-50',
   },
 ];
 
