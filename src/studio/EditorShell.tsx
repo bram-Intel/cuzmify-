@@ -9,6 +9,7 @@ import {
   Scissors,
   Store,
   Globe,
+  Layers,
 } from 'lucide-react';
 import { TopBar } from './TopBar';
 import { LeftPanel } from './LeftPanel';
@@ -16,6 +17,7 @@ import { RightPanel } from './RightPanel';
 import { BottomBar } from './BottomBar';
 import { MobilePreviewPane } from './MobilePreviewPane';
 import { MobileStudioRuntime } from './MobileStudioRuntime';
+import { MobileSectionsSheet } from './MobileSectionsSheet';
 import { PublishModal } from './publish/PublishModal';
 import { StudioInfrastructureHub } from './modules/StudioInfrastructureHub';
 import { useEditor } from './engine/EditorContext';
@@ -45,6 +47,7 @@ function EditorShellInner() {
   } = useEditor();
 
   const [liveSiteUrl, setLiveSiteUrl] = useState<string | null>(null);
+  const [showMobileSections, setShowMobileSections] = useState(false);
 
   const resolveLiveSiteHref = (opts: {
     subdomain?: string | null;
@@ -325,6 +328,24 @@ function EditorShellInner() {
           </button>
         </nav>
       )}
+
+      {/* Floating Mobile Sections Pill (<1024px) */}
+      {!isPreviewMode && !activeModuleModal && !showPublish && !showMobileSections && (
+        <button
+          type="button"
+          onClick={() => setShowMobileSections(true)}
+          className="lg:hidden fixed bottom-20 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
+          aria-label="Open page sections manager"
+        >
+          <Layers className="w-3.5 h-3.5 text-[#0D5771]" />
+          <span>Sections</span>
+        </button>
+      )}
+
+      <MobileSectionsSheet
+        isOpen={showMobileSections}
+        onClose={() => setShowMobileSections(false)}
+      />
 
       {/* Full-Screen Studio Infrastructure Hub */}
       {activeModuleModal && (

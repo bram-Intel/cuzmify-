@@ -1821,6 +1821,35 @@ export class EditorService {
     this.adapter.deselectAll();
   }
 
+  reorderBlueprintSections(nextOrder: string[]): void {
+    const bp = this.blueprintManager.getBlueprint();
+    const tplId = bp.templateId || 'editorial-atelier';
+    const prevScoped = bp.templateDesignOverrides?.[tplId] || bp.designOverrides || {};
+    bp.designOverrides = { ...prevScoped, sectionOrder: nextOrder };
+    bp.templateDesignOverrides = {
+      ...(bp.templateDesignOverrides || {}),
+      [tplId]: { ...prevScoped, sectionOrder: nextOrder },
+    };
+    bp.updatedAt = new Date().toISOString();
+    this.syncCanvasWithBlueprint(bp);
+    this.blueprintListeners.forEach((fn) => fn(bp));
+    this.recordSnapshot('Reordered sections', 'section_reorder');
+    this.notifyChange();
+  }
+
+  setSectionVisible(sectionKey: string, visible: boolean): void {
+    const bp = this.blueprintManager.getBlueprint();
+    bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sectionKey]: visible };
+    if (!visible && sectionKey === 'custom') {
+      bp.customSections = [];
+    }
+    bp.updatedAt = new Date().toISOString();
+    this.syncCanvasWithBlueprint(bp);
+    this.blueprintListeners.forEach((fn) => fn(bp));
+    this.recordSnapshot(`${visible ? 'Shown' : 'Hidden'} ${sectionKey} section`, 'section_reorder');
+    this.notifyChange();
+  }
+
   addBlock(blockId: string): void {
     const BUILTIN_BLOCK_MAP: Record<string, keyof NonNullable<BusinessBlueprint['sectionVisibility']>> = {
       'cuzmify-hero': 'hero',
