@@ -1821,33 +1821,35 @@ export class EditorService {
     this.adapter.deselectAll();
   }
 
-  reorderBlueprintSections(nextOrder: string[]): void {
-    const bp = this.blueprintManager.getBlueprint();
-    const tplId = bp.templateId || 'editorial-atelier';
-    const prevScoped = bp.templateDesignOverrides?.[tplId] || bp.designOverrides || {};
-    bp.designOverrides = { ...prevScoped, sectionOrder: nextOrder };
-    bp.templateDesignOverrides = {
-      ...(bp.templateDesignOverrides || {}),
-      [tplId]: { ...prevScoped, sectionOrder: nextOrder },
-    };
-    bp.updatedAt = new Date().toISOString();
-    this.syncCanvasWithBlueprint(bp);
-    this.blueprintListeners.forEach((fn) => fn(bp));
-    this.recordSnapshot('Reordered sections', 'section_reorder');
+  private commitBlueprintSectionChange(nextBp: BusinessBlueprint, snapshotLabel: string, kind: 'section_reorder' | 'block_insert'): void {
+    nextBp.updatedAt = new Date().toISOString();
+    this.blueprintManager.hydrate(nextBp);
+    const hydrated = this.blueprintManager.getBlueprint();
+    this.syncCanvasWithBlueprint(hydrated);
+    this.blueprintListeners.forEach((fn) => fn(hydrated));
+    this.recordSnapshot(snapshotLabel, kind);
     this.notifyChange();
   }
 
+  reorderBlueprintSections(nextOrder: string[]): void {
+    const nextBp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+    const tplId = nextBp.templateId || 'editorial-atelier';
+    const prevScoped = nextBp.templateDesignOverrides?.[tplId] || nextBp.designOverrides || {};
+    nextBp.designOverrides = { ...prevScoped, sectionOrder: nextOrder };
+    nextBp.templateDesignOverrides = {
+      ...(nextBp.templateDesignOverrides || {}),
+      [tplId]: { ...prevScoped, sectionOrder: nextOrder },
+    };
+    this.commitBlueprintSectionChange(nextBp, 'Reordered sections', 'section_reorder');
+  }
+
   setSectionVisible(sectionKey: string, visible: boolean): void {
-    const bp = this.blueprintManager.getBlueprint();
-    bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sectionKey]: visible };
+    const nextBp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+    nextBp.sectionVisibility = { ...(nextBp.sectionVisibility || {}), [sectionKey]: visible };
     if (!visible && sectionKey === 'custom') {
-      bp.customSections = [];
+      nextBp.customSections = [];
     }
-    bp.updatedAt = new Date().toISOString();
-    this.syncCanvasWithBlueprint(bp);
-    this.blueprintListeners.forEach((fn) => fn(bp));
-    this.recordSnapshot(`${visible ? 'Shown' : 'Hidden'} ${sectionKey} section`, 'section_reorder');
-    this.notifyChange();
+    this.commitBlueprintSectionChange(nextBp, `${visible ? 'Shown' : 'Hidden'} ${sectionKey} section`, 'section_reorder');
   }
 
   addBlock(blockId: string): void {
@@ -1862,7 +1864,7 @@ export class EditorService {
     };
 
     if (blockId === 'cuzmify-cta') {
-      const bp = this.blueprintManager.getBlueprint();
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
       const existing = bp.customSections || [];
       if (!existing.some((s) => s.id === 'closing-cta')) {
@@ -1879,17 +1881,13 @@ export class EditorService {
           },
         ];
       }
-      bp.updatedAt = new Date().toISOString();
-      this.syncCanvasWithBlueprint(bp);
-      this.blueprintListeners.forEach((fn) => fn(bp));
-      this.recordSnapshot('Added Closing Call-to-Action', 'block_insert');
-      this.notifyChange();
+      this.commitBlueprintSectionChange(bp, 'Added Closing Call-to-Action', 'block_insert');
       return;
     }
 
     const sectionKey = BUILTIN_BLOCK_MAP[blockId];
     if (sectionKey) {
-      const bp = this.blueprintManager.getBlueprint();
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sectionKey]: true };
 
       if (blockId === 'cuzmify-services' && (!bp.modules.services.items || bp.modules.services.items.length === 0)) {
@@ -1960,11 +1958,7 @@ export class EditorService {
         ];
       }
 
-      bp.updatedAt = new Date().toISOString();
-      this.syncCanvasWithBlueprint(bp);
-      this.blueprintListeners.forEach((fn) => fn(bp));
-      this.recordSnapshot(`Added ${sectionKey} section`, 'block_insert');
-      this.notifyChange();
+      this.commitBlueprintSectionChange(bp, `Added ${sectionKey} section`, 'block_insert');
       return;
     }
 
