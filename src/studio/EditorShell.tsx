@@ -18,6 +18,7 @@ import { BottomBar } from './BottomBar';
 import { MobilePreviewPane } from './MobilePreviewPane';
 import { MobileStudioRuntime } from './MobileStudioRuntime';
 import { MobileSectionsSheet } from './MobileSectionsSheet';
+import { StudioSpotlightTour } from './StudioSpotlightTour';
 import { PublishModal } from './publish/PublishModal';
 import { StudioInfrastructureHub } from './modules/StudioInfrastructureHub';
 import { useEditor } from './engine/EditorContext';
@@ -274,7 +275,10 @@ function EditorShellInner() {
 
       {/* Mobile Bottom Thumb Dock (<1024px) — Clean 5-Tab Creator Navigation */}
       {!isPreviewMode && !activeModuleModal && !showPublish && (
-        <nav className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-around shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none">
+        <nav
+          data-tour="business-setup"
+          className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-around shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none"
+        >
           <button
             type="button"
             onClick={() => {
@@ -333,6 +337,7 @@ function EditorShellInner() {
       {!isPreviewMode && !activeModuleModal && !showPublish && !showMobileSections && (
         <button
           type="button"
+          data-tour="sections-trigger"
           onClick={() => setShowMobileSections(true)}
           className="lg:hidden fixed bottom-20 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
           aria-label="Open page sections manager"
@@ -345,6 +350,10 @@ function EditorShellInner() {
       <MobileSectionsSheet
         isOpen={showMobileSections}
         onClose={() => setShowMobileSections(false)}
+      />
+
+      <StudioSpotlightTour
+        disabled={Boolean(isPreviewMode || activeModuleModal || showPublish || showMobileSections)}
       />
 
       {/* Full-Screen Studio Infrastructure Hub */}

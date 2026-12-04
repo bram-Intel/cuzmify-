@@ -211,7 +211,10 @@ export function Canvas() {
   return (
     <div className="relative flex-1 h-full bg-[#F1F5F9] overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center min-w-0">
       {/* Floating Window Container for Pristine UX */}
-      <div className="w-full max-w-[1280px] h-full bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(13,87,113,0.08)] flex flex-col overflow-hidden transition-all duration-200 relative">
+      <div
+        data-tour="live-canvas"
+        className="w-full max-w-[1280px] h-full bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(13,87,113,0.08)] flex flex-col overflow-hidden transition-all duration-200 relative"
+      >
         {/* Browser Top Bar Decorator */}
         <div className="h-8 bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 flex items-center justify-between shrink-0 font-mono text-[10px]">
           <div className="flex items-center gap-1.5">

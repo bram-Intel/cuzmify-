@@ -1,6 +1,7 @@
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
 import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
+import { GuidedTourSettingsCard } from '@/components/profile/GuidedTourSettingsCard';
 import Link from 'next/link';
 import { Globe, Layers, Sliders, LogOut, ShieldCheck, Calendar, Cpu } from 'lucide-react';
 
@@ -93,6 +94,9 @@ export default async function ProfilePage() {
             </Link>
           ))}
         </div>
+
+        {/* Guided Walkthrough Toggle */}
+        <GuidedTourSettingsCard userEmail={user.email} />
 
         {/* Account Details */}
         <div className="bg-[#F7FAFC] rounded-3xl border border-[#E2E8F0] p-6 space-y-4">

@@ -455,6 +455,13 @@ export function LeftPanel() {
             <button
               key={tab.id}
               type="button"
+              data-tour={
+                tab.id === 'add'
+                  ? 'ai-trigger'
+                  : tab.id === 'pages'
+                    ? 'sections-trigger'
+                    : 'business-setup'
+              }
               onClick={() => setLeftPanelTab(tab.id)}
               className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-semibold transition-all truncate cursor-pointer ${
                 leftPanelTab === tab.id

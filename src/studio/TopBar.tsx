@@ -20,8 +20,10 @@ import {
   Layers,
   ExternalLink,
   ChevronLeft,
+  Sparkles,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
+import { triggerGuidedTourNow } from '@/lib/tour-preferences';
 import type { Breakpoint } from './engine/EditorContext';
 import { TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
 import Link from 'next/link';
@@ -246,7 +248,10 @@ export function TopBar({
         </div>
 
         {/* 1-Tap Lossless Style Switcher */}
-        <div className="flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+        <div
+          data-tour="style-switcher"
+          className="flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80"
+        >
           {TEMPLATE_ENGINE_LIST.map((tpl) => {
             const isSelected = templateId === tpl.id;
             const shortName =
@@ -335,6 +340,7 @@ export function TopBar({
 
         <button
           type="button"
+          data-tour="publish-btn"
           onClick={onPublish}
           disabled={isPublishing}
           className="px-3.5 sm:px-4 py-1.5 rounded-full lg:rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
@@ -374,6 +380,20 @@ export function TopBar({
 
           {showMoreMenu && (
             <div className="absolute right-0 top-10 w-52 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-50">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  triggerGuidedTourNow(session?.user?.email || session?.user?.id);
+                }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-[#0D5771] hover:bg-slate-50 transition-colors text-left cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#0D5771]" />
+                <span>Replay Guided Tour</span>
+              </button>
+
+              <div className="h-px bg-slate-100 my-1" />
+
               <Link
                 href="/dashboard"
                 onClick={handleDashboardNavigate}

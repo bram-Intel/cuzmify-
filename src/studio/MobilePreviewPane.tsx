@@ -491,7 +491,10 @@ export function MobilePreviewPane() {
 
       {/* 1. Dedicated Mobile Style Switcher + AI Assistant Trigger */}
       <div className="bg-white border-b border-slate-200 px-3 py-2 shrink-0 flex items-center gap-2">
-        <div className="flex-1 grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+        <div
+          data-tour="style-switcher"
+          className="flex-1 grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70"
+        >
           {TEMPLATE_ENGINE_LIST.map((tpl) => {
             const isSelected = templateId === tpl.id;
             const shortName =
@@ -517,6 +520,7 @@ export function MobilePreviewPane() {
 
         <button
           type="button"
+          data-tour="ai-trigger"
           onClick={() => setMobileAiOpen(!mobileAiOpen)}
           className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0 transition-all cursor-pointer border ${
             mobileAiOpen
@@ -636,7 +640,10 @@ export function MobilePreviewPane() {
         )}
 
         {/* 3. Framed Live Website Preview with Tap-Photo, Double-Tap Text & Copy MCP Target */}
-        <div className="rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-white">
+        <div
+          data-tour="live-canvas"
+          className="rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-white"
+        >
           {/* Mini Browser Address Bar */}
           <div className="h-9 bg-slate-50 border-b border-slate-200 px-2.5 flex items-center justify-between gap-1.5">
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-mono text-slate-600 truncate min-w-0">
