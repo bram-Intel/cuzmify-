@@ -190,7 +190,7 @@ function EditorShellInner() {
   return (
     <div
       data-cuzmify-studio="true"
-      className="flex flex-col h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-[#F1F5F9] text-[#0F172A]"
+      className="fixed inset-0 flex flex-col h-[100dvh] w-full max-w-[100vw] overflow-hidden overscroll-none bg-[#F1F5F9] text-[#0F172A]"
       suppressHydrationWarning
     >
       {/* Top Bar */}
@@ -274,7 +274,7 @@ function EditorShellInner() {
 
       {/* Mobile Bottom Thumb Dock (<1024px) — Clean 5-Tab Creator Navigation */}
       {!isPreviewMode && !activeModuleModal && !showPublish && (
-        <nav className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-around shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none">
+        <nav className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-around shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none">
           <button
             type="button"
             onClick={() => {
