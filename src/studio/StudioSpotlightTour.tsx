@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Sparkles,
   ArrowRight,
   ArrowLeft,
   X,
@@ -13,6 +12,7 @@ import {
   Layers,
   Rocket,
 } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useSession } from 'next-auth/react';
 import { useEditor } from './engine/EditorContext';
 import {
@@ -134,7 +134,7 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
           'Not sure how to style something? Tap AI and type plain English — like "make my colors warm luxury gold" or "rewrite my headline".',
         desktopBody:
           'Not sure how to design something? Open AI and type plain English — like "make my colors warm gold" or "add a bridal package".',
-        icon: <Sparkles className="w-4 h-4 text-pink-400" />,
+        icon: <CuzmifyAiIcon className="w-4 h-4 text-sky-400" />,
         onEnterDesktop: () => {
           setIsLeftPanelOpen(true);
           setLeftPanelTab('add');

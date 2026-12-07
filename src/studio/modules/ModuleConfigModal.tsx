@@ -15,7 +15,8 @@ import {
   ExternalLink,
   MessageCircle,
   Clock,
-  Sparkles,
+  Sliders,
+  RefreshCw,
   ShieldCheck,
   Globe,
   Image as ImageIcon,
@@ -110,7 +111,7 @@ export function ModuleConfigModal() {
     setNewServiceDesc('');
     setNewServiceImageUrl('');
     setShowAddService(false);
-    setSaveToast(`✦ Added Service: ${trimmedName}`);
+    setSaveToast(`✓ Added Service: ${trimmedName}`);
     setTimeout(() => setSaveToast(null), 2500);
     requestAnimationFrame(() => void handleSave(true));
   };
@@ -143,7 +144,7 @@ export function ModuleConfigModal() {
       imageUrl: editServiceImageUrl.trim() || undefined,
     });
     setEditingServiceId(null);
-    setSaveToast(`✦ Updated Service: ${trimmedName}`);
+    setSaveToast(`✓ Updated Service: ${trimmedName}`);
     setTimeout(() => setSaveToast(null), 2500);
     requestAnimationFrame(() => void handleSave(true));
   };
@@ -172,7 +173,7 @@ export function ModuleConfigModal() {
     setNewProductName('');
     setNewProductDesc('');
     setShowAddProduct(false);
-    setSaveToast(`✦ Added Product: ${newProductName}`);
+    setSaveToast(`✓ Added Product: ${newProductName}`);
     setTimeout(() => setSaveToast(null), 2500);
   };
 
@@ -195,9 +196,9 @@ export function ModuleConfigModal() {
       // If an image or element is active on canvas, apply immediately
       const applied = service.applyImageToSelected(dataUrl, newAsset.name);
       if (applied) {
-        setSaveToast(`✦ Applied "${newAsset.name}" to selected element!`);
+        setSaveToast(`✓ Applied "${newAsset.name}" to selected element!`);
       } else {
-        setSaveToast(`✦ Uploaded "${newAsset.name}" to Media Vault!`);
+        setSaveToast(`✓ Uploaded "${newAsset.name}" to Media Vault!`);
       }
       setTimeout(() => setSaveToast(null), 3000);
     };
@@ -219,9 +220,9 @@ export function ModuleConfigModal() {
 
     const applied = service.applyImageToSelected(newImageUrl.trim(), name);
     if (applied) {
-      setSaveToast(`✦ Applied "${name}" to selected element!`);
+      setSaveToast(`✓ Applied "${name}" to selected element!`);
     } else {
-      setSaveToast(`✦ Added "${name}" to Media Vault!`);
+      setSaveToast(`✓ Added "${name}" to Media Vault!`);
     }
     setNewImageUrl('');
     setNewImageName('');
@@ -231,7 +232,7 @@ export function ModuleConfigModal() {
   const handleApplyMediaToCanvas = (asset: MediaVaultAsset) => {
     const applied = service.applyImageToSelected(asset.url, asset.name);
     if (applied) {
-      setSaveToast(`✦ Applied "${asset.name}" to canvas!`);
+      setSaveToast(`✓ Applied "${asset.name}" to canvas!`);
       setTimeout(() => setSaveToast(null), 2500);
     } else {
       setSaveToast(`⚠️ Click on an image or section on the canvas first to select it.`);
@@ -263,7 +264,7 @@ export function ModuleConfigModal() {
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/80">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-[#0D5771]/10 flex items-center justify-center text-[#0D5771]">
-              <Sparkles className="w-4 h-4" />
+              <Sliders className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-sm font-bold font-sans text-slate-900">Attached Business Infrastructure</h2>
@@ -312,7 +313,7 @@ export function ModuleConfigModal() {
               {selectedCompType && (
                 <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
-                    <Sparkles className="w-4 h-4 text-amber-600 animate-pulse" />
+                    <ImageIcon className="w-4 h-4 text-amber-600" />
                     <span>Selected Canvas Element: &lt;{selectedCompType}&gt;</span>
                   </div>
                   <span className="text-[11px] font-medium text-amber-700">
@@ -423,7 +424,7 @@ export function ModuleConfigModal() {
                         }}
                         className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-95 text-white font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                       >
-                        <Sparkles className="w-3 h-3" />
+                        <RefreshCw className="w-3 h-3" />
                         <span>Sync Instagram Posts</span>
                       </button>
                     )}
@@ -1033,7 +1034,7 @@ export function ModuleConfigModal() {
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-100 bg-slate-50/80">
           <span className="text-[11px] text-slate-500 font-mono">
-            ✦ All updates save automatically to your project blueprint
+            All updates save automatically to your project blueprint
           </span>
           <button
             onClick={() => setActiveModuleModal(null)}

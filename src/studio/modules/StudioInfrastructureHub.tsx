@@ -15,7 +15,7 @@ import {
   ExternalLink,
   MessageCircle,
   Clock,
-  Sparkles,
+  Crown,
   ShieldCheck,
   Globe,
   Save,
@@ -161,7 +161,7 @@ export function StudioInfrastructureHub({
       if (addedCount > 0) {
         service.syncCanvasWithBlueprint();
         handleSave(true);
-        setSaveToast(`✨ Uploaded ${addedCount} ${addedCount === 1 ? 'asset' : 'photos'} to your portfolio!`);
+        setSaveToast(`✓ Uploaded ${addedCount} ${addedCount === 1 ? 'asset' : 'photos'} to your portfolio`);
         setTimeout(() => setSaveToast(null), 3000);
       }
     } catch {
@@ -276,7 +276,7 @@ export function StudioInfrastructureHub({
       enabled: true,
     });
     setConvertingAssetId(null);
-    setSaveToast(`✨ Added "${finalName}" to Services & Live Site!`);
+    setSaveToast(`✓ Added "${finalName}" to Services & Live Site`);
     setTimeout(() => setSaveToast(null), 3200);
     requestAnimationFrame(() => void handleSave(true));
   };
@@ -310,7 +310,7 @@ export function StudioInfrastructureHub({
     setNewServiceDesc('');
     setNewServiceImageUrl('');
     setShowAddService(false);
-    setSaveToast(`✦ Added Service: ${trimmedName}`);
+    setSaveToast(`✓ Added Service: ${trimmedName}`);
     setTimeout(() => setSaveToast(null), 2500);
     requestAnimationFrame(() => void handleSave(true));
   };
@@ -347,7 +347,7 @@ export function StudioInfrastructureHub({
       imageUrl: editServiceImageUrl.trim() || undefined,
     });
     setEditingServiceId(null);
-    setSaveToast(`✦ Updated Service: ${trimmedName}`);
+    setSaveToast(`✓ Updated Service: ${trimmedName}`);
     setTimeout(() => setSaveToast(null), 2500);
     requestAnimationFrame(() => void handleSave(true));
   };
@@ -384,7 +384,7 @@ export function StudioInfrastructureHub({
     setNewProductName('');
     setNewProductDesc('');
     setShowAddProduct(false);
-    setSaveToast(`✦ Added Product: ${newProductName}`);
+    setSaveToast(`✓ Added Product: ${newProductName}`);
     setTimeout(() => setSaveToast(null), 2500);
   };
 
@@ -405,7 +405,7 @@ export function StudioInfrastructureHub({
     setNewMediaName('');
     setNewMediaCaption('');
     setShowAddMedia(false);
-    setSaveToast(`✦ Added Media: ${newMediaName || 'Asset'}`);
+    setSaveToast(`✓ Added Media: ${newMediaName || 'Asset'}`);
     setTimeout(() => setSaveToast(null), 2500);
   };
 
@@ -431,7 +431,7 @@ export function StudioInfrastructureHub({
           setIgHandleInput(data.handle);
         }
         setShowIgConnect(false);
-        setSaveToast(`✨ Synced ${data.syncedCount} Instagram posts (your uploaded photos stayed safe)!`);
+        setSaveToast(`✓ Synced ${data.syncedCount} Instagram posts (your uploaded photos stayed safe)`);
         setTimeout(() => setSaveToast(null), 3200);
         requestAnimationFrame(() => void handleSave(true));
       } else {
@@ -461,7 +461,7 @@ export function StudioInfrastructureHub({
 
   const MODULE_TABS = [
     { id: 'media' as const, shortLabel: `📷 IG & Photos (${mediaVault.length})`, label: `Portfolio & IG (${mediaVault.length})`, desc: 'Instagram sync, uploads & 1-tap services', icon: <ImageIcon className="w-4 h-4" /> },
-    { id: 'services' as const, shortLabel: `✨ Services (${services.length})`, label: `Services & Rates (${services.length})`, desc: 'Packages, starting rates & custom quotes', icon: <Scissors className="w-4 h-4" /> },
+    { id: 'services' as const, shortLabel: `Services (${services.length})`, label: `Services & Rates (${services.length})`, desc: 'Packages, starting rates & custom quotes', icon: <Scissors className="w-4 h-4" /> },
     { id: 'whatsapp' as const, shortLabel: '💬 WhatsApp', label: 'WhatsApp Enquiries', desc: 'Phone routing & booking message format', icon: <Phone className="w-4 h-4" /> },
     { id: 'profile' as const, shortLabel: `🏪 Brand & Niche`, label: 'Brand, Niche & Bio', desc: 'Business name, niche, city & currency', icon: <Store className="w-4 h-4" /> },
     { id: 'payments' as const, shortLabel: '🌐 Domain & Pro', label: 'Custom Domain & Pro', desc: 'Connect .com / .com.ng & remove badge', icon: <Globe className="w-4 h-4" /> },
@@ -685,7 +685,7 @@ export function StudioInfrastructureHub({
                     onClick={() => setActiveTab('payments')}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition-all cursor-pointer shadow-sm"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <Crown className="w-4 h-4" />
                     <span>Upgrade to Pro for Unlimited Services</span>
                   </button>
                 ) : (
@@ -1439,7 +1439,7 @@ export function StudioInfrastructureHub({
                       >
                         <option value="upload">⬆️ Direct Device Upload</option>
                         <option value="instagram">📷 Instagram Import</option>
-                        <option value="unsplash">✨ Curated Royalty-Free</option>
+                        <option value="unsplash">Curated Royalty-Free</option>
                         <option value="template">🎨 Starter Template</option>
                       </select>
                     </div>
@@ -1567,7 +1567,7 @@ export function StudioInfrastructureHub({
                           />
                         )}
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-black/60 text-white backdrop-blur-xs">
-                          {asset.source === 'instagram' ? '📷 Instagram' : asset.source === 'upload' ? '⬆️ Upload' : '✨ Curated'}
+                          {asset.source === 'instagram' ? 'Instagram' : asset.source === 'upload' ? 'Upload' : 'Curated'}
                         </span>
                         <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-white/90 text-slate-800 shadow-2xs capitalize">
                           {asset.type}
@@ -1590,7 +1590,7 @@ export function StudioInfrastructureHub({
                           <div className="p-2.5 rounded-xl bg-slate-50 border border-[#0D5771]/30 space-y-2 animate-in fade-in duration-150">
                             <div className="flex items-center justify-between">
                               <span className="text-[10px] font-mono font-bold text-[#0D5771] uppercase">
-                                ✨ Turn into Service Package
+                                Turn into Service Package
                               </span>
                               <button
                                 type="button"
@@ -1671,7 +1671,7 @@ export function StudioInfrastructureHub({
                             onClick={() => {
                               const applied = service.applyMediaToSelected(assetSrc, asset.name);
                               if (applied) {
-                                setSaveToast(`✦ Applied "${asset.name}" to selected element`);
+                                setSaveToast(`✓ Applied "${asset.name}" to selected element`);
                               } else {
                                 setSaveToast('Click an image or video on the Desktop canvas first, or tap ★ Set Hero.');
                               }
@@ -1696,7 +1696,7 @@ export function StudioInfrastructureHub({
                           <button
                             onClick={() => {
                               navigator.clipboard.writeText(asset.url);
-                              setSaveToast('✦ Copied URL to clipboard');
+                              setSaveToast('✓ Copied URL to clipboard');
                               setTimeout(() => setSaveToast(null), 2000);
                             }}
                             className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-500 transition-all cursor-pointer"

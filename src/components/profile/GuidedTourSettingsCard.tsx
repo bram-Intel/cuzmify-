@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { Compass, ArrowRight } from 'lucide-react';
 import {
   isGuidedTourEnabled,
   setGuidedTourEnabled,
@@ -34,7 +34,7 @@ export function GuidedTourSettingsCard({ userEmail }: { userEmail?: string | nul
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-[#0D5771]/10 flex items-center justify-center text-[#0D5771]">
-              <Sparkles className="w-4 h-4" />
+              <Compass className="w-4 h-4" />
             </div>
             <h2 className="text-sm font-extrabold text-[#1A202C] font-display uppercase tracking-wider">
               Guided Studio Walkthrough

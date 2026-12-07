@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Globe, Plus, Clock, ExternalLink, Trash2, Loader2, Sparkles, X, Check, Instagram, RefreshCw } from 'lucide-react';
+import { Globe, Plus, Clock, ExternalLink, Trash2, Loader2, Layers, X, Check, Instagram, RefreshCw } from 'lucide-react';
 import type { SiteRecord } from '@/app/dashboard/page';
 
 interface ProjectManagerSectionProps {
@@ -59,7 +59,7 @@ export function ProjectManagerSection({ sites: initialSites }: ProjectManagerSec
       });
       const data = await res.json();
       if (data.success) {
-        setSyncToast(`✨ Synced ${data.syncedCount} assets for @${data.handle}!`);
+        setSyncToast(`✓ Synced ${data.syncedCount} assets for @${data.handle}`);
         setTimeout(() => setSyncToast(null), 3000);
       } else if (data.requiresOAuth || data.requiresAuth) {
         window.location.href = `/api/auth/instagram?siteId=${siteId}&handle=${encodeURIComponent(handle || '')}`;
@@ -206,7 +206,7 @@ export function ProjectManagerSection({ sites: initialSites }: ProjectManagerSec
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#0D5771]/10 flex items-center justify-center text-[#0D5771]">
-                  <Sparkles className="w-4 h-4" />
+                  <Layers className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-[#1A202C]">Create New Brand / Project</h3>

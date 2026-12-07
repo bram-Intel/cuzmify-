@@ -6,7 +6,8 @@ import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES } from 
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
 import { buildPublicSiteJsonLd, buildPublicSiteMetadata } from '@/lib/seo-metadata';
 import Link from 'next/link';
-import { Sparkles, ArrowRight, Globe } from 'lucide-react';
+import { ArrowRight, Globe } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 
 interface SubdomainPageProps {
   params: Promise<{ domain: string }>;
@@ -117,7 +118,7 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
               href="/"
               className="w-full py-3.5 px-6 rounded-xl bg-[#0D5771] hover:bg-[#116e8f] text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 group"
             >
-              <Sparkles className="w-4 h-4 text-amber-300" />
+              <CuzmifyAiIcon className="w-4 h-4 text-sky-300" />
               Build Your Website on Cuzmify
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </Link>

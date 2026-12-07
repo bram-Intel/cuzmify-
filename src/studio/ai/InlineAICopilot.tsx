@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Wand2, Zap, Crown, MessageSquare, ChevronDown, Check, X, ArrowRight, CornerDownLeft, Copy } from 'lucide-react';
+import { PenLine, Zap, Crown, MessageSquare, ChevronDown, Check, X, ArrowRight, CornerDownLeft, Copy } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from '../engine/EditorContext';
 import { AIEngine, type InlineRewriteResult } from './AIEngine';
 import {
@@ -111,7 +112,7 @@ export function InlineAICopilot() {
         
         {/* Sleek Leading AI Badge */}
         <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-[#0D5771]/10 text-[#0D5771] font-semibold text-[11px] tracking-tight shrink-0">
-          <Sparkles className="w-3 h-3 text-[#0D5771]" />
+          <CuzmifyAiIcon className="w-3.5 h-3.5 text-[#0D5771]" />
           <span>AI</span>
         </div>
 
@@ -123,7 +124,7 @@ export function InlineAICopilot() {
           className="h-7 px-2 flex items-center gap-1.5 rounded-lg text-[12px] font-medium text-slate-700 hover:text-[#0D5771] hover:bg-slate-100 active:bg-slate-200 transition-colors cursor-pointer whitespace-nowrap group"
           title="Elevate vocabulary & flow"
         >
-          <Wand2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 transition-colors" />
+          <PenLine className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600 transition-colors" />
           <span>Polish</span>
         </button>
 
@@ -217,7 +218,7 @@ export function InlineAICopilot() {
       {/* Senior-Grade Inline Command Input Bar */}
       {showCustomInput && (
         <div className="h-9 px-2 flex items-center gap-1.5 rounded-xl bg-white border border-[#0D5771]/30 shadow-[0_8px_24px_-2px_rgba(13,87,113,0.16)] text-slate-900 animate-in slide-in-from-top-1 duration-150">
-          <Sparkles className="w-3.5 h-3.5 text-[#0D5771] shrink-0" />
+          <CuzmifyAiIcon className="w-3.5 h-3.5 text-[#0D5771] shrink-0" />
           <input
             ref={customInputRef}
             type="text"

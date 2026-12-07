@@ -13,7 +13,7 @@ import {
   MessageCircle,
   Zap,
   Instagram,
-  Sparkles,
+  Briefcase,
   Phone,
   Loader2,
   Check,
@@ -38,7 +38,7 @@ const NICHE_ICONS: Record<NicheId, React.ElementType> = {
   events_planning: Calendar,
   catering_cakes: Utensils,
   design_fashion: Palette,
-  general_services: Sparkles,
+  general_services: Briefcase,
 };
 
 function WizardContent() {
@@ -357,7 +357,7 @@ function WizardContent() {
                   </label>
                   <div className="grid grid-cols-1 gap-2">
                     {NICHE_LIST.map((niche) => {
-                      const IconComp = NICHE_ICONS[niche.id] || Sparkles;
+                      const IconComp = NICHE_ICONS[niche.id] || Briefcase;
                       const isSelected = nicheId === niche.id;
                       return (
                         <button

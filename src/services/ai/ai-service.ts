@@ -39,7 +39,7 @@ export const CURATED_AI_PROMPTS: AIPresetPrompt[] = [
   },
   {
     id: 'editorial',
-    label: '✨ Vogue Editorial Magazine',
+    label: 'Vogue Editorial Magazine',
     badge: 'HIGH CONTRAST',
     prompt: 'Editorial magazine layout with serif/display typography, high contrast, and warm gold highlights',
     description: 'High-fashion editorial layout designed for luxury portfolios and studios',

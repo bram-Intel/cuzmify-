@@ -10,7 +10,6 @@ import {
   RefreshCw,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   X,
   Image as ImageIcon,
   UploadCloud,
@@ -23,6 +22,7 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
 import { renderTemplateEngine, TEMPLATE_ENGINES, TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
@@ -297,7 +297,7 @@ export function MobilePreviewPane() {
     const syncedBp = { ...nextBp, templateId };
     service.applyExternalBlueprint(syncedBp, projectId);
     void handleSave(true);
-    setSaveToast(`✦ ${toastMsg}`);
+    setSaveToast(`✓ ${toastMsg}`);
     setTimeout(() => setSaveToast(null), 2400);
   };
 
@@ -583,7 +583,7 @@ export function MobilePreviewPane() {
           }`}
           title="Open AI Website Assistant"
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <CuzmifyAiIcon className="w-4 h-4" />
           <span>AI</span>
         </button>
       </div>
@@ -980,7 +980,7 @@ export function MobilePreviewPane() {
                 className="flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-[#0D5771] hover:bg-[#083D50] text-white shadow-sm"
                 title="Open Cuzmify AI chat focused on this element"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <CuzmifyAiIcon className="w-4 h-4 text-sky-300" />
                 <span>Target in AI</span>
               </button>
 
@@ -1055,7 +1055,7 @@ export function MobilePreviewPane() {
                   className="px-2.5 py-1.5 rounded-xl bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   title="Send this item to Cuzmify AI chat"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <CuzmifyAiIcon className="w-3.5 h-3.5" />
                   <span>Target</span>
                 </button>
                 <button
@@ -1209,7 +1209,7 @@ export function MobilePreviewPane() {
                   className="px-2.5 py-1.5 rounded-xl bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   title="Send this item to Cuzmify AI chat"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <CuzmifyAiIcon className="w-3.5 h-3.5" />
                   <span>Target</span>
                 </button>
                 <button

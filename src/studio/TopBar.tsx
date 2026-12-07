@@ -20,7 +20,7 @@ import {
   Layers,
   ExternalLink,
   ChevronLeft,
-  Sparkles,
+  Compass,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
 import { triggerGuidedTourNow } from '@/lib/tour-preferences';
@@ -388,7 +388,7 @@ export function TopBar({
                 }}
                 className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-[#0D5771] hover:bg-slate-50 transition-colors text-left cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#0D5771]" />
+                <Compass className="w-3.5 h-3.5 text-[#0D5771]" />
                 <span>Replay Guided Tour</span>
               </button>
 

@@ -10,7 +10,6 @@ import {
   Trash2,
   Plus,
   Globe,
-  Sparkles,
   GripVertical,
   Layers,
   CheckCircle2,
@@ -25,13 +24,14 @@ import {
   Store,
   HelpCircle,
 } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
 import type { PanelTab } from './engine/EditorContext';
 import { AIPanel } from './ai/AIPanel';
 import { BLOCK_HTML_MAP } from './engine/BlockRegistry';
 
 const TABS: { id: PanelTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'add', label: 'AI', icon: <Sparkles className="w-3.5 h-3.5" /> },
+  { id: 'add', label: 'AI', icon: <CuzmifyAiIcon className="w-3.5 h-3.5" /> },
   { id: 'pages', label: 'Sections', icon: <Layers className="w-3.5 h-3.5" /> },
   { id: 'modules', label: 'Business', icon: <Puzzle className="w-3.5 h-3.5" /> },
 ];
@@ -55,7 +55,7 @@ const SECTION_BLOCKS = [
     id: 'cuzmify-services',
     label: 'Services & Packages',
     desc: 'Bookable service list with rates & durations',
-    icon: <Sparkles className="w-4 h-4 text-amber-600" />,
+    icon: <Scissors className="w-4 h-4 text-amber-600" />,
     bg: 'bg-amber-50',
   },
   {

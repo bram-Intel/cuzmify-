@@ -14,7 +14,7 @@ import {
   CheckCircle2,
   ArrowRight,
   Instagram,
-  Sparkles,
+  Crown,
   MessageCircle,
   Smartphone,
   Palette,
@@ -382,7 +382,7 @@ export default function HomePage() {
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-mono font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Cuzmify Pro
+                      <Crown className="w-3.5 h-3.5" /> Cuzmify Pro
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-mono font-bold">
                       Save 37% Yearly

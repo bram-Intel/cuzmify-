@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import {
   MousePointer2,
   Type,
@@ -10,7 +11,6 @@ import {
   Phone,
   Palette,
   X,
-  Sparkles,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -22,7 +22,6 @@ import {
   ChevronDown,
   ChevronRight,
   MessageSquare,
-  Wand2,
   Link as LinkIcon,
   Columns,
   Rows,
@@ -345,7 +344,7 @@ function AIRewriteHelper({ service }: { service: ReturnType<typeof useEditor>['s
     <div className="p-2.5 rounded-xl bg-[#0D5771]/5 border border-[#0D5771]/15 space-y-2">
       <div className="flex items-center justify-between text-[10px] font-mono font-bold text-[#0D5771]">
         <span className="flex items-center gap-1.5">
-          <Wand2 className="w-3.5 h-3.5 text-[#0D5771]" />
+          <CuzmifyAiIcon className="w-3.5 h-3.5 text-[#0D5771]" />
           <span>AI COPYWRITER</span>
         </span>
         <div className="flex items-center gap-1.5">
@@ -363,9 +362,9 @@ function AIRewriteHelper({ service }: { service: ReturnType<typeof useEditor>['s
       </div>
       <div className="grid grid-cols-3 gap-1">
         {[
-          { id: 'polish' as const, label: '✨ Polish' },
-          { id: 'punchy' as const, label: '⚡ Punchy' },
-          { id: 'tone_luxury' as const, label: '💎 Luxury' },
+          { id: 'polish' as const, label: 'Polish' },
+          { id: 'punchy' as const, label: 'Punchy' },
+          { id: 'tone_luxury' as const, label: 'Luxury' },
         ].map((btn) => (
           <button
             key={btn.id}
@@ -875,7 +874,7 @@ function ImageInspector({ service }: { service: ReturnType<typeof useEditor>['se
         type: 'gallery',
         source: 'upload',
       });
-      setSaveToast(`✦ Replaced image on canvas with "${name}"!`);
+      setSaveToast(`✓ Replaced image on canvas with "${name}"!`);
       setTimeout(() => setSaveToast(null), 3000);
     };
     reader.readAsDataURL(file);
@@ -912,7 +911,7 @@ function ImageInspector({ service }: { service: ReturnType<typeof useEditor>['se
             onClick={() => setActiveModuleModal('media')}
             className="py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Sparkles className="w-3 h-3 text-amber-500" />
+            <ImageIcon className="w-3 h-3 text-[#0D5771]" />
             <span>Browse Vault</span>
           </button>
         </div>
@@ -941,7 +940,7 @@ function ImageInspector({ service }: { service: ReturnType<typeof useEditor>['se
                     type="button"
                     onClick={() => {
                       service?.applyImageToSelected(m.url, m.name);
-                      setSaveToast(`✦ Swapped image: ${m.name}`);
+                      setSaveToast(`✓ Swapped image: ${m.name}`);
                       setTimeout(() => setSaveToast(null), 2000);
                     }}
                     className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
@@ -1270,7 +1269,7 @@ function NoSelectionPanel() {
             onClick={() => setActiveModuleModal('services')}
             className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer text-left"
           >
-            ✨ Services
+            Services
           </button>
           <button
             type="button"
@@ -1393,7 +1392,7 @@ export function RightPanel() {
             <div className="p-3 rounded-xl bg-gradient-to-br from-[#0D5771]/10 via-[#0D5771]/5 to-transparent border border-[#0D5771]/20 shadow-2xs space-y-2 mb-2">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-mono font-bold text-[#0D5771] flex items-center gap-1.5 uppercase">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> EDIT WITH AI
+                  <CuzmifyAiIcon className="w-3.5 h-3.5 text-[#0D5771]" /> EDIT WITH AI
                 </span>
                 <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-600">
                   &lt;{type}&gt;

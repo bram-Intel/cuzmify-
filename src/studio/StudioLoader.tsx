@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 
 interface StudioLoaderProps {
   title?: string;
@@ -10,7 +10,7 @@ interface StudioLoaderProps {
 }
 
 /**
- * Signature Cuzmify Studio loader with spinning teal aura, Sparkles core, and gradient progress bar.
+ * Signature Cuzmify Studio loader with spinning teal aura, Cuzmify core mark, and gradient progress bar.
  * Shared across Desktop Canvas, Mobile Preview, EditorShell boot, and Studio session gate.
  */
 export function StudioLoader({
@@ -24,7 +24,7 @@ export function StudioLoader({
         <div className="relative flex items-center justify-center">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0D5771] to-teal-400 animate-spin opacity-70 blur-xs" />
           <div className="absolute w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-md border border-slate-100">
-            <Sparkles className="w-5 h-5 text-[#0D5771] animate-pulse" />
+            <CuzmifyAiIcon className="w-5 h-5 text-[#0D5771] animate-pulse" />
           </div>
         </div>
         <div className="space-y-1">

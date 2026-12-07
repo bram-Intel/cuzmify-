@@ -5,7 +5,7 @@ import {
   Globe,
   ShieldCheck,
   CheckCircle2,
-  Sparkles,
+  Crown,
   Loader2,
   Copy,
   MessageCircle,
@@ -217,7 +217,7 @@ export function DomainAndProPanel({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold mb-1.5">
-                <Sparkles className="w-3 h-3" /> UPGRADE TO PRO
+                <Crown className="w-3 h-3" /> UPGRADE TO PRO
               </span>
               <h3 className="text-base font-extrabold text-slate-900 font-display">
                 Look Like an Established Brand
@@ -290,7 +290,7 @@ export function DomainAndProPanel({
               onClick={handlePaystackUpgrade}
               className="flex-1 py-3 px-5 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
             >
-              {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-300" />}
+              {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4 text-amber-300" />}
               <span>Upgrade to Pro ({activePrice.label})</span>
             </button>
             <button

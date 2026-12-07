@@ -79,3 +79,29 @@ export const CuzmifyLogo: React.FC<CuzmifyLogoProps> = ({ className = 'w-8 h-8',
     </svg>
   );
 };
+
+/**
+ * Proprietary Cuzmify AI & Engine Mark — derived from the Cuzmify C-pipeline arc + central diamond hub.
+ * Replaces generic AI "sparkles" across Studio, Copilot, and OAuth screens.
+ */
+export const CuzmifyAiIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {/* Interlocking C-pipeline arc */}
+    <path d="M17.2 6.6C11.2 3.8 5 7.4 5 12c0 4.6 6.2 8.2 12.2 5.4" />
+    {/* Precision diamond hub node */}
+    <rect x="9.8" y="9.8" width="4.4" height="4.4" rx="1" fill="currentColor" stroke="none" transform="rotate(45 12 12)" />
+    {/* Top & bottom satellite pipeline nodes */}
+    <circle cx="17.5" cy="6.6" r="1.7" fill="currentColor" stroke="none" />
+    <circle cx="17.5" cy="17.4" r="1.7" fill="currentColor" stroke="none" />
+  </svg>
+);

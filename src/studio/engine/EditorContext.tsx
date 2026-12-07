@@ -217,7 +217,7 @@ export function EditorProvider({
       const urlParams = new URLSearchParams(window.location.search);
       const isSynced = urlParams.get('synced') === 'instagram';
       if (isSynced) {
-        setSaveToast('✨ Instagram Connected & Assets Synced to Studio!');
+        setSaveToast('✓ Instagram Connected & Assets Synced to Studio');
         setTimeout(() => setSaveToast(null), 4000);
       }
     }
@@ -313,7 +313,7 @@ export function EditorProvider({
     setTemplateId(tplId);
     service?.switchTemplate(tplId, projectId);
     service?.saveToLocalStorage(projectId, theme, currentUserId);
-    setSaveToast(`✨ Switched look to "${TEMPLATE_ENGINES[tplId].name}" — all your content stayed intact!`);
+    setSaveToast(`✓ Switched look to "${TEMPLATE_ENGINES[tplId].name}" — all your content stayed intact`);
     setTimeout(() => setSaveToast(null), 3000);
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
@@ -328,7 +328,7 @@ export function EditorProvider({
     const resolved = resolveNicheBlueprint(nextNicheId);
     setNicheId(resolved.id);
     service?.switchNiche(resolved.id, projectId);
-    setSaveToast(`✦ Updated niche to "${resolved.shortLabel}"`);
+    setSaveToast(`✓ Updated niche to "${resolved.shortLabel}"`);
     setTimeout(() => setSaveToast(null), 2500);
   }, [service, projectId]);
 

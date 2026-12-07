@@ -10,7 +10,7 @@ import {
   Trash2,
   LayoutTemplate,
   Image as ImageIcon,
-  Sparkles,
+  Scissors,
   PhoneCall,
   Star,
   Zap,
@@ -47,7 +47,7 @@ const INSERTABLE_BLOCKS = [
     key: 'services',
     label: 'Services & Rates',
     desc: 'Bookable packages',
-    icon: <Sparkles className="w-4 h-4 text-amber-600" />,
+    icon: <Scissors className="w-4 h-4 text-amber-600" />,
     bg: 'bg-amber-50',
   },
   {
