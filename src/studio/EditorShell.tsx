@@ -275,10 +275,7 @@ function EditorShellInner() {
 
       {/* Mobile Bottom Thumb Dock (<1024px) — Clean 5-Tab Creator Navigation */}
       {!isPreviewMode && !activeModuleModal && !showPublish && (
-        <nav
-          data-tour="business-setup"
-          className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-around shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none"
-        >
+        <nav className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-between gap-0.5 shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none">
           <button
             type="button"
             onClick={() => {
@@ -288,47 +285,53 @@ function EditorShellInner() {
                 handlePreviewToggle();
               }
             }}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 px-2.5 rounded-xl text-[#0D5771] bg-[#0D5771]/8 font-bold transition-all cursor-pointer"
+            className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-xl text-[#0D5771] bg-[#0D5771]/8 font-bold transition-all cursor-pointer"
             title="Open full-screen live mobile preview"
           >
-            <Smartphone className="w-4 h-4" />
-            <span className="text-[11px] leading-none">Preview</span>
+            <Smartphone className="w-4 h-4 shrink-0" />
+            <span className="text-[11px] leading-tight text-center">Preview</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveModuleModal('media')}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 px-2.5 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
+          {/* Grouped business setup tabs (Photos, Services, WhatsApp) for focused tour spotlight */}
+          <div
+            data-tour="business-setup"
+            className="flex-[3] min-w-0 flex items-center justify-around gap-0.5 py-0.5 rounded-xl"
           >
-            <Instagram className="w-4 h-4 text-pink-600" />
-            <span className="text-[11px] font-semibold leading-none">IG &amp; Photos</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveModuleModal('media')}
+              className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
+            >
+              <Instagram className="w-4 h-4 shrink-0 text-pink-600" />
+              <span className="text-[10.5px] font-semibold leading-tight text-center">IG &amp; Photos</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveModuleModal('services')}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 px-2.5 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
-          >
-            <Scissors className="w-4 h-4 text-amber-600" />
-            <span className="text-[11px] font-semibold leading-none">Services</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveModuleModal('services')}
+              className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
+            >
+              <Scissors className="w-4 h-4 shrink-0 text-amber-600" />
+              <span className="text-[10.5px] font-semibold leading-tight text-center">Services</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveModuleModal('profile')}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 px-2.5 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
-          >
-            <Store className="w-4 h-4 text-[#0D5771]" />
-            <span className="text-[11px] font-semibold leading-none">Brand &amp; WA</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveModuleModal('profile')}
+              className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
+            >
+              <Store className="w-4 h-4 shrink-0 text-[#0D5771]" />
+              <span className="text-[10.5px] font-semibold leading-tight text-center">Brand &amp; WA</span>
+            </button>
+          </div>
 
           <button
             type="button"
             onClick={() => setActiveModuleModal('payments')}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 px-2.5 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
+            className="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-1.5 rounded-xl text-slate-600 hover:text-[#0D5771] transition-all cursor-pointer"
           >
-            <Globe className="w-4 h-4 text-emerald-600" />
-            <span className="text-[11px] font-semibold leading-none">Domain</span>
+            <Globe className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span className="text-[11px] font-semibold leading-tight text-center">Domain</span>
           </button>
         </nav>
       )}

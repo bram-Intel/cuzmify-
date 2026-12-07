@@ -101,7 +101,7 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
         badge: 'Step 3 of 6 • Your Business Info',
         title: 'Add Photos, Prices & WhatsApp',
         mobileBody:
-          'Use this bottom bar to upload or sync Instagram photos, list your service prices, and connect your WhatsApp booking number.',
+          'Tap IG & Photos to upload or sync images, Services to set your prices, and Brand & WA to connect your WhatsApp booking number.',
         desktopBody:
           'Open the Business tab to import Instagram photos, set up your service packages & rates, and link your WhatsApp number.',
         icon: <Store className="w-4 h-4 text-amber-400" />,
@@ -172,18 +172,24 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
       }
 
       const r = el.getBoundingClientRect();
-      const pad = 6;
-      // Clamp tall containers (like the live canvas) so the spotlight frame stays neat within the viewport
-      const clampedTop = Math.max(8, r.top - pad);
-      const clampedLeft = Math.max(8, r.left - pad);
-      const maxHeight = Math.min(r.height + pad * 2, vh - clampedTop - (vw < 1024 ? 76 : 16));
-      const maxWidth = Math.min(r.width + pad * 2, vw - clampedLeft - 8);
+      const isCanvasStep = step.id === 'canvas';
+      const padX = isCanvasStep ? 6 : 4;
+      const padY = isCanvasStep ? 6 : 3;
+      // Only reserve bottom dock clearance when framing the tall live canvas on mobile;
+      // targets inside the bottom dock itself must capture their full vertical height.
+      const bottomSafeMargin = isCanvasStep && vw < 1024 ? 76 : 4;
+      const topSafeMargin = 4;
+
+      const clampedTop = Math.max(topSafeMargin, r.top - padY);
+      const clampedLeft = Math.max(6, r.left - padX);
+      const clampedBottom = Math.min(r.bottom + padY, vh - bottomSafeMargin);
+      const clampedRight = Math.min(r.right + padX, vw - 6);
 
       setRect({
         top: clampedTop,
         left: clampedLeft,
-        width: Math.max(32, maxWidth),
-        height: Math.max(32, maxHeight),
+        width: Math.max(32, clampedRight - clampedLeft),
+        height: Math.max(32, clampedBottom - clampedTop),
       });
     },
     [steps]
@@ -240,12 +246,14 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
     const handleResize = () => measureCurrentStep(stepIdx);
     window.addEventListener('resize', handleResize);
     window.addEventListener('scroll', handleResize, true);
+    window.visualViewport?.addEventListener('resize', handleResize);
 
     return () => {
       window.cancelAnimationFrame(raf1);
       window.clearTimeout(timer);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('scroll', handleResize, true);
+      window.visualViewport?.removeEventListener('resize', handleResize);
     };
   }, [isOpen, stepIdx, steps, measureCurrentStep]);
 
