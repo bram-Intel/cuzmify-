@@ -141,6 +141,7 @@ export function MobilePreviewPane() {
     handleRefreshSite,
     setActiveModuleModal,
     setSaveToast,
+    setTargetElement,
   } = useEditor();
 
   const [checklistCollapsed, setChecklistCollapsed] = useState(false);
@@ -260,10 +261,35 @@ export function MobilePreviewPane() {
     const ok = await copyTextToClipboard(formatMcpElementReference(snap));
     if (ok) {
       setCopiedBanner(true);
-      setSaveToast(`📋 Copied <${snap.tagName}> target for external MCP agent!`);
+      setSaveToast(`📋 Copied <${snap.tagName}> — paste into ChatGPT or Claude`);
       setTimeout(() => setCopiedBanner(false), 1800);
       setTimeout(() => setSaveToast(null), 2600);
     }
+  };
+
+  const targetDomElementInAiChat = (el: HTMLElement | null) => {
+    if (!el) return;
+    const snap = buildElementSnapshotFromDom(el, {
+      siteId: projectId,
+      blueprint: activeBp,
+      viewport: 'mobile',
+    });
+    setTargetElement({
+      id: snap.id,
+      tagName: snap.tagName,
+      text: snap.text,
+      classes: snap.classes,
+      htmlSnippet: snap.htmlSnippet,
+    });
+    clearPickedHighlight();
+    setPickToCopyMode(false);
+    setPickedDomEl(null);
+    setPickedSnapshot(null);
+    setActiveImageTarget(null);
+    setActiveImageEl(null);
+    setActiveTextTarget(null);
+    setActiveTextEl(null);
+    setMobileAiOpen(true);
   };
 
   const commitBlueprintUpdate = (nextBp: typeof activeBp, toastMsg: string) => {
@@ -767,17 +793,17 @@ export function MobilePreviewPane() {
                     ? 'bg-[#0D5771] text-white border-[#0D5771] shadow-2xs'
                     : 'bg-white text-slate-700 border-slate-200 hover:border-[#0D5771]/40'
                 }`}
-                title="Tap any div, image, button, or section to copy its MCP reference"
+                title="Tap any section, photo, or text to target in AI chat or copy for ChatGPT/Claude"
               >
                 <Crosshair className="w-3 h-3" />
-                <span>{pickToCopyMode ? 'Picking' : 'Copy Target'}</span>
+                <span>{pickToCopyMode ? 'Picking' : 'Target'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => void handleRefreshSite()}
                 disabled={isRefreshing}
-                title="Refresh preview with latest Desktop or MCP changes"
+                title="Refresh preview with latest changes"
                 className="px-2 py-1 rounded-lg bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-all disabled:opacity-60"
               >
                 <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -790,7 +816,7 @@ export function MobilePreviewPane() {
           {pickToCopyMode ? (
             <div className="px-3 py-1.5 bg-[#0D5771] text-white flex items-center justify-center gap-2 text-[10px] font-mono font-bold">
               <Crosshair className="w-3 h-3 text-amber-300 shrink-0" />
-              <span>Copy Target Mode · Tap any div, photo, button, or section</span>
+              <span>Target Mode · Tap any section, photo, or text</span>
             </div>
           ) : (
             <div className="px-3 py-1.5 bg-[#0D5771]/5 border-b border-slate-100 flex items-center justify-center gap-3 text-[10px] font-mono text-[#0D5771]">
@@ -950,15 +976,26 @@ export function MobilePreviewPane() {
 
               <button
                 type="button"
+                onClick={() => targetDomElementInAiChat(pickedDomEl)}
+                className="flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-[#0D5771] hover:bg-[#083D50] text-white shadow-sm"
+                title="Open Cuzmify AI chat focused on this element"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Target in AI</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => copyDomElementToClipboard(pickedDomEl)}
-                className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${
                   copiedBanner
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-[#0D5771] hover:bg-[#083D50] text-white shadow-sm'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white hover:bg-slate-50 text-[#0D5771] border-[#0D5771]/30'
                 }`}
+                title="Copy element details to paste into ChatGPT or Claude"
               >
                 {copiedBanner ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedBanner ? 'Copied for MCP!' : 'Copy Target for MCP'}</span>
+                <span>{copiedBanner ? 'Copied!' : 'Copy'}</span>
               </button>
             </div>
           </div>
@@ -1014,12 +1051,21 @@ export function MobilePreviewPane() {
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() => targetDomElementInAiChat(activeImageEl)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  title="Send this item to Cuzmify AI chat"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Target</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => copyDomElementToClipboard(activeImageEl)}
                   className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                  title="Copy target element for external MCP agent"
+                  title="Copy element details to paste into ChatGPT or Claude"
                 >
                   <Copy className="w-3.5 h-3.5 text-[#0D5771]" />
-                  <span>Copy MCP</span>
+                  <span>Copy</span>
                 </button>
                 <button
                   type="button"
@@ -1159,12 +1205,21 @@ export function MobilePreviewPane() {
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={() => targetDomElementInAiChat(activeTextEl)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  title="Send this item to Cuzmify AI chat"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Target</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => copyDomElementToClipboard(activeTextEl)}
                   className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                  title="Copy target element for external MCP agent"
+                  title="Copy element details to paste into ChatGPT or Claude"
                 >
                   <Copy className="w-3.5 h-3.5 text-[#0D5771]" />
-                  <span>Copy MCP</span>
+                  <span>Copy</span>
                 </button>
                 <button
                   type="button"

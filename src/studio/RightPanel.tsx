@@ -317,7 +317,7 @@ function AIRewriteHelper({ service }: { service: ReturnType<typeof useEditor>['s
     const ok = await copyTextToClipboard(formatMcpElementReference(snap));
     if (ok) {
       setCopiedTarget(true);
-      setSaveToast(`📋 Copied <${snap.tagName}> target for external MCP agent!`);
+      setSaveToast(`📋 Copied <${snap.tagName}> — paste into ChatGPT or Claude`);
       setTimeout(() => setCopiedTarget(false), 1800);
       setTimeout(() => setSaveToast(null), 2400);
     }
@@ -354,10 +354,10 @@ function AIRewriteHelper({ service }: { service: ReturnType<typeof useEditor>['s
             type="button"
             onClick={handleCopyCurrentTextTarget}
             className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-bold text-slate-600 hover:text-[#0D5771] hover:border-[#0D5771]/40 flex items-center gap-1 cursor-pointer transition-all"
-            title="Copy target element for external MCP agent"
+            title="Copy element details to paste into ChatGPT or Claude"
           >
             {copiedTarget ? <Check className="w-2.5 h-2.5 text-emerald-600" /> : <Copy className="w-2.5 h-2.5" />}
-            <span>{copiedTarget ? 'Copied' : 'Copy MCP'}</span>
+            <span>{copiedTarget ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
       </div>
@@ -1338,7 +1338,7 @@ export function RightPanel() {
     const copied = await copyTextToClipboard(formatted);
     if (copied) {
       setCopiedMcpTarget(true);
-      setSaveToast(`📋 Copied <${snap.tagName}> target for external MCP agent!`);
+      setSaveToast(`📋 Copied <${snap.tagName}> — paste into ChatGPT or Claude`);
       setTimeout(() => setCopiedMcpTarget(false), 2000);
       setTimeout(() => setSaveToast(null), 2600);
     }
@@ -1389,26 +1389,27 @@ export function RightPanel() {
           <NoSelectionPanel />
         ) : (
           <>
-            {/* Quick AI Pinpoint Bar */}
+            {/* Quick AI Target & External Copy Bar */}
             <div className="p-3 rounded-xl bg-gradient-to-br from-[#0D5771]/10 via-[#0D5771]/5 to-transparent border border-[#0D5771]/20 shadow-2xs space-y-2 mb-2">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-mono font-bold text-[#0D5771] flex items-center gap-1.5 uppercase">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> AI PINPOINT COPILOT
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" /> EDIT WITH AI
                 </span>
                 <span className="text-[10px] font-mono bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-600">
                   &lt;{type}&gt;
                 </span>
               </div>
               <p className="text-[11px] text-slate-600 leading-snug">
-                Target this element with AI prompts to modify copy or styling with zero impact on other sections.
+                Send this item to Cuzmify AI to rewrite or restyle it, or copy it to paste into ChatGPT or Claude.
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   onClick={attachSelectedToChat}
                   className="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-[11px] font-bold shadow-md shadow-[#0D5771]/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                  title="Attach this item to Cuzmify AI chat"
                 >
                   <MessageSquare className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="truncate">Target w/ AI</span>
+                  <span className="truncate">Target in AI</span>
                 </button>
                 <button
                   onClick={handleCopyForMcp}
@@ -1417,10 +1418,10 @@ export function RightPanel() {
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
                       : 'bg-white hover:bg-slate-50 text-[#0D5771] border-[#0D5771]/30 shadow-2xs'
                   }`}
-                  title="Copy element selector, ID, and HTML reference to clipboard for external MCP agents"
+                  title="Copy element details to paste into ChatGPT or Claude"
                 >
                   {copiedMcpTarget ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
-                  <span className="truncate">{copiedMcpTarget ? 'Copied!' : 'Copy MCP'}</span>
+                  <span className="truncate">{copiedMcpTarget ? 'Copied!' : 'Copy'}</span>
                 </button>
               </div>
             </div>
