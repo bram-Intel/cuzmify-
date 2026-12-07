@@ -5,6 +5,7 @@ import { auth } from '@/auth';
 import { InstagramImporter } from '@/services/importer/instagram-importer';
 import { createDefaultBlueprint, type CurrencyCode, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { renderTemplateEngine } from '@/core/template-engines';
+import { resolveUniqueSubdomain } from '@/lib/subdomain';
 
 async function resolveUserId() {
   const session = await auth();
@@ -172,13 +173,7 @@ export async function POST(req: Request) {
       mediaVault: hydratedMedia,
     });
 
-    let baseSlug = siteName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) || 'studio';
-    let uniqueSubdomain = baseSlug;
-    let counter = 1;
-
-    while (await prisma.site.findUnique({ where: { subdomain: uniqueSubdomain } })) {
-      uniqueSubdomain = `${baseSlug}-${counter++}`;
-    }
+    const uniqueSubdomain = await resolveUniqueSubdomain(siteName);
 
     const initialRendered = renderTemplateEngine(templateId, initialBp);
 

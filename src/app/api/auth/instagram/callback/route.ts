@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { InstagramImporter } from '@/services/importer/instagram-importer';
 import { CurrencyCode, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { mergeInstagramMediaIntoVault } from '@/lib/media-vault-merge';
+import { resolveUniqueSubdomain } from '@/lib/subdomain';
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -166,8 +167,7 @@ export async function GET(req: Request) {
         }
 
         if (!targetSite && userId) {
-          const baseSub = (handle || formattedName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'studio';
-          const initialSubdomain = `${baseSub}-${Date.now().toString().slice(-4)}`;
+          const initialSubdomain = await resolveUniqueSubdomain(handle || formattedName);
           targetSite = await prisma.site.create({
             data: {
               userId,

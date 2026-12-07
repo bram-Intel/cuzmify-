@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
+import { isSubdomainUniqueError, resolveUniqueSubdomain } from '@/lib/subdomain';
 
 async function readOnboardingIgToken(): Promise<{ accessToken?: string; expiresAt?: Date; handle?: string }> {
   try {
@@ -44,11 +45,27 @@ export async function POST(req: Request) {
 
     const targetId = siteId && siteId !== 'proj_default' ? siteId : undefined;
     const rawName = (name || 'My Studio').trim();
-    const computedSubdomain =
-      body.subdomain ||
-      rawName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) ||
-      'studio';
+    const desiredSubdomainInput = (typeof body.subdomain === 'string' && body.subdomain.trim()) || rawName;
     const igCookieToken = await readOnboardingIgToken();
+
+    const createSiteWithUniqueSubdomain = async <T,>(
+      desiredSub: string,
+      createFn: (uniqueSub: string) => Promise<T>
+    ): Promise<T> => {
+      let attemptSub = await resolveUniqueSubdomain(desiredSub);
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          return await createFn(attemptSub);
+        } catch (err) {
+          if (isSubdomainUniqueError(err) && attempt < 3) {
+            attemptSub = await resolveUniqueSubdomain(`${desiredSub}-${Date.now().toString(36).slice(-3)}${attempt}`);
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw new Error('Could not allocate a unique subdomain. Please retry.');
+    };
 
     let parsedBlueprint: BusinessBlueprint | null = null;
     if (body.blueprintData !== undefined && body.blueprintData !== null) {
@@ -97,7 +114,11 @@ export async function POST(req: Request) {
           );
         }
 
-        const activeSubdomain = body.subdomain || existing.subdomain || computedSubdomain;
+        const requestedSubdomain = typeof body.subdomain === 'string' ? body.subdomain.trim() : '';
+        const activeSubdomain =
+          requestedSubdomain && requestedSubdomain !== existing.subdomain
+            ? await resolveUniqueSubdomain(requestedSubdomain, existing.id)
+            : existing.subdomain || (await resolveUniqueSubdomain(desiredSubdomainInput, existing.id));
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId || existing.templateId);
 
         savedSite = await prisma.site.update({
@@ -136,35 +157,37 @@ export async function POST(req: Request) {
         });
       } else {
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId);
-        savedSite = await prisma.site.create({
-          data: {
-            id: targetId,
-            userId,
-            name: rawName,
-            subdomain: computedSubdomain,
-            customDomain: body.customDomain || undefined,
-            nicheId: nicheId || parsedBlueprint?.nicheId || 'beauty_makeup',
-            templateId: resolvedTplId,
-            template: template || TEMPLATE_ENGINES[resolvedTplId]?.name || 'Editorial Atelier',
-            category: category || parsedBlueprint?.profile?.category || 'Service Business',
-            htmlContent: resolveHtmlForSave(targetId),
-            grapesData: grapesData ? (typeof grapesData === 'string' ? grapesData : JSON.stringify(grapesData)) : undefined,
-            blueprintData: body.blueprintData ? (typeof body.blueprintData === 'string' ? body.blueprintData : JSON.stringify(body.blueprintData)) : undefined,
-            theme: theme || 'bram-light',
-            instagramHandle: body.instagramHandle || igCookieToken.handle || undefined,
-            ...(igCookieToken.accessToken
-              ? {
-                  instagramToken: igCookieToken.accessToken,
-                  instagramTokenExpiresAt: igCookieToken.expiresAt,
-                }
-              : {}),
-            whatsappPhone: body.whatsappPhone || undefined,
-            currency: body.currency || parsedBlueprint?.profile?.currency || 'NGN',
-            domain: domain || `${computedSubdomain}.cuzmify.com`,
-            status: status || 'draft',
-            liveUrl: liveUrl || `/s/${computedSubdomain}`,
-          },
-        });
+        savedSite = await createSiteWithUniqueSubdomain(desiredSubdomainInput, (uniqueSub) =>
+          prisma.site.create({
+            data: {
+              id: targetId,
+              userId,
+              name: rawName,
+              subdomain: uniqueSub,
+              customDomain: body.customDomain || undefined,
+              nicheId: nicheId || parsedBlueprint?.nicheId || 'beauty_makeup',
+              templateId: resolvedTplId,
+              template: template || TEMPLATE_ENGINES[resolvedTplId]?.name || 'Editorial Atelier',
+              category: category || parsedBlueprint?.profile?.category || 'Service Business',
+              htmlContent: resolveHtmlForSave(targetId),
+              grapesData: grapesData ? (typeof grapesData === 'string' ? grapesData : JSON.stringify(grapesData)) : undefined,
+              blueprintData: body.blueprintData ? (typeof body.blueprintData === 'string' ? body.blueprintData : JSON.stringify(body.blueprintData)) : undefined,
+              theme: theme || 'bram-light',
+              instagramHandle: body.instagramHandle || igCookieToken.handle || undefined,
+              ...(igCookieToken.accessToken
+                ? {
+                    instagramToken: igCookieToken.accessToken,
+                    instagramTokenExpiresAt: igCookieToken.expiresAt,
+                  }
+                : {}),
+              whatsappPhone: body.whatsappPhone || undefined,
+              currency: body.currency || parsedBlueprint?.profile?.currency || 'NGN',
+              domain: `${uniqueSub}.cuzmify.com`,
+              status: status || 'draft',
+              liveUrl: `/s/${uniqueSub}`,
+            },
+          })
+        );
       }
     } else {
       const existing = await prisma.site.findFirst({
@@ -173,7 +196,11 @@ export async function POST(req: Request) {
       });
 
       if (existing) {
-        const activeSubdomain = body.subdomain || existing.subdomain || computedSubdomain;
+        const requestedSubdomain = typeof body.subdomain === 'string' ? body.subdomain.trim() : '';
+        const activeSubdomain =
+          requestedSubdomain && requestedSubdomain !== existing.subdomain
+            ? await resolveUniqueSubdomain(requestedSubdomain, existing.id)
+            : existing.subdomain || (await resolveUniqueSubdomain(desiredSubdomainInput, existing.id));
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId || existing.templateId);
         savedSite = await prisma.site.update({
           where: { id: existing.id },
@@ -211,34 +238,36 @@ export async function POST(req: Request) {
         });
       } else {
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId);
-        savedSite = await prisma.site.create({
-          data: {
-            userId,
-            name: rawName,
-            subdomain: computedSubdomain,
-            customDomain: body.customDomain || undefined,
-            nicheId: nicheId || parsedBlueprint?.nicheId || 'beauty_makeup',
-            templateId: resolvedTplId,
-            template: template || TEMPLATE_ENGINES[resolvedTplId]?.name || 'Editorial Atelier',
-            category: category || parsedBlueprint?.profile?.category || 'Service Business',
-            htmlContent: resolveHtmlForSave(undefined),
-            grapesData: grapesData ? (typeof grapesData === 'string' ? grapesData : JSON.stringify(grapesData)) : undefined,
-            blueprintData: body.blueprintData ? (typeof body.blueprintData === 'string' ? body.blueprintData : JSON.stringify(body.blueprintData)) : undefined,
-            theme: theme || 'bram-light',
-            instagramHandle: body.instagramHandle || igCookieToken.handle || undefined,
-            ...(igCookieToken.accessToken
-              ? {
-                  instagramToken: igCookieToken.accessToken,
-                  instagramTokenExpiresAt: igCookieToken.expiresAt,
-                }
-              : {}),
-            whatsappPhone: body.whatsappPhone || undefined,
-            currency: body.currency || parsedBlueprint?.profile?.currency || 'NGN',
-            domain: domain || `${computedSubdomain}.cuzmify.com`,
-            status: status || 'draft',
-            liveUrl: liveUrl || `/s/${computedSubdomain}`,
-          },
-        });
+        savedSite = await createSiteWithUniqueSubdomain(desiredSubdomainInput, (uniqueSub) =>
+          prisma.site.create({
+            data: {
+              userId,
+              name: rawName,
+              subdomain: uniqueSub,
+              customDomain: body.customDomain || undefined,
+              nicheId: nicheId || parsedBlueprint?.nicheId || 'beauty_makeup',
+              templateId: resolvedTplId,
+              template: template || TEMPLATE_ENGINES[resolvedTplId]?.name || 'Editorial Atelier',
+              category: category || parsedBlueprint?.profile?.category || 'Service Business',
+              htmlContent: resolveHtmlForSave(undefined),
+              grapesData: grapesData ? (typeof grapesData === 'string' ? grapesData : JSON.stringify(grapesData)) : undefined,
+              blueprintData: body.blueprintData ? (typeof body.blueprintData === 'string' ? body.blueprintData : JSON.stringify(body.blueprintData)) : undefined,
+              theme: theme || 'bram-light',
+              instagramHandle: body.instagramHandle || igCookieToken.handle || undefined,
+              ...(igCookieToken.accessToken
+                ? {
+                    instagramToken: igCookieToken.accessToken,
+                    instagramTokenExpiresAt: igCookieToken.expiresAt,
+                  }
+                : {}),
+              whatsappPhone: body.whatsappPhone || undefined,
+              currency: body.currency || parsedBlueprint?.profile?.currency || 'NGN',
+              domain: `${uniqueSub}.cuzmify.com`,
+              status: status || 'draft',
+              liveUrl: `/s/${uniqueSub}`,
+            },
+          })
+        );
       }
     }
 
