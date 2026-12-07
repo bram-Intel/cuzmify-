@@ -39,6 +39,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
     category,
     currency,
     template,
+    tour: '1',
     ...(whatsapp ? { whatsapp } : {}),
     ...(instagram ? { instagram } : {}),
   });

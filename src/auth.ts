@@ -6,6 +6,30 @@ import { prisma } from '@/lib/prisma';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { sendWelcomeEmail } from '@/lib/email';
 
+/**
+ * Awaits welcome email delivery inside a bounded timeout so Vercel Serverless
+ * functions do not terminate the SMTP socket before delivery completes, while
+ * never failing or stalling account registration if SMTP is slow or unavailable.
+ */
+async function deliverWelcomeEmailSafely(email: string, name?: string | null, source = 'signup'): Promise<void> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      sendWelcomeEmail(email, name),
+      new Promise<void>((resolve) => {
+        timeoutId = setTimeout(() => {
+          console.warn(`[auth] Welcome email (${source}) exceeded 7s timeout for ${email}`);
+          resolve();
+        }, 7000);
+      }),
+    ]);
+  } catch (err) {
+    console.error(`[auth] Welcome email (${source}) failed for ${email}:`, err);
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
 // Sanitize malformed NEXTAUTH_URL / AUTH_URL placeholders if present
 if (typeof process !== 'undefined' && process.env) {
   const isVercelProd = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
@@ -119,9 +143,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           },
         });
 
-        void sendWelcomeEmail(created.email, created.name).catch((err) => {
-          console.error('[auth] Welcome email failed:', err);
-        });
+        await deliverWelcomeEmailSafely(created.email, created.name, 'credentials');
 
         return {
           id: created.id,
@@ -152,9 +174,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   events: {
     async createUser({ user }) {
       if (user.email) {
-        void sendWelcomeEmail(user.email, user.name).catch((err) => {
-          console.error('[auth] OAuth welcome email failed:', err);
-        });
+        await deliverWelcomeEmailSafely(user.email, user.name, 'oauth');
       }
     },
   },

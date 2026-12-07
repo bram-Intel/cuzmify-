@@ -56,7 +56,7 @@ function findVisibleTarget(selector: string): HTMLElement | null {
 }
 
 export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }) {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const userKey = session?.user?.email || session?.user?.id || 'default';
   const {
     isHydratingSite,
@@ -195,9 +195,10 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
     [steps]
   );
 
-  // Auto-open once for new users (or when ?tour=1 / Settings toggle is enabled)
+  // Auto-open once for new users (or when ?tour=1 / Settings toggle is enabled).
+  // Wait for NextAuth session hydration so we evaluate the signed-in user's own preference key.
   useEffect(() => {
-    if (disabled || isHydratingSite || typeof window === 'undefined') return;
+    if (disabled || isHydratingSite || sessionStatus === 'loading' || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const forcedByUrl = params.get('tour') === '1';
 
@@ -220,7 +221,7 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
     }, 550);
 
     return () => window.clearTimeout(timer);
-  }, [disabled, isHydratingSite, userKey]);
+  }, [disabled, isHydratingSite, sessionStatus, userKey]);
 
   // Listen for manual "Replay Guided Tour" trigger from TopBar menu
   useEffect(() => {

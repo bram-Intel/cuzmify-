@@ -12,12 +12,16 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function cleanEnv(value?: string): string {
+  return (value || '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
 function getSmtpConfig() {
-  const user = process.env.ZOHO_SMTP_USER?.trim() || process.env.SMTP_USER?.trim() || '';
-  const pass = process.env.ZOHO_SMTP_PASS?.trim() || process.env.SMTP_PASS?.trim() || '';
-  const host = process.env.ZOHO_SMTP_HOST?.trim() || process.env.SMTP_HOST?.trim() || 'smtp.zoho.com';
-  const port = Number(process.env.ZOHO_SMTP_PORT?.trim() || process.env.SMTP_PORT?.trim() || '465');
-  const fromEmail = process.env.ZOHO_FROM_EMAIL?.trim() || user || 'hello@cuzmify.com';
+  const user = cleanEnv(process.env.ZOHO_SMTP_USER) || cleanEnv(process.env.SMTP_USER);
+  const pass = cleanEnv(process.env.ZOHO_SMTP_PASS) || cleanEnv(process.env.SMTP_PASS);
+  const host = cleanEnv(process.env.ZOHO_SMTP_HOST) || cleanEnv(process.env.SMTP_HOST) || 'smtp.zoho.com';
+  const port = Number(cleanEnv(process.env.ZOHO_SMTP_PORT) || cleanEnv(process.env.SMTP_PORT) || '465') || 465;
+  const fromEmail = cleanEnv(process.env.ZOHO_FROM_EMAIL) || user || 'hello@cuzmify.com';
   return { user, pass, host, port, fromEmail };
 }
 
@@ -96,6 +100,7 @@ function renderBrandedEmailLayout(opts: {
 async function sendMail(opts: { to: string; subject: string; html: string; text: string }): Promise<boolean> {
   const { user, pass, host, port, fromEmail } = getSmtpConfig();
   if (!user || !pass) {
+    console.warn('[email] Skipping send — ZOHO_SMTP_USER or ZOHO_SMTP_PASS is not set.');
     return false;
   }
 
@@ -104,17 +109,33 @@ async function sendMail(opts: { to: string; subject: string; html: string; text:
     port,
     secure: port === 465,
     auth: { user, pass },
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
   });
 
-  await transporter.sendMail({
-    from: `"Cuzmify" <${fromEmail}>`,
-    to: opts.to,
-    subject: opts.subject,
-    text: opts.text,
-    html: opts.html,
-  });
-
-  return true;
+  try {
+    const info = await transporter.sendMail({
+      from: `"Cuzmify" <${fromEmail}>`,
+      to: opts.to,
+      subject: opts.subject,
+      text: opts.text,
+      html: opts.html,
+    });
+    console.info(`[email] Sent "${opts.subject}" to ${opts.to} via ${host}:${port} (id=${info.messageId})`);
+    return true;
+  } catch (err) {
+    const e = err as { code?: string; responseCode?: number; response?: string; message?: string };
+    console.error(
+      `[email] Failed to send "${opts.subject}" to ${opts.to} via ${host}:${port}:`,
+      e?.code || '',
+      e?.responseCode || '',
+      e?.response || e?.message || err
+    );
+    throw err;
+  } finally {
+    transporter.close();
+  }
 }
 
 export async function sendWelcomeEmail(to: string, name?: string | null): Promise<boolean> {
