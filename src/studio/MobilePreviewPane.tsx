@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Instagram,
   Scissors,
@@ -21,6 +21,7 @@ import {
   Copy,
   ArrowUp,
   Play,
+  RotateCcw,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
@@ -48,7 +49,7 @@ import {
   formatMcpElementReference,
   type CapturedElementSnapshot,
 } from './mcp-target-clipboard';
-import { AIPanel } from './ai/AIPanel';
+import { AIPanel, type AIPanelAppliedPayload } from './ai/AIPanel';
 
 /**
  * Memoized HTML container so local modal/drawer/input state updates never re-parse or flash preview DOM nodes.
@@ -144,6 +145,33 @@ export function MobilePreviewPane() {
 
   const [checklistCollapsed, setChecklistCollapsed] = useState(false);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
+  const [mobileAiBanner, setMobileAiBanner] = useState<AIPanelAppliedPayload | null>(null);
+  const aiSheetTouchStartYRef = useRef<number | null>(null);
+  const aiAutoCloseTimerRef = useRef<number | null>(null);
+  const aiBannerTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
+      if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+    };
+  }, []);
+
+  const handleMobileAiApplied = (payload: AIPanelAppliedPayload) => {
+    if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
+    if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
+    setMobileAiBanner(payload);
+
+    // Smoothly auto-collapse the AI sheet so the user immediately sees their updated site live
+    aiAutoCloseTimerRef.current = window.setTimeout(() => {
+      setMobileAiOpen(false);
+    }, 1050);
+
+    // Keep the quick Undo / Reply pill visible above the dock for 8 seconds
+    aiBannerTimerRef.current = window.setTimeout(() => {
+      setMobileAiBanner(null);
+    }, 8500);
+  };
 
   // Mobile quick-edit sheets
   const [activeImageTarget, setActiveImageTarget] = useState<MobileImageTarget | null>(null);
@@ -534,23 +562,91 @@ export function MobilePreviewPane() {
         </button>
       </div>
 
-      {/* Collapsible Mobile AI Assistant Sheet */}
+      {/* Mobile AI Frosted Bottom Sheet (Auto-collapses on edit to reveal live site) */}
       {mobileAiOpen && (
-        <div className="bg-slate-50 border-b border-slate-200 p-3 shrink-0">
-          <div className="flex items-center justify-between mb-1.5 px-1">
-            <span className="text-[11px] font-bold text-[#0D5771] uppercase tracking-wider font-mono">
-              AI Website Assistant
-            </span>
+        <div
+          className="lg:hidden fixed inset-0 z-[95] flex flex-col justify-end bg-slate-950/45 backdrop-blur-[2px] animate-in fade-in duration-150"
+          onClick={() => {
+            if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
+            setMobileAiOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cuzmify AI Assistant"
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => {
+              aiSheetTouchStartYRef.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (aiSheetTouchStartYRef.current === null) return;
+              const delta = (e.changedTouches[0]?.clientY ?? 0) - aiSheetTouchStartYRef.current;
+              aiSheetTouchStartYRef.current = null;
+              if (delta > 75) {
+                if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
+                setMobileAiOpen(false);
+              }
+            }}
+            className="w-full h-[78dvh] max-h-[680px] bg-white rounded-t-[28px] shadow-[0_-16px_50px_rgba(15,23,42,0.28)] border-t border-slate-200 flex flex-col overflow-hidden"
+          >
+            {/* Tactile Drag Handle */}
+            <div className="pt-2.5 pb-1 bg-gradient-to-r from-[#F8FAFC] via-white to-[#F0F9FF]/60 shrink-0 flex justify-center">
+              <div className="w-10 h-1.5 rounded-full bg-slate-300" />
+            </div>
+
+            <div className="flex-1 min-h-0 flex flex-col">
+              <AIPanel
+                variant="mobile"
+                onRequestClose={() => {
+                  if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
+                  setMobileAiOpen(false);
+                }}
+                onChangesApplied={handleMobileAiApplied}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Post-AI Result Pill (Shows live confirmation + 1-tap Undo & Reply above mobile dock) */}
+      {!mobileAiOpen && mobileAiBanner && (
+        <div className="lg:hidden fixed bottom-[76px] inset-x-3 z-[68] flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-[#071A24]/95 text-white border border-sky-400/30 shadow-[0_12px_36px_rgba(2,6,23,0.45)] backdrop-blur-md animate-in fade-in duration-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold truncate">{mobileAiBanner.summary}</span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setMobileAiOpen(false)}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer"
+              onClick={() => {
+                mobileAiBanner.undo();
+                setMobileAiBanner(null);
+              }}
+              className="px-2.5 py-1 rounded-xl bg-white/12 hover:bg-white/20 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
-              <span>Close</span>
+              <RotateCcw className="w-3 h-3" />
+              <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileAiBanner(null);
+                setMobileAiOpen(true);
+              }}
+              className="px-2.5 py-1 rounded-xl bg-sky-400 text-[#04131B] text-[11px] font-extrabold cursor-pointer"
+            >
+              Reply
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileAiBanner(null)}
+              aria-label="Dismiss notice"
+              className="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center text-slate-300 cursor-pointer"
+            >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <AIPanel />
         </div>
       )}
 

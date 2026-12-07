@@ -309,18 +309,8 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
 
 function AddTab() {
   return (
-    <div className="space-y-4 w-full max-w-full overflow-hidden">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#0D5771] font-mono flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-[#0D5771]" /> AI Copilot
-          </span>
-          <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 font-mono">
-            READY
-          </span>
-        </div>
-        <AIPanel />
-      </div>
+    <div className="h-full w-full flex flex-col min-h-0 overflow-hidden">
+      <AIPanel variant="desktop" />
     </div>
   );
 }
@@ -476,7 +466,13 @@ export function LeftPanel() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 scrollbar-thin">
+      <div
+        className={
+          leftPanelTab === 'add'
+            ? 'flex-1 min-h-0 overflow-hidden p-2.5 flex flex-col'
+            : 'flex-1 overflow-y-auto p-3 scrollbar-thin'
+        }
+      >
         {leftPanelTab === 'add' && <AddTab />}
         {leftPanelTab === 'pages' && <SectionsTab service={service} />}
         {leftPanelTab === 'modules' && <BusinessSetupTab />}
