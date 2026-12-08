@@ -75,7 +75,7 @@ export function DomainAndProPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteId]);
 
-  const handlePaystackUpgrade = async () => {
+  const handleKoraUpgrade = async () => {
     setErrorMsg(null);
     setIsUpgrading(true);
     try {
@@ -86,7 +86,7 @@ export function DomainAndProPanel({
           siteId: resolvedSiteId,
           cycle: billingCycle,
           currency: billingCurrency,
-          action: 'paystack',
+          action: 'kora',
         }),
       });
       const data = await res.json();
@@ -98,7 +98,7 @@ export function DomainAndProPanel({
         window.location.href = data.authorizationUrl;
         return;
       }
-      if (data.paystackConfigured === false) {
+      if (data.gatewayConfigured === false || data.paystackConfigured === false) {
         if (data.siteId) setResolvedSiteId(data.siteId);
         setShowManualTransfer(true);
       }
@@ -287,7 +287,7 @@ export function DomainAndProPanel({
             <button
               type="button"
               disabled={isUpgrading}
-              onClick={handlePaystackUpgrade}
+              onClick={handleKoraUpgrade}
               className="flex-1 py-3 px-5 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
             >
               {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4 text-amber-300" />}

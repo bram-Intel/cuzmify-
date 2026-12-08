@@ -4,6 +4,14 @@ import { auth } from '@/auth';
 import { PRO_PRICING, verifySiteActivationCode } from '@/lib/billing';
 import { sendProUpgradeEmail } from '@/lib/email';
 
+const KORAPAY_API_BASE = 'https://api.korapay.com/merchant/api/v1';
+
+function getKoraSecretKey(): string {
+  return (process.env.KORAPAY_SECRET_KEY || process.env.KORA_SECRET_KEY || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
+}
+
 async function resolveSessionUser() {
   const session = await auth();
   if (!session?.user?.email && !session?.user?.id) return null;
@@ -13,9 +21,69 @@ async function resolveSessionUser() {
   return user;
 }
 
+async function fulfillProUpgrade(opts: {
+  reference: string;
+  siteId?: string | null;
+  userId?: string | null;
+  cycle?: string | null;
+}): Promise<string | null> {
+  const existingPay = await prisma.paymentRecord.findUnique({
+    where: { reference: opts.reference },
+    select: { id: true, userId: true, siteId: true, status: true },
+  });
+
+  const resolvedSiteId = opts.siteId || existingPay?.siteId || null;
+  const resolvedUserId = opts.userId || existingPay?.userId || null;
+
+  const updatedPay = await prisma.paymentRecord.updateMany({
+    where: { reference: opts.reference, status: { not: 'success' } },
+    data: { status: 'success' },
+  });
+
+  let upgradedSiteName: string | null = null;
+  if (resolvedSiteId) {
+    const s = await prisma.site.update({
+      where: { id: resolvedSiteId },
+      data: { plan: 'pro' },
+      select: { name: true },
+    });
+    upgradedSiteName = s.name;
+  }
+
+  if (resolvedUserId) {
+    const u = await prisma.user.update({
+      where: { id: resolvedUserId },
+      data: { plan: 'pro' },
+      select: { email: true, name: true },
+    });
+
+    if (updatedPay.count > 0 && u.email) {
+      let tid: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          sendProUpgradeEmail(u.email, {
+            ownerName: u.name,
+            siteName: upgradedSiteName,
+            planLabel: opts.cycle === 'monthly' ? 'Cuzmify Pro (Monthly)' : 'Cuzmify Pro (Annual)',
+          }),
+          new Promise<void>((resolve) => {
+            tid = setTimeout(resolve, 4500);
+          }),
+        ]);
+      } catch (mailErr) {
+        console.warn('[Kora Upgrade] Pro welcome email warning:', mailErr);
+      } finally {
+        if (tid) clearTimeout(tid);
+      }
+    }
+  }
+
+  return resolvedSiteId;
+}
+
 /**
  * POST /api/billing/upgrade
- * Mode A (`action: 'paystack'`): Initializes a Paystack checkout session when `PAYSTACK_SECRET_KEY` is configured.
+ * Mode A (`action: 'kora'` | `'checkout'` | `'paystack'`): Initializes a KoraPay checkout session when `KORAPAY_SECRET_KEY` is configured.
  * Mode B (`action: 'code'`): Verifies a Founder Pro Activation Code (for bank-transfer / concierge upgrades) and unlocks Pro immediately.
  */
 export async function POST(req: Request) {
@@ -26,11 +94,12 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { siteId, cycle = 'annual', currency = 'NGN', action = 'paystack', activationCode = '' } = body;
+    const { siteId, cycle = 'annual', currency = 'NGN', action = 'kora', activationCode = '' } = body;
 
-    let site = siteId && siteId !== 'proj_default'
-      ? await prisma.site.findUnique({ where: { id: siteId } })
-      : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
+    let site =
+      siteId && siteId !== 'proj_default'
+        ? await prisma.site.findUnique({ where: { id: siteId } })
+        : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
 
     if (!site || site.userId !== user.id) {
       return NextResponse.json({ error: 'Save your website first before upgrading.' }, { status: 400 });
@@ -66,18 +135,19 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         plan: 'pro',
-        message: '🎉 Cuzmify Pro activated! Custom domain unlocked and footer badge removed.',
+        message: 'Cuzmify Pro activated! Custom domain unlocked and footer badge removed.',
       });
     }
 
-    // Mode A: Automated Paystack Checkout
-    const paystackSecret = (process.env.PAYSTACK_SECRET_KEY || '').trim().replace(/^["']|["']$/g, '');
-    if (!paystackSecret) {
+    // Mode A: Automated KoraPay Checkout
+    const koraSecret = getKoraSecretKey();
+    if (!koraSecret) {
       return NextResponse.json(
         {
+          gatewayConfigured: false,
           paystackConfigured: false,
           siteId: site.id,
-          message: 'Online card gateway is being finalized. Use Direct Bank Transfer / WhatsApp Activation below for instant Pro unlock.',
+          message: 'Online payment gateway is being finalized. Use Direct Bank Transfer / Activation Code below for instant Pro unlock.',
         },
         { status: 200 }
       );
@@ -87,20 +157,25 @@ export async function POST(req: Request) {
     const billingCycle = cycle === 'monthly' ? 'monthly' : 'annual';
     const priceInfo = PRO_PRICING[billingCurr][billingCycle];
     const origin = (process.env.NEXT_PUBLIC_APP_URL || '').trim() || new URL(req.url).origin;
-    const reference = `cz_${site.id.slice(-8)}_${Date.now()}`;
+    const reference = `czk_${site.id.slice(-8)}_${Date.now()}`;
 
-    const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
+    const koraRes = await fetch(`${KORAPAY_API_BASE}/charges/initialize`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${paystackSecret}`,
+        Authorization: `Bearer ${koraSecret}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        email: user.email,
-        amount: priceInfo.amountMinor,
+        amount: priceInfo.amountMajor,
         currency: billingCurr,
         reference,
-        callback_url: `${origin}/api/billing/upgrade?siteId=${encodeURIComponent(site.id)}`,
+        narration: `Cuzmify Pro (${billingCycle}) — ${site.name}`.slice(0, 100),
+        redirect_url: `${origin}/api/billing/upgrade?siteId=${encodeURIComponent(site.id)}&reference=${encodeURIComponent(reference)}`,
+        notification_url: `${origin}/api/billing/kora/webhook`,
+        customer: {
+          name: user.name || site.name || 'Cuzmify Creator',
+          email: user.email,
+        },
         metadata: {
           userId: user.id,
           siteId: site.id,
@@ -110,10 +185,12 @@ export async function POST(req: Request) {
       }),
     });
 
-    const psData = await psRes.json();
-    if (!psRes.ok || !psData?.data?.authorization_url) {
+    const koraData = await koraRes.json().catch(() => null);
+    const checkoutUrl = koraData?.data?.checkout_url;
+    if (!koraRes.ok || !koraData?.status || !checkoutUrl) {
+      console.error('[KoraPay Initialize Error]:', koraRes.status, koraData);
       return NextResponse.json(
-        { error: psData?.message || 'Failed to initialize Paystack checkout.' },
+        { error: koraData?.message || 'Failed to initialize Kora checkout. Please try again.' },
         { status: 502 }
       );
     }
@@ -123,7 +200,7 @@ export async function POST(req: Request) {
         userId: user.id,
         siteId: site.id,
         reference,
-        provider: 'paystack',
+        provider: 'korapay',
         amountMinor: priceInfo.amountMinor,
         currency: billingCurr,
         plan: 'pro',
@@ -132,8 +209,10 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({
+      gatewayConfigured: true,
       paystackConfigured: true,
-      authorizationUrl: psData.data.authorization_url,
+      provider: 'korapay',
+      authorizationUrl: checkoutUrl,
       reference,
     });
   } catch (err: any) {
@@ -144,74 +223,39 @@ export async function POST(req: Request) {
 
 /**
  * GET /api/billing/upgrade?reference=...&siteId=...
- * Paystack redirect callback verification: verifies payment with Paystack API and unlocks Pro.
+ * KoraPay redirect callback verification: verifies charge with Kora API v1 and unlocks Pro.
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get('reference') || searchParams.get('trxref') || '';
   const siteId = searchParams.get('siteId') || '';
-  const paystackSecret = (process.env.PAYSTACK_SECRET_KEY || '').trim().replace(/^["']|["']$/g, '');
+  const koraSecret = getKoraSecretKey();
 
-  if (!reference || !paystackSecret) {
+  if (!reference || !koraSecret) {
     return NextResponse.redirect(new URL(`/studio?projectId=${encodeURIComponent(siteId || 'proj_default')}`, req.url));
   }
 
   try {
-    const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-      headers: { Authorization: `Bearer ${paystackSecret}` },
+    const verifyRes = await fetch(`${KORAPAY_API_BASE}/charges/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${koraSecret}` },
     });
-    const verifyData = await verifyRes.json();
+    const verifyData = await verifyRes.json().catch(() => null);
 
-    if (verifyRes.ok && verifyData?.data?.status === 'success') {
+    if (verifyRes.ok && verifyData?.status === true && verifyData?.data?.status === 'success') {
       const meta = verifyData.data.metadata || {};
-      const resolvedSiteId = meta.siteId || siteId;
-      const resolvedUserId = meta.userId;
-
-      const updatedPay = await prisma.paymentRecord.updateMany({
-        where: { reference, status: { not: 'success' } },
-        data: { status: 'success' },
+      const resolvedSiteId = await fulfillProUpgrade({
+        reference,
+        siteId: meta.siteId || siteId || null,
+        userId: meta.userId || null,
+        cycle: meta.cycle || null,
       });
 
-      let upgradedSiteName: string | null = null;
-      if (resolvedSiteId) {
-        const s = await prisma.site.update({
-          where: { id: resolvedSiteId },
-          data: { plan: 'pro' },
-          select: { name: true },
-        });
-        upgradedSiteName = s.name;
-      }
-      if (resolvedUserId) {
-        const u = await prisma.user.update({
-          where: { id: resolvedUserId },
-          data: { plan: 'pro' },
-          select: { email: true, name: true },
-        });
-        if (updatedPay.count > 0 && u.email) {
-          let tid: ReturnType<typeof setTimeout> | undefined;
-          try {
-            await Promise.race([
-              sendProUpgradeEmail(u.email, {
-                ownerName: u.name,
-                siteName: upgradedSiteName,
-                planLabel: meta.cycle === 'monthly' ? 'Cuzmify Pro (Monthly)' : 'Cuzmify Pro (Annual)',
-              }),
-              new Promise<void>((resolve) => {
-                tid = setTimeout(resolve, 4500);
-              }),
-            ]);
-          } catch {} finally {
-            if (tid) clearTimeout(tid);
-          }
-        }
-      }
-
       return NextResponse.redirect(
-        new URL(`/studio?projectId=${encodeURIComponent(resolvedSiteId || 'proj_default')}&upgraded=pro`, req.url)
+        new URL(`/studio?projectId=${encodeURIComponent(resolvedSiteId || siteId || 'proj_default')}&upgraded=pro`, req.url)
       );
     }
   } catch (err) {
-    console.error('[Paystack Verify Callback Error]:', err);
+    console.error('[KoraPay Verify Callback Error]:', err);
   }
 
   return NextResponse.redirect(new URL(`/studio?projectId=${encodeURIComponent(siteId || 'proj_default')}`, req.url));

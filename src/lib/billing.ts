@@ -49,3 +49,29 @@ export function verifyPaystackWebhookSignature(rawBody: string, signatureHeader:
     return false;
   }
 }
+
+/**
+ * Verifies KoraPay's `x-korapay-signature` webhook header.
+ * Per Kora API v1 specification, the signature is an HMAC-SHA256 hex digest
+ * computed over ONLY `JSON.stringify(payload.data)` using the merchant's Secret Key.
+ */
+export function verifyKorapayWebhookSignature(
+  dataPayload: unknown,
+  signatureHeader: string,
+  secretKey: string
+): boolean {
+  if (!signatureHeader || !secretKey || dataPayload === undefined || dataPayload === null) {
+    return false;
+  }
+  try {
+    const serialized = typeof dataPayload === 'string' ? dataPayload : JSON.stringify(dataPayload);
+    const expected = createHmac('sha256', secretKey).update(serialized).digest('hex').toLowerCase();
+    const provided = signatureHeader.trim().toLowerCase();
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(provided, 'utf8');
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
