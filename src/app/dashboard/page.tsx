@@ -171,7 +171,7 @@ export default async function DashboardPage() {
     views30d,
     whatsappClicks7d,
     whatsappClicks30d,
-    totalEnquiries: enquiries.length,
+    totalEnquiries: enquiries.filter((e) => e.status !== 'blocked').length,
     newEnquiries: enquiries.filter((e) => e.status === 'new').length,
     daily7d: daySlots,
     bySite: Array.from(perSiteMap.values()).sort((a, b) => b.views30d - a.views30d),
@@ -275,8 +275,11 @@ export default async function DashboardPage() {
         {/* Live Site Performance Analytics */}
         {sites.length > 0 && <SiteAnalyticsSection analytics={analyticsSummary} />}
 
-        {/* Client Enquiries Inbox */}
-        <EnquiryInboxSection initialEnquiries={enquiries} />
+        {/* Client Enquiries & Interactive Booking Calendar */}
+        <EnquiryInboxSection
+          initialEnquiries={enquiries}
+          sites={sites.map((s) => ({ id: s.id, name: s.name }))}
+        />
 
         {/* All Websites Manager */}
         <ProjectManagerSection sites={sites} />

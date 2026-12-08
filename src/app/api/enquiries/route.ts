@@ -190,7 +190,8 @@ export async function GET() {
 }
 
 /**
- * Authenticated PATCH: Updates enquiry status (`new` | `contacted` | `booked` | `archived`).
+ * Authenticated PATCH: Updates enquiry status (`new` | `contacted` | `booked` | `archived` | `blocked`)
+ * and/or reschedules `eventDate`.
  */
 export async function PATCH(req: Request) {
   try {
@@ -199,8 +200,9 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { enquiryId, status } = await req.json();
-    if (!enquiryId || !['new', 'contacted', 'booked', 'archived'].includes(status)) {
+    const { enquiryId, status, eventDate } = await req.json();
+    const validStatuses = ['new', 'contacted', 'booked', 'archived', 'blocked'];
+    if (!enquiryId || (status !== undefined && !validStatuses.includes(status))) {
       return NextResponse.json({ error: 'Invalid parameters' }, { status: 400 });
     }
 
@@ -215,11 +217,104 @@ export async function PATCH(req: Request) {
 
     const updated = await prisma.enquiry.update({
       where: { id: enquiryId },
-      data: { status },
+      data: {
+        ...(status !== undefined ? { status } : {}),
+        ...(eventDate !== undefined ? { eventDate: String(eventDate).trim() || null } : {}),
+      },
+      include: { site: { select: { id: true, name: true, subdomain: true } } },
     });
 
     return NextResponse.json({ success: true, enquiry: updated });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to update enquiry' }, { status: 500 });
+  }
+}
+
+/**
+ * Authenticated PUT: Creates a manual offline booking (`booked`) or marks a date unavailable (`blocked`)
+ * directly from the creator's Booking Calendar on `/dashboard`.
+ */
+export async function PUT(req: Request) {
+  try {
+    const userId = await resolveUserId();
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const mode = body.mode === 'block' ? 'block' : 'booking';
+    const eventDate = String(body.eventDate || '').trim();
+    const clientName =
+      mode === 'block'
+        ? String(body.label || 'Unavailable / Blocked').trim()
+        : String(body.clientName || '').trim();
+
+    if (!eventDate || !clientName) {
+      return NextResponse.json({ error: 'Date and title/client name are required.' }, { status: 400 });
+    }
+
+    const requestedSiteId = String(body.siteId || '').trim();
+    const site = requestedSiteId
+      ? await prisma.site.findFirst({ where: { id: requestedSiteId, userId }, select: { id: true, name: true, subdomain: true } })
+      : await prisma.site.findFirst({ where: { userId }, orderBy: { updatedAt: 'desc' }, select: { id: true, name: true, subdomain: true } });
+
+    if (!site) {
+      return NextResponse.json({ error: 'Create a site first before adding calendar bookings.' }, { status: 400 });
+    }
+
+    const created = await prisma.enquiry.create({
+      data: {
+        siteId: site.id,
+        clientName,
+        clientPhone: mode === 'booking' && body.clientPhone ? String(body.clientPhone).trim() : undefined,
+        serviceName:
+          mode === 'block'
+            ? 'Blocked Date'
+            : body.serviceName
+              ? String(body.serviceName).trim()
+              : undefined,
+        eventDate,
+        location: mode === 'booking' && body.location ? String(body.location).trim() : undefined,
+        notes: body.notes ? String(body.notes).trim() : undefined,
+        status: mode === 'block' ? 'blocked' : 'booked',
+      },
+      include: { site: { select: { id: true, name: true, subdomain: true } } },
+    });
+
+    return NextResponse.json({ success: true, enquiry: created });
+  } catch (err: any) {
+    console.error('[PUT /api/enquiries Error]:', err);
+    return NextResponse.json({ error: err?.message || 'Failed to add calendar entry' }, { status: 500 });
+  }
+}
+
+/**
+ * Authenticated DELETE: Removes a calendar entry (e.g., unblocking a date or deleting a manual entry).
+ */
+export async function DELETE(req: Request) {
+  try {
+    const userId = await resolveUserId();
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get('id') || '';
+    if (!id) {
+      return NextResponse.json({ error: 'Missing enquiry id' }, { status: 400 });
+    }
+
+    const existing = await prisma.enquiry.findUnique({
+      where: { id },
+      include: { site: { select: { userId: true } } },
+    });
+    if (!existing || existing.site.userId !== userId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    await prisma.enquiry.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err?.message || 'Failed to delete entry' }, { status: 500 });
   }
 }
