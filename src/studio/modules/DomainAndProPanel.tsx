@@ -26,7 +26,6 @@ export function DomainAndProPanel({
   const [plan, setPlan] = useState<'free' | 'pro'>('free');
   const [resolvedSiteId, setResolvedSiteId] = useState<string>(siteId);
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
-  const [billingCurrency, setBillingCurrency] = useState<'NGN' | 'USD'>('NGN');
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -76,7 +75,7 @@ export function DomainAndProPanel({
         body: JSON.stringify({
           siteId: resolvedSiteId,
           cycle: billingCycle,
-          currency: billingCurrency,
+          currency: 'NGN',
           action: 'kora',
         }),
       });
@@ -128,7 +127,7 @@ export function DomainAndProPanel({
     }
   };
 
-  const activePrice = PRO_PRICING[billingCurrency][billingCycle];
+  const activePrice = PRO_PRICING.NGN[billingCycle];
   void businessName;
 
   return (
@@ -182,32 +181,11 @@ export function DomainAndProPanel({
                 Your site is free forever on <code className="font-mono text-[#0D5771]">yourname.cuzmify.com</code>. Upgrade anytime for your own domain.
               </p>
             </div>
-
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start">
-              <button
-                type="button"
-                onClick={() => setBillingCurrency('NGN')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                  billingCurrency === 'NGN' ? 'bg-white text-[#0D5771] shadow-2xs' : 'text-slate-500'
-                }`}
-              >
-                NGN (₦)
-              </button>
-              <button
-                type="button"
-                onClick={() => setBillingCurrency('USD')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                  billingCurrency === 'USD' ? 'bg-white text-[#0D5771] shadow-2xs' : 'text-slate-500'
-                }`}
-              >
-                USD ($)
-              </button>
-            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {(['annual', 'monthly'] as const).map((cyc) => {
-              const info = PRO_PRICING[billingCurrency][cyc];
+              const info = PRO_PRICING.NGN[cyc];
               const active = billingCycle === cyc;
               return (
                 <button

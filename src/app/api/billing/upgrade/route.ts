@@ -94,7 +94,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { siteId, cycle = 'annual', currency = 'NGN', action = 'kora', activationCode = '' } = body;
+    const { siteId, cycle = 'annual', action = 'kora', activationCode = '' } = body;
 
     let site =
       siteId && siteId !== 'proj_default'
@@ -153,7 +153,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const billingCurr = currency === 'USD' ? 'USD' : 'NGN';
+    // KoraPay merchant account is enabled for NGN channels (Card & Bank Transfer)
+    const billingCurr = 'NGN' as const;
     const billingCycle = cycle === 'monthly' ? 'monthly' : 'annual';
     const priceInfo = PRO_PRICING[billingCurr][billingCycle];
     const origin = (process.env.NEXT_PUBLIC_APP_URL || '').trim() || new URL(req.url).origin;

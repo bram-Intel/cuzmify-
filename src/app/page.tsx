@@ -390,7 +390,7 @@ export default function HomePage() {
                   </div>
                   <div className="flex items-baseline flex-wrap gap-2 mt-2">
                     <span className="text-4xl font-extrabold font-display">₦4,000</span>
-                    <span className="text-sm text-slate-300 font-medium">/ mo &nbsp;or&nbsp; ₦30,000 / yr ($9/mo)</span>
+                    <span className="text-sm text-slate-300 font-medium">/ mo &nbsp;or&nbsp; ₦30,000 / yr</span>
                   </div>
                   <p className="text-[14px] sm:text-[15px] text-slate-300 mt-2 leading-relaxed">
                     For established studios ready for their own custom domain and unbranded client presentation.
@@ -412,7 +412,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>Easy payment via card, bank transfer, or WhatsApp concierge</span>
+                    <span>Instant activation via card or bank transfer</span>
                   </li>
                 </ul>
               </div>
