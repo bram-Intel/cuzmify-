@@ -14,9 +14,9 @@ export function useWebPush() {
   const getRegistration = useCallback(async (): Promise<ServiceWorkerRegistration | null> => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
     try {
-      const existing = await navigator.serviceWorker.getRegistration('/push-sw.js');
+      const existing = await navigator.serviceWorker.getRegistration('/');
       if (existing) return existing;
-      return await navigator.serviceWorker.register('/push-sw.js', { scope: '/' });
+      return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     } catch (err) {
       console.warn('[useWebPush] Service worker registration failed:', err);
       return null;
@@ -94,7 +94,7 @@ export function useWebPush() {
     setPermission(currentPerm);
 
     try {
-      const reg = await navigator.serviceWorker.getRegistration('/push-sw.js');
+      const reg = await navigator.serviceWorker.getRegistration('/');
       const sub = reg ? await reg.pushManager.getSubscription() : null;
       if (sub) {
         setIsSubscribed(true);
@@ -185,7 +185,7 @@ export function useWebPush() {
       try {
         window.localStorage.setItem(USER_OPTED_OUT_KEY, 'true');
       } catch {}
-      const reg = await navigator.serviceWorker.getRegistration('/push-sw.js');
+      const reg = await navigator.serviceWorker.getRegistration('/');
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
         await fetch('/api/push/subscribe', {

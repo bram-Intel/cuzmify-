@@ -5,11 +5,13 @@ import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { Providers } from '@/components/auth/Providers';
 import { isPlatformHost } from '@/lib/host-routing';
+import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#0D5771',
 };
 
 const resolvedSiteOrigin =
@@ -21,10 +23,19 @@ export const metadata: Metadata = {
   title: 'Cuzmify — Turn Your Instagram Into a Portfolio & Booking Website',
   description:
     'Import your real Instagram work, organize service packages, switch designer layouts without losing content, and receive structured WhatsApp bookings in minutes.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Cuzmify',
+  },
   icons: {
-    icon: '/favicon.svg',
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
     shortcut: '/favicon.svg',
-    apple: '/favicon.svg',
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 };
 
@@ -49,6 +60,7 @@ export default async function RootLayout({
       </head>
       <body className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#0F172A] antialiased selection:bg-[#0D5771] selection:text-white font-sans" suppressHydrationWarning>
         <Providers>
+          {showPlatformChrome && <PwaRegistrar />}
           {showPlatformChrome && <Header />}
           <main className="flex-1">{children}</main>
           {showPlatformChrome && <Footer />}

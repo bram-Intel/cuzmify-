@@ -13,6 +13,7 @@ import {
   type DailyMetricPoint,
 } from '@/components/dashboard/SiteAnalyticsSection';
 import { WebPushSoftPromptBanner } from '@/components/notifications/WebPushSoftPromptBanner';
+import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 
 export interface SiteRecord {
   id: string;
@@ -267,6 +268,9 @@ export default async function DashboardPage() {
             </div>
           )}
         </div>
+
+        {/* Smart PWA Install App Banner (Android/Desktop Chrome & iOS Safari) */}
+        <PwaInstallPrompt />
 
         {/* Live Site Performance Analytics */}
         {sites.length > 0 && <SiteAnalyticsSection analytics={analyticsSummary} />}

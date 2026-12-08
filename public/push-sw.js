@@ -5,8 +5,8 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
       self.registration.showNotification('Cuzmify Studio', {
         body: 'You have a new update in your workspace.',
-        icon: '/cuzmify-meta-icon-1024.png',
-        badge: '/cuzmify-meta-icon-1024.png',
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
       })
     );
     return;
@@ -68,7 +68,7 @@ self.addEventListener('push', (event) => {
       console.error('[Cuzmify SW] showNotification failed:', err);
       return self.registration.showNotification('Cuzmify Studio', {
         body: 'New update available',
-        icon: '/cuzmify-meta-icon-1024.png',
+        icon: '/icon-192.png',
       });
     })
   );

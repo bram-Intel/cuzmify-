@@ -4,16 +4,18 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
-import { Layers, Rocket, Sliders, ArrowRight, LogOut, User, ChevronDown, Palette } from 'lucide-react';
+import { Layers, Rocket, Sliders, ArrowRight, LogOut, User, ChevronDown, Palette, Download } from 'lucide-react';
 import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
 import { isPlatformHost } from '@/lib/host-routing';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { usePwaInstall } from '@/components/pwa/PwaInstallPrompt';
 
 export const Header: React.FC = () => {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { canPromptInstall, triggerInstall } = usePwaInstall();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -153,6 +155,19 @@ export const Header: React.FC = () => {
                     <User className="w-4 h-4 text-[#0D5771]" />
                     Account Settings
                   </Link>
+                  {canPromptInstall && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        void triggerInstall();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-semibold text-[#0D5771] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 text-[#0D5771]" />
+                      Install Cuzmify App
+                    </button>
+                  )}
                   <div className="border-t border-[#F1F5F9] mt-1 pt-1">
                     <button
                       onClick={() => {

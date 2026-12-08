@@ -8,7 +8,7 @@ export const config = {
      * 2. /_next/ (Next.js internals)
      * 3. Static public assets
      */
-    '/((?!api/|_next/static|_next/image|favicon.ico|manifest.json|push-sw.js|robots.txt|sitemap.xml).*)',
+    '/((?!api/|_next/static|_next/image|favicon.ico|favicon.svg|manifest.json|sw.js|push-sw.js|icon-192.png|icon-512.png|apple-touch-icon.png|cuzmify-meta-icon-1024.png|robots.txt|sitemap.xml).*)',
   ],
 };
 
