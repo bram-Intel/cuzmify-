@@ -42,6 +42,8 @@ model User {
   kycProfile          VendorKycProfile?
   commissionsEarned   ReferralCommission[] @relation("ReferrerCommissions")
   commissionsReferred ReferralCommission[] @relation("ReferredCommissions")
+  notifications       InAppNotification[]
+  pushSubscriptions   PushSubscription[]
 }
 
 model Account {
@@ -220,6 +222,65 @@ model VendorKycProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status])
+}
+
+model InAppNotification {
+  id         String    @id @default(cuid())
+  userId     String
+  campaignId String?
+  type       String    @default("announcement") // announcement | promo | enquiry | billing | system
+  title      String
+  message    String
+  imageUrl   String?
+  actionUrl  String?
+  actionText String?
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign NotificationCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@index([campaignId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model NotificationCampaign {
+  id           String   @id @default(cuid())
+  title        String
+  message      String
+  channels     String   // JSON array: ["IN_APP","PUSH","EMAIL"]
+  audiencePlan String   @default("ALL") // ALL | free | pro | SPECIFIC
+  targetCount  Int      @default(0)
+  inAppSent    Int      @default(0)
+  pushSent     Int      @default(0)
+  pushFailed   Int      @default(0)
+  emailSent    Int      @default(0)
+  emailFailed  Int      @default(0)
+  actionUrl    String?
+  actionText   String?
+  imageUrl     String?
+  sentByEmail  String
+  createdAt    DateTime @default(now())
+
+  notifications InAppNotification[]
+
+  @@index([createdAt])
 }
 
 model SiteEvent {

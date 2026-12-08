@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import { buildCustomerToVendorWhatsAppUrl, buildVendorReplyWhatsAppUrl } from '@/lib/enquiry-utils';
 import { sendEnquiryNotificationEmail } from '@/lib/email';
+import { notifyCreatorEvent } from '@/lib/push-server';
 
 async function resolveUserId() {
   const session = await auth();
@@ -15,8 +16,8 @@ async function resolveUserId() {
 }
 
 /**
- * Public POST: Records a visitor booking/enquiry from a live site (`/s/[domain]`)
- * and returns the structured WhatsApp deep link.
+ * Public POST: Records a visitor booking/enquiry from a live site (`/s/[domain]`),
+ * alerts the creator via Zoho Email + In-App Bell + Web Push, and returns the WhatsApp deep link.
  */
 export async function POST(req: Request) {
   try {
@@ -101,34 +102,54 @@ export async function POST(req: Request) {
       notes,
     });
 
-    // Notify the site owner via Zoho Mail inside a bounded timeout so serverless
-    // completes delivery without delaying the visitor's WhatsApp redirect.
+    // Notify owner via Zoho Email + In-App Bell + Web Push concurrently within a bounded timeout
     const ownerEmail = site?.user?.email;
+    const ownerUserId = site?.userId;
+    const vendorReplyUrl = clientPhone
+      ? buildVendorReplyWhatsAppUrl(clientPhone, businessName, clientName, serviceName, eventDate)
+      : null;
+
+    const notificationTasks: Array<Promise<unknown>> = [];
     if (ownerEmail) {
-      const vendorReplyUrl = clientPhone
-        ? buildVendorReplyWhatsAppUrl(clientPhone, businessName, clientName, serviceName, eventDate)
-        : null;
+      notificationTasks.push(
+        sendEnquiryNotificationEmail(ownerEmail, {
+          ownerName: site?.user?.name,
+          businessName,
+          clientName,
+          clientPhone: clientPhone || null,
+          clientEmail: clientEmail || null,
+          serviceName: serviceName || null,
+          eventDate: eventDate || null,
+          location: location || null,
+          notes: notes || null,
+          whatsappReplyUrl: vendorReplyUrl,
+        }).catch((err) => console.warn('[Enquiries] Owner email warning:', err))
+      );
+    }
+    if (ownerUserId) {
+      notificationTasks.push(
+        notifyCreatorEvent({
+          userId: ownerUserId,
+          type: 'enquiry',
+          title: `New Booking Enquiry — ${clientName}`,
+          message: serviceName
+            ? `${clientName} enquired about ${serviceName} on ${businessName}.`
+            : `${clientName} submitted a new booking enquiry on ${businessName}.`,
+          actionUrl: '/dashboard#enquiries',
+          actionText: 'View Lead',
+        })
+      );
+    }
+
+    if (notificationTasks.length > 0) {
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
-          sendEnquiryNotificationEmail(ownerEmail, {
-            ownerName: site?.user?.name,
-            businessName,
-            clientName,
-            clientPhone: clientPhone || null,
-            clientEmail: clientEmail || null,
-            serviceName: serviceName || null,
-            eventDate: eventDate || null,
-            location: location || null,
-            notes: notes || null,
-            whatsappReplyUrl: vendorReplyUrl,
-          }),
+          Promise.allSettled(notificationTasks),
           new Promise<void>((resolve) => {
             timeoutId = setTimeout(resolve, 4500);
           }),
         ]);
-      } catch (mailErr) {
-        console.warn('[Enquiries] Owner notification email warning:', mailErr);
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
       }

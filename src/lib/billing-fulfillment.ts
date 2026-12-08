@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { sendProUpgradeEmail } from '@/lib/email';
+import { notifyCreatorEvent } from '@/lib/push-server';
 import { calculateReferralCommissionMinor } from '@/lib/promo-utils';
 
 /**
@@ -108,7 +109,17 @@ export async function fulfillProPayment(opts: {
       }
     }
 
-    // 3. Send branded Pro welcome email via Zoho
+    // 3. Send branded Pro welcome email via Zoho + In-App / Web Push confirmation
+    if (upgradedUser?.id) {
+      await notifyCreatorEvent({
+        userId: upgradedUser.id,
+        type: 'billing',
+        title: 'Cuzmify Pro Activated!',
+        message: `Your upgrade for ${upgradedSiteName || 'your site'} is live. Connect your custom domain anytime in Studio.`,
+        actionUrl: '/dashboard',
+        actionText: 'Open Dashboard',
+      });
+    }
     if (upgradedUser?.email) {
       let tid: ReturnType<typeof setTimeout> | undefined;
       try {

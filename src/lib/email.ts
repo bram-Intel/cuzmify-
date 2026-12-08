@@ -304,3 +304,60 @@ export async function sendProUpgradeEmail(
     text,
   });
 }
+
+export interface PromoCampaignEmailPayload {
+  recipientName?: string | null;
+  subject: string;
+  message: string;
+  imageUrl?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+}
+
+export async function sendPromotionalCampaignEmail(
+  to: string,
+  payload: PromoCampaignEmailPayload
+): Promise<boolean> {
+  const firstName = escapeHtml(payload.recipientName?.trim()?.split(' ')[0] || 'there');
+  const paragraphsHtml = payload.message
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p style="margin:0 0 12px;">${escapeHtml(p).replace(/\n/g, '<br />')}</p>`)
+    .join('');
+
+  const bannerHtml =
+    payload.imageUrl && /^https?:\/\//i.test(payload.imageUrl)
+      ? `<div style="margin:0 0 18px;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;">
+           <img src="${escapeHtml(payload.imageUrl)}" alt="${escapeHtml(payload.subject)}" style="display:block;width:100%;max-height:240px;object-fit:cover;" />
+         </div>`
+      : '';
+
+  const resolvedUrl = payload.ctaUrl?.trim()
+    ? payload.ctaUrl.startsWith('http')
+      ? payload.ctaUrl
+      : `${APP_ORIGIN}${payload.ctaUrl.startsWith('/') ? '' : '/'}${payload.ctaUrl}`
+    : `${APP_ORIGIN}/dashboard`;
+
+  const html = renderBrandedEmailLayout({
+    preheader: payload.message.slice(0, 120),
+    heading: payload.subject,
+    bodyHtml: `
+      ${bannerHtml}
+      <p style="margin:0 0 12px;">Hi ${firstName},</p>
+      ${paragraphsHtml || `<p style="margin:0;">${escapeHtml(payload.message)}</p>`}
+    `,
+    ctaLabel: payload.ctaLabel?.trim() || 'Open Cuzmify Studio →',
+    ctaUrl: resolvedUrl,
+    footerNote: 'You received this update as a registered Cuzmify creator.',
+  });
+
+  const text = `Hi ${payload.recipientName?.trim()?.split(' ')[0] || 'there'},\n\n${payload.message}\n\n${payload.ctaLabel?.trim() || 'Open Cuzmify'}: ${resolvedUrl}`;
+
+  return sendMail({
+    to,
+    subject: payload.subject,
+    html,
+    text,
+  });
+}

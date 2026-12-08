@@ -7,6 +7,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { Layers, Rocket, Sliders, ArrowRight, LogOut, User, ChevronDown, Palette } from 'lucide-react';
 import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
 import { isPlatformHost } from '@/lib/host-routing';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 export const Header: React.FC = () => {
   const pathname = usePathname();
@@ -97,7 +98,9 @@ export const Header: React.FC = () => {
           {status === 'loading' ? (
             <div className="w-8 h-8 rounded-full bg-[#F1F5F9] animate-pulse" />
           ) : session ? (
-            <div className="relative" ref={dropdownRef}>
+            <div className="flex items-center gap-2">
+              <NotificationBell />
+              <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setDropdownOpen(!dropdownOpen)}
                 className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-[#E2E8F0] bg-white hover:border-[#0D5771]/30 hover:shadow-2xs transition-all cursor-pointer"
@@ -164,6 +167,7 @@ export const Header: React.FC = () => {
                   </div>
                 </div>
               )}
+              </div>
             </div>
           ) : (
             <div className="flex items-center gap-1 sm:gap-2">

@@ -12,6 +12,7 @@ import {
   type DashboardAnalyticsSummary,
   type DailyMetricPoint,
 } from '@/components/dashboard/SiteAnalyticsSection';
+import { WebPushSoftPromptBanner } from '@/components/notifications/WebPushSoftPromptBanner';
 
 export interface SiteRecord {
   id: string;
@@ -191,6 +192,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#1A202C] relative overflow-hidden pb-24">
+      <WebPushSoftPromptBanner />
       <HeroCanvasBackground />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-8 relative z-10">

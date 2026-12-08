@@ -21,7 +21,9 @@ import {
   Power,
   Building2,
   Loader2,
+  Megaphone,
 } from 'lucide-react';
+import { AdminBroadcastPanel } from './AdminBroadcastPanel';
 
 interface AdminOverviewData {
   admin: { id: string; email: string; name: string | null };
@@ -114,7 +116,7 @@ interface AdminOverviewData {
   }>;
 }
 
-type TabId = 'overview' | 'users' | 'promos' | 'referrals' | 'kyc';
+type TabId = 'overview' | 'users' | 'promos' | 'referrals' | 'broadcasts' | 'kyc';
 
 export function AdminPowerhouseClient({ adminEmail }: { adminEmail: string }) {
   const [data, setData] = useState<AdminOverviewData | null>(null);
@@ -307,6 +309,11 @@ export function AdminPowerhouseClient({ adminEmail }: { adminEmail: string }) {
       label: 'Referrals & Payouts',
       icon: <Gift className="w-3.5 h-3.5" />,
       badge: data.referrals.filter((r) => r.status === 'pending' || r.status === 'approved').length,
+    },
+    {
+      id: 'broadcasts',
+      label: 'Broadcasts & Emails',
+      icon: <Megaphone className="w-3.5 h-3.5" />,
     },
     {
       id: 'kyc',
@@ -863,7 +870,20 @@ export function AdminPowerhouseClient({ adminEmail }: { adminEmail: string }) {
           </div>
         )}
 
-        {/* ═══ TAB 5: VENDOR KYC & CUZMIFY PAY ═══ */}
+        {/* ═══ TAB 5: BROADCASTS, PUSH & PROMO EMAILS ═══ */}
+        {activeTab === 'broadcasts' && (
+          <AdminBroadcastPanel
+            users={data.users.map((u) => ({
+              id: u.id,
+              name: u.name,
+              email: u.email,
+              plan: u.plan,
+            }))}
+            onToast={showToast}
+          />
+        )}
+
+        {/* ═══ TAB 6: VENDOR KYC & CUZMIFY PAY ═══ */}
         {activeTab === 'kyc' && (
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
