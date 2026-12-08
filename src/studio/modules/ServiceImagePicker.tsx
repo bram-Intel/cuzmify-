@@ -9,7 +9,7 @@ import {
   isVideoMediaUrl,
   resolveAssetMediaKind,
 } from '@/core/media-utils';
-import { compressImageFileToWebP } from '@/lib/image-compress';
+import { uploadMediaFile } from '@/lib/media-upload';
 
 interface ServiceImagePickerProps {
   value: string;
@@ -39,26 +39,19 @@ export function ServiceImagePicker({
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Media file exceeds 15MB. Please pick a smaller image or video.');
+    if (file.size > 25 * 1024 * 1024) {
+      alert('Media file exceeds 25MB. Please pick a smaller image or video.');
       return;
     }
     setUploading(true);
     try {
       const isVideo = file.type.startsWith('video/');
-      const dataUrl = isVideo
-        ? await new Promise<string>((res, rej) => {
-            const reader = new FileReader();
-            reader.onload = () => res(reader.result as string);
-            reader.onerror = rej;
-            reader.readAsDataURL(file);
-          })
-        : await compressImageFileToWebP(file, 1200, 0.8);
+      const { url: uploadedUrl } = await uploadMediaFile(file, { maxDimension: 1280, quality: 0.82 });
       const rawName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ').trim();
       const defaultLabel = isVideo ? 'Service Video' : 'Service Photo';
       const cleanName = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : defaultLabel;
-      onChange(dataUrl);
-      onUploadToVault?.(dataUrl, cleanName, isVideo ? 'video' : 'image', file.type || undefined);
+      onChange(uploadedUrl);
+      onUploadToVault?.(uploadedUrl, cleanName, isVideo ? 'video' : 'image', file.type || undefined);
     } catch {
       alert('Failed to process media file.');
     } finally {

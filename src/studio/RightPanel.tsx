@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
+import { uploadMediaFile } from '@/lib/media-upload';
 import {
   MousePointer2,
   Type,
@@ -857,28 +858,29 @@ function ImageInspector({ service }: { service: ReturnType<typeof useEditor>['se
     service?.updateSelectedTrait('src', val);
   };
 
-  const handleUploadLocalFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadLocalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      if (!dataUrl) return;
+    try {
+      const { url: uploadedUrl } = await uploadMediaFile(file, { maxDimension: 1280, quality: 0.82 });
+      if (!uploadedUrl) return;
 
       const name = file.name.replace(/\.[^/.]+$/, '');
-      service?.applyImageToSelected(dataUrl, name);
+      service?.applyImageToSelected(uploadedUrl, name);
       service?.addMediaAsset({
-        url: dataUrl,
+        url: uploadedUrl,
         name,
         type: 'gallery',
         source: 'upload',
       });
       setSaveToast(`✓ Replaced image on canvas with "${name}"!`);
       setTimeout(() => setSaveToast(null), 3000);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } catch {
+      setSaveToast('Could not upload image. Please try another file.');
+      setTimeout(() => setSaveToast(null), 3000);
+    }
   };
 
   return (

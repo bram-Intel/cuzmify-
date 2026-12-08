@@ -26,7 +26,7 @@ import Link from 'next/link';
 import { SUPPORTED_CURRENCIES, type CurrencyCode, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { NICHE_LIST, resolveNicheBlueprint, type NicheId } from '@/core/niche-blueprints';
 import { TEMPLATE_ENGINE_LIST, resolveTemplateEngineId, type TemplateEngineId } from '@/core/template-engines';
-import { compressImageFileToWebP } from '@/lib/image-compress';
+import { uploadMediaFile } from '@/lib/media-upload';
 import { loadOnboardingDraftMedia, saveOnboardingDraftMedia } from '@/lib/onboarding-media-draft';
 import { UploadCloud, X, Star } from 'lucide-react';
 
@@ -59,6 +59,7 @@ function WizardContent() {
   const [isCompressingPhotos, setIsCompressingPhotos] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [isCreatingSite, setIsCreatingSite] = useState(false);
+  const [referredBy, setReferredBy] = useState<string | null>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const hasInitializedRef = useRef(false);
@@ -75,6 +76,11 @@ function WizardContent() {
     const mediaCountFromUrl = searchParams.get('mediaCount');
     const stepFromUrl = searchParams.get('step');
     const errFromUrl = searchParams.get('error');
+    const refFromUrl = searchParams.get('ref');
+    if (refFromUrl) {
+      const cleanRef = refFromUrl.trim().toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 40);
+      if (cleanRef) setReferredBy(cleanRef);
+    }
 
     if (categoryFromUrl) {
       const resolved = resolveNicheBlueprint(categoryFromUrl);
@@ -115,12 +121,12 @@ function WizardContent() {
       const newlyCompressed: MediaVaultAsset[] = [];
       for (const file of files.slice(0, 8)) {
         if (!file.type.startsWith('image/')) continue;
-        const webp = await compressImageFileToWebP(file, 850, 0.72);
+        const { url: uploadedUrl } = await uploadMediaFile(file, { maxDimension: 1000, quality: 0.78 });
         const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ').slice(0, 40) || 'Portfolio Shot';
         newlyCompressed.push({
           id: `mv-up-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          url: webp,
-          thumbnailUrl: webp,
+          url: uploadedUrl,
+          thumbnailUrl: uploadedUrl,
           name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
           type: 'gallery',
           source: 'upload',
@@ -232,6 +238,16 @@ function WizardContent() {
   return (
     <div className="min-h-[calc(100vh-72px)] bg-[#FFFFFF] text-[#1A202C] flex flex-col justify-between relative overflow-hidden pb-8">
       <HeroCanvasBackground />
+
+      {referredBy && step < 4 && (
+        <div className="w-full max-w-xl mx-auto px-4 sm:px-6 pt-3 relative z-10">
+          <div className="bg-emerald-50/90 border border-emerald-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-950">
+            <span>
+              Inspired by <strong className="font-mono text-[#0D5771]">{referredBy}.cuzmify.com</strong> — launch your own free booking site in 3 minutes.
+            </span>
+          </div>
+        </div>
+      )}
 
       {session?.user && step < 4 && (
         <div className="w-full max-w-xl mx-auto px-4 sm:px-6 pt-3 relative z-10">

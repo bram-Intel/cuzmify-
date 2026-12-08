@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useEditor } from './engine/EditorContext';
 import { EditorService } from './engine/EditorService';
-import { Lock, RefreshCw } from 'lucide-react';
+import { Lock, RefreshCw, Instagram, Scissors, Phone, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { attachStudioRuntime } from './engine/studio-runtime';
 import { StudioLoader } from './StudioLoader';
@@ -18,6 +18,8 @@ export function Canvas() {
     setCanRedo,
     setSelectedComponent,
     setActiveModuleModal,
+    blueprint,
+    isHydratingSite,
     setIsHydratingSite,
     isRefreshing,
     handleRefreshSite,
@@ -37,6 +39,13 @@ export function Canvas() {
   const businessNameRef = useRef(businessName);
   const userIdRef = useRef(currentUserId);
   const [isCanvasLoading, setIsCanvasLoading] = useState(true);
+  const [checklistCollapsed, setChecklistCollapsed] = useState(false);
+
+  const mediaCount = blueprint?.mediaVault?.length || 0;
+  const serviceCount = blueprint?.modules?.services?.items?.length || 0;
+  const hasWhatsapp = Boolean(blueprint?.modules?.whatsapp?.phoneNumber?.trim());
+  const doneSteps = (mediaCount > 0 ? 1 : 0) + (serviceCount > 0 ? 1 : 0) + (hasWhatsapp ? 1 : 0);
+  const allReady = doneSteps === 3;
 
   useEffect(() => {
     themeRef.current = theme;
@@ -209,11 +218,82 @@ export function Canvas() {
   const isTablet = breakpoint === 'tablet';
 
   return (
-    <div className="relative flex-1 h-full bg-[#F1F5F9] overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center min-w-0">
+    <div className="relative flex-1 h-full bg-[#F1F5F9] overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center gap-2.5 min-w-0">
+      {/* Desktop Quick Website Setup Checklist (matches Mobile, auto-hides once 3/3 ready) */}
+      {!isHydratingSite && blueprint && !allReady && (
+        <div className="w-full max-w-[1280px] rounded-2xl bg-white border border-[#E2E8F0] shadow-2xs px-3.5 py-2.5 shrink-0">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setChecklistCollapsed(!checklistCollapsed)}
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <span className="text-xs font-extrabold text-[#0F172A] font-display">
+                Quick Website Setup
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771] text-[10px] font-mono font-bold">
+                {doneSteps}/3 ready
+              </span>
+              {checklistCollapsed ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+
+            {!checklistCollapsed && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setActiveModuleModal('media')}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                    mediaCount > 0
+                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <Instagram className="w-3.5 h-3.5 text-pink-600" />
+                  <span>{mediaCount > 0 ? `${mediaCount} Photos` : 'Add Photos'}</span>
+                  {mediaCount > 0 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveModuleModal('services')}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                    serviceCount > 0
+                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <Scissors className="w-3.5 h-3.5 text-amber-600" />
+                  <span>{serviceCount > 0 ? `${serviceCount} Packages` : 'Add Rates'}</span>
+                  {serviceCount > 0 && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveModuleModal('whatsapp')}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                    hasWhatsapp
+                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <Phone className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{hasWhatsapp ? 'WA Linked' : 'Connect WhatsApp'}</span>
+                  {hasWhatsapp && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Floating Window Container for Pristine UX */}
       <div
         data-tour="live-canvas"
-        className="w-full max-w-[1280px] h-full bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(13,87,113,0.08)] flex flex-col overflow-hidden transition-all duration-200 relative"
+        className="w-full max-w-[1280px] flex-1 min-h-0 bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(13,87,113,0.08)] flex flex-col overflow-hidden transition-all duration-200 relative"
       >
         {/* Browser Top Bar Decorator */}
         <div className="h-8 bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 flex items-center justify-between shrink-0 font-mono text-[10px]">

@@ -33,7 +33,7 @@ import {
 import { useEditor } from '../engine/EditorContext';
 import { SUPPORTED_CURRENCIES, type CurrencyCode, type ServiceItem, type ServicePriceMode, type ProductItem, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { NICHE_LIST, resolveNicheBlueprint } from '@/core/niche-blueprints';
-import { compressImageFileToWebP } from '@/lib/image-compress';
+import { uploadMediaFile } from '@/lib/media-upload';
 import { DomainAndProPanel } from './DomainAndProPanel';
 import { ServiceImagePicker } from './ServiceImagePicker';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
@@ -135,21 +135,14 @@ export function StudioInfrastructureHub({
     let addedCount = 0;
     try {
       for (const file of files.slice(0, 10)) {
-        if (file.size > 15 * 1024 * 1024) continue;
+        if (file.size > 25 * 1024 * 1024) continue;
         const isVideo = file.type.startsWith('video/');
-        const dataUrl = isVideo
-          ? await new Promise<string>((res, rej) => {
-              const r = new FileReader();
-              r.onload = () => res(r.result as string);
-              r.onerror = rej;
-              r.readAsDataURL(file);
-            })
-          : await compressImageFileToWebP(file, 1200, 0.8);
+        const { url: mediaUrl } = await uploadMediaFile(file, { maxDimension: 1280, quality: 0.82 });
 
         const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
         service.addMediaAsset({
-          url: dataUrl,
-          thumbnailUrl: isVideo ? undefined : dataUrl,
+          url: mediaUrl,
+          thumbnailUrl: isVideo ? undefined : mediaUrl,
           name: cleanName ? cleanName.charAt(0).toUpperCase() + cleanName.slice(1) : isVideo ? 'Uploaded Video' : 'Uploaded Photo',
           type: isVideo ? 'video' : 'gallery',
           mediaKind: isVideo ? 'video' : 'image',
@@ -176,25 +169,18 @@ export function StudioInfrastructureHub({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 15 * 1024 * 1024) {
-      alert('File size exceeds 15MB. Please choose a smaller image.');
+    if (file.size > 25 * 1024 * 1024) {
+      alert('File size exceeds 25MB. Please choose a smaller file.');
       return;
     }
 
     setIsUploading(true);
     try {
       const isVideo = file.type.startsWith('video/');
-      const compressedDataUrl = isVideo
-        ? await new Promise<string>((res, rej) => {
-            const r = new FileReader();
-            r.onload = () => res(r.result as string);
-            r.onerror = rej;
-            r.readAsDataURL(file);
-          })
-        : await compressImageFileToWebP(file, 1200, 0.8);
+      const { url: uploadedUrl } = await uploadMediaFile(file, { maxDimension: 1280, quality: 0.82 });
 
-      setUploadedFilePreview(compressedDataUrl);
-      setNewMediaUrl(compressedDataUrl);
+      setUploadedFilePreview(uploadedUrl);
+      setNewMediaUrl(uploadedUrl);
       if (!newMediaName) {
         const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
         setNewMediaName(cleanName.charAt(0).toUpperCase() + cleanName.slice(1));

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { uploadMediaFile } from '@/lib/media-upload';
 import {
   X,
   Phone,
@@ -177,33 +178,34 @@ export function ModuleConfigModal() {
     setTimeout(() => setSaveToast(null), 2500);
   };
 
-  const handleUploadLocalFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadLocalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string;
-      if (!dataUrl) return;
+    try {
+      const { url: uploadedUrl } = await uploadMediaFile(file, { maxDimension: 1280, quality: 0.82 });
+      if (!uploadedUrl) return;
 
       const newAsset = service.addMediaAsset({
-        url: dataUrl,
+        url: uploadedUrl,
         name: file.name.replace(/\.[^/.]+$/, ''),
         type: newImageType,
         source: 'upload',
       });
 
       // If an image or element is active on canvas, apply immediately
-      const applied = service.applyImageToSelected(dataUrl, newAsset.name);
+      const applied = service.applyImageToSelected(uploadedUrl, newAsset.name);
       if (applied) {
         setSaveToast(`✓ Applied "${newAsset.name}" to selected element!`);
       } else {
         setSaveToast(`✓ Uploaded "${newAsset.name}" to Media Vault!`);
       }
       setTimeout(() => setSaveToast(null), 3000);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } catch {
+      setSaveToast('Could not upload image. Please try another file.');
+      setTimeout(() => setSaveToast(null), 3000);
+    }
   };
 
   const handleAddImageUrl = (e: React.FormEvent) => {
