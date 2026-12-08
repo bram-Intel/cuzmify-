@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Bell,
+  BellOff,
   BellRing,
   CheckCheck,
   Inbox,
@@ -214,25 +215,43 @@ export function NotificationBell() {
             )}
           </div>
 
-          {/* Push Subscription Toggle Footer */}
-          {supported && permission !== 'denied' && (
-            <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#F1F5F9] flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#475569] flex items-center gap-1.5">
-                <BellRing className={`w-3.5 h-3.5 ${isSubscribed ? 'text-emerald-600' : 'text-[#0D5771]'}`} />
-                <span>{isSubscribed ? 'Push alerts active' : 'Browser push alerts'}</span>
-              </span>
-              <button
-                type="button"
-                disabled={pushLoading}
-                onClick={() => void (isSubscribed ? unsubscribeFromPush() : subscribeToPush())}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-colors disabled:opacity-50 ${
-                  isSubscribed
-                    ? 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                    : 'bg-[#0D5771] hover:bg-[#083D50] text-white'
-                }`}
-              >
-                {pushLoading ? 'Saving…' : isSubscribed ? 'Turn off' : 'Enable'}
-              </button>
+          {/* Push Subscription Toggle / Browser Unblock Hint Footer */}
+          {supported && (
+            <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#F1F5F9]">
+              {permission === 'denied' ? (
+                <div className="flex items-start gap-2 text-[11px] text-[#64748B] leading-snug">
+                  <BellOff className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Browser alerts are muted. Click the <strong className="text-[#0F172A]">bell / tune icon</strong> in your address bar to allow notifications.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[#475569] flex items-center gap-1.5">
+                      <BellRing className={`w-3.5 h-3.5 ${isSubscribed ? 'text-emerald-600' : 'text-[#0D5771]'}`} />
+                      <span>{isSubscribed ? 'Push alerts active' : 'Browser push alerts'}</span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={pushLoading}
+                      onClick={() => void (isSubscribed ? unsubscribeFromPush() : subscribeToPush())}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-colors disabled:opacity-50 ${
+                        isSubscribed
+                          ? 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                          : 'bg-[#0D5771] hover:bg-[#083D50] text-white'
+                      }`}
+                    >
+                      {pushLoading ? 'Waiting…' : isSubscribed ? 'Turn off' : 'Enable'}
+                    </button>
+                  </div>
+                  {pushLoading && (
+                    <p className="text-[10px] text-[#64748B]">
+                      Check your browser address bar if Chrome minimized the allow prompt.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
