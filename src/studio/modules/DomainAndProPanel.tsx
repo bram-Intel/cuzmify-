@@ -8,8 +8,6 @@ import {
   Crown,
   Loader2,
   Copy,
-  MessageCircle,
-  KeyRound,
   RefreshCw,
 } from 'lucide-react';
 import { PRO_PRICING } from '@/lib/billing-constants';
@@ -30,8 +28,6 @@ export function DomainAndProPanel({
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [billingCurrency, setBillingCurrency] = useState<'NGN' | 'USD'>('NGN');
   const [isUpgrading, setIsUpgrading] = useState(false);
-  const [showManualTransfer, setShowManualTransfer] = useState(false);
-  const [activationCode, setActivationCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Domain state
@@ -40,11 +36,6 @@ export function DomainAndProPanel({
   const [domainVerified, setDomainVerified] = useState(false);
   const [isConnectingDomain, setIsConnectingDomain] = useState(false);
   const [isCheckingDns, setIsCheckingDns] = useState(false);
-
-  const founderWa = (process.env.NEXT_PUBLIC_FOUNDER_WHATSAPP || '').replace(/[^\d]/g, '');
-  const founderBankInfo =
-    process.env.NEXT_PUBLIC_FOUNDER_BANK_INFO ||
-    'Request bank account details on WhatsApp below to receive your instant Pro Activation Code.';
 
   const fetchDomainAndPlan = async () => {
     setIsCheckingDns(true);
@@ -99,42 +90,10 @@ export function DomainAndProPanel({
         return;
       }
       if (data.gatewayConfigured === false || data.paystackConfigured === false) {
-        if (data.siteId) setResolvedSiteId(data.siteId);
-        setShowManualTransfer(true);
+        setErrorMsg(data.message || 'Online checkout is temporarily unavailable. Please try again shortly.');
       }
     } catch {
       setErrorMsg('Network error. Please try again.');
-    } finally {
-      setIsUpgrading(false);
-    }
-  };
-
-  const handleActivateWithCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activationCode.trim()) return;
-    setErrorMsg(null);
-    setIsUpgrading(true);
-    try {
-      const res = await fetch('/api/billing/upgrade', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          siteId: resolvedSiteId,
-          action: 'code',
-          activationCode: activationCode.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || 'Invalid activation code.');
-        return;
-      }
-      setPlan('pro');
-      onPlanChange?.('pro');
-      setActivationCode('');
-      onToast('🎉 Cuzmify Pro unlocked! Custom domain is now ready.');
-    } catch {
-      setErrorMsg('Could not verify code. Check connection.');
     } finally {
       setIsUpgrading(false);
     }
@@ -170,10 +129,7 @@ export function DomainAndProPanel({
   };
 
   const activePrice = PRO_PRICING[billingCurrency][billingCycle];
-  const waUpgradeMsg = `Hello Cuzmify! I want to upgrade "${businessName}" (Site ID: ${resolvedSiteId}) to Cuzmify Pro (${activePrice.label}). Please send transfer details / activation code.`;
-  const waUpgradeHref = founderWa
-    ? `https://wa.me/${founderWa}?text=${encodeURIComponent(waUpgradeMsg)}`
-    : null;
+  void businessName;
 
   return (
     <div className="space-y-6">
@@ -223,7 +179,7 @@ export function DomainAndProPanel({
                 Look Like an Established Brand
               </h3>
               <p className="text-xs text-slate-500">
-                Your site is free forever on <code className="font-mono text-[#0D5771]">/s/yourname</code>. Upgrade when you&apos;re ready for your own domain.
+                Your site is free forever on <code className="font-mono text-[#0D5771]">yourname.cuzmify.com</code>. Upgrade anytime for your own domain.
               </p>
             </div>
 
@@ -283,68 +239,21 @@ export function DomainAndProPanel({
             <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> Priority WhatsApp concierge setup help</li>
           </ul>
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="space-y-2">
             <button
               type="button"
               disabled={isUpgrading}
               onClick={handleKoraUpgrade}
-              className="flex-1 py-3 px-5 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
+              className="w-full py-3.5 px-5 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-colors disabled:opacity-50"
             >
               {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4 text-amber-300" />}
               <span>Upgrade to Pro ({activePrice.label})</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setShowManualTransfer(!showManualTransfer)}
-              className="py-3 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs cursor-pointer"
-            >
-              Have an Activation Code?
-            </button>
+            <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Instant activation via Card or Bank Transfer • Secured by Kora</span>
+            </p>
           </div>
-
-          {showManualTransfer && (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 animate-in fade-in">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-slate-900">Direct Bank Transfer / Instant Activation Code</p>
-                <p className="text-[11px] text-slate-600 leading-relaxed">{founderBankInfo}</p>
-                <p className="text-[10px] font-mono text-slate-500">
-                  Your Site ID: <strong className="text-slate-800">{resolvedSiteId}</strong>
-                </p>
-              </div>
-
-              {waUpgradeHref && (
-                <a
-                  href={waUpgradeHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#25D366] text-white text-xs font-bold"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Request Transfer &amp; Code on WhatsApp</span>
-                </a>
-              )}
-
-              <form onSubmit={handleActivateWithCode} className="flex items-center gap-2 pt-1">
-                <div className="relative flex-1">
-                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={activationCode}
-                    onChange={(e) => setActivationCode(e.target.value)}
-                    placeholder="PRO-XXXXXXXX"
-                    className="w-full pl-8 pr-3 py-2 text-xs font-mono uppercase bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={isUpgrading || !activationCode.trim()}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                >
-                  Unlock Pro
-                </button>
-              </form>
-            </div>
-          )}
         </div>
       )}
 
