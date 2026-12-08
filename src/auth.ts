@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import NextAuth from 'next-auth';
 import Google from 'next-auth/providers/google';
 import Credentials from 'next-auth/providers/credentials';
@@ -27,6 +28,17 @@ async function deliverWelcomeEmailSafely(email: string, name?: string | null, so
     console.error(`[auth] Welcome email (${source}) failed for ${email}:`, err);
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
+async function readReferralCookie(): Promise<string | null> {
+  try {
+    const store = await cookies();
+    const raw = store.get('cuzmify_ref')?.value?.trim().toLowerCase() || '';
+    const clean = raw.replace(/[^a-z0-9.-]/g, '').slice(0, 40);
+    return clean || null;
+  } catch {
+    return null;
   }
 }
 
@@ -134,12 +146,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         // Brand-new account registration
+        const referredByCode = await readReferralCookie();
         const created = await prisma.user.create({
           data: {
             email,
             name: nameInput || email.split('@')[0],
             passwordHash: hashPassword(password),
             onboardingDone: true,
+            ...(referredByCode ? { referredByCode } : {}),
           },
         });
 
@@ -173,6 +187,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   events: {
     async createUser({ user }) {
+      const referredByCode = await readReferralCookie();
+      if (referredByCode && user.id) {
+        await prisma.user
+          .update({ where: { id: user.id }, data: { referredByCode } })
+          .catch(() => {});
+      }
       if (user.email) {
         await deliverWelcomeEmailSafely(user.email, user.name, 'oauth');
       }

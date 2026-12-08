@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyKorapayWebhookSignature } from '@/lib/billing';
-import { sendProUpgradeEmail } from '@/lib/email';
+import { fulfillProPayment } from '@/lib/billing-fulfillment';
 
 /**
  * Signed KoraPay Webhook (`POST /api/billing/kora/webhook`)
  * Verifies `x-korapay-signature` HMAC-SHA256 over `JSON.stringify(payload.data)`
- * and idempotently upgrades the user & site to Cuzmify Pro on `charge.success`.
+ * and idempotently fulfills Pro upgrades, promo redemptions, and creator referral commissions.
  */
 export async function POST(req: Request) {
   const secret = (process.env.KORAPAY_SECRET_KEY || process.env.KORA_SECRET_KEY || '')
@@ -39,58 +39,13 @@ export async function POST(req: Request) {
     const reference = String(data.reference || data.payment_reference || '').trim();
 
     if (event === 'charge.success' && reference) {
-      const existingPay = await prisma.paymentRecord.findUnique({
-        where: { reference },
-        select: { id: true, userId: true, siteId: true, status: true },
-      });
-
       const meta = (data.metadata && typeof data.metadata === 'object' ? data.metadata : {}) as Record<string, any>;
-      const resolvedSiteId = String(meta.siteId || existingPay?.siteId || '').trim() || null;
-      const resolvedUserId = String(meta.userId || existingPay?.userId || '').trim() || null;
-
-      const updatedPay = await prisma.paymentRecord.updateMany({
-        where: { reference, status: { not: 'success' } },
-        data: { status: 'success' },
+      const resolvedSiteId = await fulfillProPayment({
+        reference,
+        siteId: meta.siteId || null,
+        userId: meta.userId || null,
+        cycle: meta.cycle || null,
       });
-
-      let upgradedSiteName: string | null = null;
-      if (resolvedSiteId) {
-        const s = await prisma.site.update({
-          where: { id: resolvedSiteId },
-          data: { plan: 'pro' },
-          select: { name: true },
-        });
-        upgradedSiteName = s.name;
-      }
-
-      if (resolvedUserId) {
-        const u = await prisma.user.update({
-          where: { id: resolvedUserId },
-          data: { plan: 'pro' },
-          select: { email: true, name: true },
-        });
-
-        if (updatedPay.count > 0 && u.email) {
-          let tid: ReturnType<typeof setTimeout> | undefined;
-          try {
-            await Promise.race([
-              sendProUpgradeEmail(u.email, {
-                ownerName: u.name,
-                siteName: upgradedSiteName,
-                planLabel: meta.cycle === 'monthly' ? 'Cuzmify Pro (Monthly)' : 'Cuzmify Pro (Annual)',
-              }),
-              new Promise<void>((resolve) => {
-                tid = setTimeout(resolve, 4500);
-              }),
-            ]);
-          } catch (mailErr) {
-            console.warn('[Kora Webhook] Pro welcome email warning:', mailErr);
-          } finally {
-            if (tid) clearTimeout(tid);
-          }
-        }
-      }
-
       console.info(`[kora-webhook] Processed charge.success for ref=${reference} site=${resolvedSiteId || 'none'}`);
     } else if (event === 'charge.failed' && reference) {
       await prisma.paymentRecord.updateMany({

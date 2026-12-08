@@ -9,6 +9,8 @@ import {
   Loader2,
   Copy,
   RefreshCw,
+  Tag,
+  X,
 } from 'lucide-react';
 import { PRO_PRICING } from '@/lib/billing-constants';
 
@@ -28,6 +30,15 @@ export function DomainAndProPanel({
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPromoInput, setShowPromoInput] = useState(false);
+  const [promoDraft, setPromoDraft] = useState('');
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    label: string;
+    finalAmountMajor: number;
+    isFreeUnlock: boolean;
+  } | null>(null);
 
   // Domain state
   const [domainInput, setDomainInput] = useState('');
@@ -65,6 +76,38 @@ export function DomainAndProPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteId]);
 
+  const handleApplyPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = promoDraft.trim().toUpperCase();
+    if (!clean) return;
+    setErrorMsg(null);
+    setIsValidatingPromo(true);
+    try {
+      const res = await fetch('/api/billing/promo/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: clean, cycle: billingCycle }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.valid) {
+        setAppliedPromo(null);
+        setErrorMsg(data?.reason || 'Invalid or expired promo code.');
+        return;
+      }
+      setAppliedPromo({
+        code: data.code,
+        label: data.label,
+        finalAmountMajor: data.finalAmountMajor,
+        isFreeUnlock: Boolean(data.isFreeUnlock),
+      });
+      onToast(`✓ Promo ${data.code} applied (${data.label})`);
+    } catch {
+      setErrorMsg('Could not validate promo code.');
+    } finally {
+      setIsValidatingPromo(false);
+    }
+  };
+
   const handleKoraUpgrade = async () => {
     setErrorMsg(null);
     setIsUpgrading(true);
@@ -77,11 +120,20 @@ export function DomainAndProPanel({
           cycle: billingCycle,
           currency: 'NGN',
           action: 'kora',
+          ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || 'Could not start upgrade.');
+        return;
+      }
+      if (data.unlockedImmediately) {
+        setPlan('pro');
+        onPlanChange?.('pro');
+        setAppliedPromo(null);
+        setPromoDraft('');
+        onToast(data.message || '✓ Cuzmify Pro unlocked!');
         return;
       }
       if (data.authorizationUrl) {
@@ -191,7 +243,10 @@ export function DomainAndProPanel({
                 <button
                   key={cyc}
                   type="button"
-                  onClick={() => setBillingCycle(cyc)}
+                  onClick={() => {
+                    setBillingCycle(cyc);
+                    setAppliedPromo(null);
+                  }}
                   className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
                     active ? 'border-2 border-[#0D5771] bg-[#0D5771]/4' : 'border-slate-200 bg-slate-50/60'
                   }`}
@@ -217,7 +272,7 @@ export function DomainAndProPanel({
             <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> Priority WhatsApp concierge setup help</li>
           </ul>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <button
               type="button"
               disabled={isUpgrading}
@@ -225,12 +280,66 @@ export function DomainAndProPanel({
               className="w-full py-3.5 px-5 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-colors disabled:opacity-50"
             >
               {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4 text-amber-300" />}
-              <span>Upgrade to Pro ({activePrice.label})</span>
+              <span>
+                {appliedPromo
+                  ? appliedPromo.isFreeUnlock
+                    ? `Unlock Pro Free (${appliedPromo.code})`
+                    : `Upgrade to Pro — ₦${appliedPromo.finalAmountMajor.toLocaleString()} (${appliedPromo.label})`
+                  : `Upgrade to Pro (${activePrice.label})`}
+              </span>
             </button>
-            <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Instant activation via Card or Bank Transfer • Secured by Kora</span>
-            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+              <p className="flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Instant activation via Card or Bank Transfer • Secured by Kora</span>
+              </p>
+
+              {appliedPromo ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-bold text-[10px]">
+                  <Tag className="w-3 h-3" />
+                  {appliedPromo.code} ({appliedPromo.label})
+                  <button
+                    type="button"
+                    onClick={() => setAppliedPromo(null)}
+                    aria-label="Remove promo code"
+                    className="hover:text-emerald-950 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowPromoInput((v) => !v)}
+                  className="text-[#0D5771] hover:underline font-semibold cursor-pointer"
+                >
+                  {showPromoInput ? 'Hide promo code' : 'Have a promo code?'}
+                </button>
+              )}
+            </div>
+
+            {showPromoInput && !appliedPromo && (
+              <form onSubmit={handleApplyPromo} className="flex items-center gap-2 pt-1">
+                <div className="relative flex-1">
+                  <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={promoDraft}
+                    onChange={(e) => setPromoDraft(e.target.value)}
+                    placeholder="Enter promo code (e.g. LAUNCH20)"
+                    className="w-full pl-8 pr-3 py-2 text-xs font-mono uppercase bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isValidatingPromo || !promoDraft.trim()}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isValidatingPromo ? 'Checking…' : 'Apply'}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       )}

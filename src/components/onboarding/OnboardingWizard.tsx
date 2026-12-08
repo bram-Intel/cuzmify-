@@ -79,7 +79,14 @@ function WizardContent() {
     const refFromUrl = searchParams.get('ref');
     if (refFromUrl) {
       const cleanRef = refFromUrl.trim().toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 40);
-      if (cleanRef) setReferredBy(cleanRef);
+      if (cleanRef) {
+        setReferredBy(cleanRef);
+        try {
+          document.cookie = `cuzmify_ref=${encodeURIComponent(cleanRef)}; path=/; max-age=2592000; samesite=lax`;
+        } catch {
+          // ignore cookie storage restrictions
+        }
+      }
     }
 
     if (categoryFromUrl) {
