@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
-import { buildCustomerToVendorWhatsAppUrl } from '@/lib/enquiry-utils';
+import { buildCustomerToVendorWhatsAppUrl, buildVendorReplyWhatsAppUrl } from '@/lib/enquiry-utils';
+import { sendEnquiryNotificationEmail } from '@/lib/email';
 
 async function resolveUserId() {
   const session = await auth();
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const clientName = String(body.clientName || '').trim();
     const clientPhone = String(body.clientPhone || '').trim();
+    const clientEmail = String(body.clientEmail || '').trim();
     const serviceName = String(body.serviceName || '').trim();
     const eventDate = String(body.eventDate || '').trim();
     const location = String(body.location || '').trim();
@@ -36,7 +38,10 @@ export async function POST(req: Request) {
     let site: any = null;
     try {
       if (siteId) {
-        site = await prisma.site.findUnique({ where: { id: siteId } });
+        site = await prisma.site.findUnique({
+          where: { id: siteId },
+          include: { user: { select: { email: true, name: true } } },
+        });
       }
       if (!site && domain) {
         site = await prisma.site.findFirst({
@@ -47,6 +52,7 @@ export async function POST(req: Request) {
               { id: domain },
             ],
           },
+          include: { user: { select: { email: true, name: true } } },
           orderBy: { updatedAt: 'desc' },
         });
       }
@@ -62,6 +68,7 @@ export async function POST(req: Request) {
             siteId: site.id,
             clientName,
             clientPhone: clientPhone || undefined,
+            clientEmail: clientEmail || undefined,
             serviceName: serviceName || undefined,
             eventDate: eventDate || undefined,
             location: location || undefined,
@@ -93,6 +100,39 @@ export async function POST(req: Request) {
       location,
       notes,
     });
+
+    // Notify the site owner via Zoho Mail inside a bounded timeout so serverless
+    // completes delivery without delaying the visitor's WhatsApp redirect.
+    const ownerEmail = site?.user?.email;
+    if (ownerEmail) {
+      const vendorReplyUrl = clientPhone
+        ? buildVendorReplyWhatsAppUrl(clientPhone, businessName, clientName, serviceName, eventDate)
+        : null;
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          sendEnquiryNotificationEmail(ownerEmail, {
+            ownerName: site?.user?.name,
+            businessName,
+            clientName,
+            clientPhone: clientPhone || null,
+            clientEmail: clientEmail || null,
+            serviceName: serviceName || null,
+            eventDate: eventDate || null,
+            location: location || null,
+            notes: notes || null,
+            whatsappReplyUrl: vendorReplyUrl,
+          }),
+          new Promise<void>((resolve) => {
+            timeoutId = setTimeout(resolve, 4500);
+          }),
+        ]);
+      } catch (mailErr) {
+        console.warn('[Enquiries] Owner notification email warning:', mailErr);
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+    }
 
     return NextResponse.json({
       success: true,

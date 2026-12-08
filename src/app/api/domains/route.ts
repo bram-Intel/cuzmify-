@@ -67,10 +67,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'This domain is already connected to another site.' }, { status: 409 });
     }
 
-    // Register apex + www on Vercel Domains API when VERCEL_AUTH_TOKEN & VERCEL_PROJECT_ID are configured
-    const vercelToken = process.env.VERCEL_AUTH_TOKEN;
-    const vercelProjectId = process.env.VERCEL_PROJECT_ID;
-    const vercelTeamId = process.env.VERCEL_TEAM_ID;
+    // Register apex + www on Vercel Domains API when VERCEL_TOKEN (or VERCEL_AUTH_TOKEN) & VERCEL_PROJECT_ID are configured
+    const vercelToken = (process.env.VERCEL_TOKEN || process.env.VERCEL_AUTH_TOKEN || '').trim();
+    const vercelProjectId = (process.env.VERCEL_PROJECT_ID || '').trim();
+    const vercelTeamId = (process.env.VERCEL_TEAM_ID || '').trim();
     let vercelProvisioned = false;
 
     if (vercelToken && vercelProjectId) {
@@ -162,23 +162,37 @@ export async function GET(req: Request) {
       }
     } catch {}
 
-    // Also check Vercel Domain Config API if configured
-    const vercelToken = process.env.VERCEL_AUTH_TOKEN;
-    const vercelTeamId = process.env.VERCEL_TEAM_ID;
-    if (vercelToken && !verified) {
-      try {
-        const teamQuery = vercelTeamId ? `?teamId=${encodeURIComponent(vercelTeamId)}` : '';
-        const cfgRes = await fetch(
-          `https://api.vercel.com/v6/domains/${encodeURIComponent(site.customDomain)}/config${teamQuery}`,
-          { headers: { Authorization: `Bearer ${vercelToken}` } }
-        );
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          if (cfg && cfg.misconfigured === false) {
-            verified = true;
+    // Also check Vercel Domain Config & trigger SSL verification API if configured
+    const vercelToken = (process.env.VERCEL_TOKEN || process.env.VERCEL_AUTH_TOKEN || '').trim();
+    const vercelProjectId = (process.env.VERCEL_PROJECT_ID || '').trim();
+    const vercelTeamId = (process.env.VERCEL_TEAM_ID || '').trim();
+    if (vercelToken) {
+      const teamQuery = vercelTeamId ? `?teamId=${encodeURIComponent(vercelTeamId)}` : '';
+      if (!verified) {
+        try {
+          const cfgRes = await fetch(
+            `https://api.vercel.com/v6/domains/${encodeURIComponent(site.customDomain)}/config${teamQuery}`,
+            { headers: { Authorization: `Bearer ${vercelToken}` } }
+          );
+          if (cfgRes.ok) {
+            const cfg = await cfgRes.json();
+            if (cfg && cfg.misconfigured === false) {
+              verified = true;
+            }
           }
-        }
-      } catch {}
+        } catch {}
+      }
+      if (verified && vercelProjectId) {
+        try {
+          await fetch(
+            `https://api.vercel.com/v9/projects/${encodeURIComponent(vercelProjectId)}/domains/${encodeURIComponent(site.customDomain)}/verify${teamQuery}`,
+            {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${vercelToken}` },
+            }
+          );
+        } catch {}
+      }
     }
 
     if (verified && !site.domainVerified) {
@@ -193,6 +207,7 @@ export async function GET(req: Request) {
       plan: effectivePlan,
       customDomain: site.customDomain,
       verified,
+      vercelAutomationEnabled: Boolean(vercelToken && vercelProjectId),
       dnsRecords: [
         { type: 'A', host: '@', value: VERCEL_APEX_IP },
         { type: 'CNAME', host: 'www', value: VERCEL_CNAME },

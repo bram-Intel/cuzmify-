@@ -29,6 +29,34 @@ export function PublicEnquiryRuntime({
   const [lightboxItems, setLightboxItems] = useState<LightboxMediaItem[]>([]);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
+  // Lightweight session-deduped page view beacon for Dashboard analytics
+  useEffect(() => {
+    if (!siteId || typeof window === 'undefined') return;
+    try {
+      const key = `cz_pv_${siteId}`;
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, '1');
+      const payload = JSON.stringify({
+        siteId,
+        eventType: 'page_view',
+        path: window.location.pathname,
+        referrer: document.referrer || undefined,
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/analytics/track', new Blob([payload], { type: 'application/json' }));
+      } else {
+        void fetch('/api/analytics/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: payload,
+        });
+      }
+    } catch {
+      // Non-critical telemetry
+    }
+  }, [siteId]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (lightboxIdx === null) return;
@@ -44,8 +72,41 @@ export function PublicEnquiryRuntime({
   }, [lightboxIdx, lightboxItems.length]);
 
   useEffect(() => {
+    const trackWhatsAppClick = () => {
+      if (!siteId || typeof window === 'undefined') return;
+      try {
+        const payload = JSON.stringify({
+          siteId,
+          eventType: 'whatsapp_click',
+          path: window.location.pathname,
+        });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/analytics/track', new Blob([payload], { type: 'application/json' }));
+        } else {
+          void fetch('/api/analytics/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: payload,
+          });
+        }
+      } catch {
+        // Non-critical telemetry
+      }
+    };
+
     const handleClick = (e: MouseEvent) => {
       const el = e.target as HTMLElement | null;
+
+      // Track outbound WhatsApp button / CTA taps
+      const anchor = el?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (anchor) {
+        const href = (anchor.getAttribute('href') || '').toLowerCase();
+        if (href.includes('wa.me/') || href.includes('api.whatsapp.com/')) {
+          trackWhatsAppClick();
+        }
+      }
+
       const galleryMedia = el?.closest?.('[data-cuzmify-img-role="gallery"]') as HTMLImageElement | HTMLVideoElement | null;
       if (galleryMedia && !galleryMedia.closest('a')) {
         const allNodes = Array.from(
@@ -149,6 +210,7 @@ export function PublicEnquiryRuntime({
       }
 
       if (finalWaUrl) {
+        trackWhatsAppClick();
         if (feedbackEl) {
           feedbackEl.textContent = '✓ Enquiry recorded! Opening WhatsApp…';
         }

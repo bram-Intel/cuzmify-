@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
       category: true,
       whatsappPhone: true,
       blueprintData: true,
+      updatedAt: true,
     },
   });
 

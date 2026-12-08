@@ -9,6 +9,7 @@ export interface PublicSiteRecord {
   category?: string | null;
   whatsappPhone?: string | null;
   blueprintData?: string | null;
+  updatedAt?: Date | string | null;
 }
 
 export function parseSiteBlueprint(raw?: string | null): BusinessBlueprint | null {
@@ -43,14 +44,19 @@ export function buildPublicSiteMetadata(site: PublicSiteRecord | null, fallbackS
     profile?.bio?.trim() ||
     `Explore ${site.name} (${site.category || 'Services'}) — portfolio, packages & direct WhatsApp enquiries.`;
 
-  let ogImage: string | undefined =
-    seo.ogImageUrl && seo.ogImageUrl.startsWith('http') ? seo.ogImageUrl : undefined;
-  if (!ogImage && bp?.mediaVault?.length) {
-    const rawImg = bp.mediaVault[0]?.thumbnailUrl || bp.mediaVault[0]?.url;
-    if (rawImg && rawImg.startsWith('http')) ogImage = rawImg;
-  }
-
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
+  const appOrigin =
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    (rootDomain ? `https://${rootDomain}` : 'https://cuzmify.com');
+
+  const versionTag = site.updatedAt ? Math.floor(new Date(site.updatedAt).getTime() / 1000) : 1;
+  const dynamicPreviewUrl = `${appOrigin}/api/sites/${encodeURIComponent(site.id)}/preview-image?v=${versionTag}`;
+
+  // Prefer explicit user-configured ogImageUrl; otherwise always serve our dynamic 1200x630
+  // hero share card so WhatsApp, Instagram DMs, and iMessage always render a rich preview.
+  const ogImage =
+    seo.ogImageUrl && seo.ogImageUrl.startsWith('http') ? seo.ogImageUrl : dynamicPreviewUrl;
+
   const canonical =
     seo.canonicalUrl?.trim() ||
     (site.customDomain
@@ -73,13 +79,21 @@ export function buildPublicSiteMetadata(site: PublicSiteRecord | null, fallbackS
       siteName: site.name,
       type: 'website',
       ...(canonical ? { url: canonical } : {}),
-      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: title,
+          type: 'image/png',
+        },
+      ],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      ...(ogImage ? { images: [ogImage] } : {}),
+      images: [ogImage],
     },
   };
 }

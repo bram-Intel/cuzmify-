@@ -188,3 +188,119 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
     text,
   });
 }
+
+export interface EnquiryEmailPayload {
+  ownerName?: string | null;
+  businessName: string;
+  clientName: string;
+  clientPhone?: string | null;
+  clientEmail?: string | null;
+  serviceName?: string | null;
+  eventDate?: string | null;
+  location?: string | null;
+  notes?: string | null;
+  whatsappReplyUrl?: string | null;
+}
+
+export async function sendEnquiryNotificationEmail(
+  to: string,
+  payload: EnquiryEmailPayload
+): Promise<boolean> {
+  const rows: Array<[string, string]> = [
+    ['Client', payload.clientName],
+    ...(payload.serviceName ? ([['Service', payload.serviceName]] as [string, string][]) : []),
+    ...(payload.eventDate ? ([['Preferred Date', payload.eventDate]] as [string, string][]) : []),
+    ...(payload.location ? ([['Location', payload.location]] as [string, string][]) : []),
+    ...(payload.clientPhone ? ([['Phone / WhatsApp', payload.clientPhone]] as [string, string][]) : []),
+    ...(payload.clientEmail ? ([['Email', payload.clientEmail]] as [string, string][]) : []),
+  ];
+
+  const rowsHtml = rows
+    .map(
+      ([label, val]) => `
+        <tr>
+          <td style="padding:8px 12px;border-bottom:1px solid #F1F5F9;font-size:12px;font-weight:700;color:#64748B;width:140px;vertical-align:top;">${escapeHtml(label)}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #F1F5F9;font-size:14px;font-weight:600;color:#0F172A;">${escapeHtml(val)}</td>
+        </tr>`
+    )
+    .join('');
+
+  const notesBlock = payload.notes
+    ? `<div style="margin-top:14px;padding:12px 14px;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;font-size:14px;color:#334155;">
+         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748B;margin-bottom:4px;">Client Notes</div>
+         ${escapeHtml(payload.notes)}
+       </div>`
+    : '';
+
+  const dashboardUrl = `${APP_ORIGIN}/dashboard#enquiries`;
+  const primaryUrl = payload.whatsappReplyUrl || dashboardUrl;
+  const primaryLabel = payload.whatsappReplyUrl ? 'Reply on WhatsApp →' : 'Open Leads Inbox →';
+
+  const html = renderBrandedEmailLayout({
+    preheader: `New booking enquiry from ${payload.clientName}${payload.serviceName ? ` for ${payload.serviceName}` : ''}.`,
+    heading: `New Booking Enquiry for ${payload.businessName}`,
+    bodyHtml: `
+      <p style="margin:0 0 14px;">Hi ${escapeHtml(payload.ownerName?.trim() || 'there')}, a visitor just submitted a booking request on your <strong>${escapeHtml(payload.businessName)}</strong> website:</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;border-collapse:separate;">
+        ${rowsHtml}
+      </table>
+      ${notesBlock}
+      ${
+        payload.whatsappReplyUrl
+          ? `<p style="margin:16px 0 0;font-size:13px;color:#64748B;">You can also track and update this lead anytime in your <a href="${escapeHtml(dashboardUrl)}" style="color:#0D5771;font-weight:600;text-decoration:none;">Cuzmify Leads Inbox</a>.</p>`
+          : ''
+      }
+    `,
+    ctaLabel: primaryLabel,
+    ctaUrl: primaryUrl,
+    footerNote: `Sent automatically by Cuzmify whenever a client enquires on ${payload.businessName}.`,
+  });
+
+  const textLines = [
+    `New Booking Enquiry for ${payload.businessName}`,
+    '',
+    ...rows.map(([k, v]) => `${k}: ${v}`),
+    ...(payload.notes ? [`Notes: ${payload.notes}`] : []),
+    '',
+    ...(payload.whatsappReplyUrl ? [`Reply on WhatsApp: ${payload.whatsappReplyUrl}`] : []),
+    `Manage in Dashboard: ${dashboardUrl}`,
+  ];
+
+  return sendMail({
+    to,
+    subject: `New Booking Enquiry: ${payload.clientName} — ${payload.businessName}`,
+    html,
+    text: textLines.join('\n'),
+  });
+}
+
+export async function sendProUpgradeEmail(
+  to: string,
+  opts: { ownerName?: string | null; siteName?: string | null; planLabel?: string }
+): Promise<boolean> {
+  const siteName = opts.siteName?.trim() || 'your Cuzmify website';
+  const html = renderBrandedEmailLayout({
+    preheader: 'Your Cuzmify Pro subscription is now active — custom domains and Pro features are unlocked.',
+    heading: 'Welcome to Cuzmify Pro!',
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${escapeHtml(opts.ownerName?.trim() || 'there')}, thank you for upgrading <strong>${escapeHtml(siteName)}</strong> to <strong>${escapeHtml(opts.planLabel || 'Cuzmify Pro')}</strong>.</p>
+      <ul style="margin:0 0 12px;padding-left:20px;">
+        <li style="margin-bottom:6px;">Connect your custom <strong>.com</strong> or <strong>.com.ng</strong> domain with automatic SSL.</li>
+        <li style="margin-bottom:6px;">The "Built with Cuzmify" footer badge has been removed from your live site.</li>
+        <li>Enjoy priority WhatsApp &amp; AI Studio upgrades across your workspace.</li>
+      </ul>
+    `,
+    ctaLabel: 'Connect Your Custom Domain →',
+    ctaUrl: `${APP_ORIGIN}/dashboard`,
+    footerNote: 'Thank you for building your business with Cuzmify.',
+  });
+
+  const text = `Welcome to Cuzmify Pro!\n\nYour upgrade for ${siteName} is active. Connect your custom domain and manage your site at ${APP_ORIGIN}/dashboard.`;
+
+  return sendMail({
+    to,
+    subject: 'Your Cuzmify Pro Subscription is Active',
+    html,
+    text,
+  });
+}

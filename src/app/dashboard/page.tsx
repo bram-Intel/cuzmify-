@@ -7,6 +7,11 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import { ProjectManagerSection } from '@/components/dashboard/ProjectManagerSection';
 import { EnquiryInboxSection, type EnquiryItem } from '@/components/dashboard/EnquiryInboxSection';
+import {
+  SiteAnalyticsSection,
+  type DashboardAnalyticsSummary,
+  type DailyMetricPoint,
+} from '@/components/dashboard/SiteAnalyticsSection';
 
 export interface SiteRecord {
   id: string;
@@ -93,6 +98,82 @@ export default async function DashboardPage() {
   }
 
   const primarySite = sites[0] ?? null;
+
+  // Build 7-day & 30-day Views + WhatsApp Click Analytics across user's sites
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const daySlots: DailyMetricPoint[] = [];
+  const dayLookup = new Map<string, DailyMetricPoint>();
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
+    const dateKey = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+    const point: DailyMetricPoint = { dateKey, label, views: 0, whatsappClicks: 0 };
+    daySlots.push(point);
+    dayLookup.set(dateKey, point);
+  }
+
+  const perSiteMap = new Map<string, { siteId: string; siteName: string; views30d: number; whatsappClicks30d: number }>();
+  for (const s of sites) {
+    perSiteMap.set(s.id, { siteId: s.id, siteName: s.name, views30d: 0, whatsappClicks30d: 0 });
+  }
+
+  let views7d = 0;
+  let views30d = 0;
+  let whatsappClicks7d = 0;
+  let whatsappClicks30d = 0;
+
+  if (sites.length > 0) {
+    try {
+      const rawEvents = await prisma.siteEvent.findMany({
+        where: {
+          siteId: { in: sites.map((s) => s.id) },
+          createdAt: { gte: thirtyDaysAgo },
+        },
+        select: { siteId: true, eventType: true, createdAt: true },
+        take: 10000,
+      });
+
+      for (const ev of rawEvents) {
+        const isView = ev.eventType === 'page_view';
+        const isWa = ev.eventType === 'whatsapp_click';
+        const in7d = ev.createdAt >= sevenDaysAgo;
+        const siteStat = perSiteMap.get(ev.siteId);
+
+        if (isView) {
+          views30d++;
+          if (in7d) views7d++;
+          if (siteStat) siteStat.views30d++;
+        } else if (isWa) {
+          whatsappClicks30d++;
+          if (in7d) whatsappClicks7d++;
+          if (siteStat) siteStat.whatsappClicks30d++;
+        }
+
+        const dateKey = ev.createdAt.toISOString().slice(0, 10);
+        const slot = dayLookup.get(dateKey);
+        if (slot) {
+          if (isView) slot.views++;
+          else if (isWa) slot.whatsappClicks++;
+        }
+      }
+    } catch {
+      // Safe fallback before SiteEvent table exists
+    }
+  }
+
+  const analyticsSummary: DashboardAnalyticsSummary = {
+    views7d,
+    views30d,
+    whatsappClicks7d,
+    whatsappClicks30d,
+    totalEnquiries: enquiries.length,
+    newEnquiries: enquiries.filter((e) => e.status === 'new').length,
+    daily7d: daySlots,
+    bySite: Array.from(perSiteMap.values()).sort((a, b) => b.views30d - a.views30d),
+  };
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const primarySlug = primarySite
     ? (primarySite.subdomain || primarySite.name.toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 30) || primarySite.id
@@ -184,6 +265,9 @@ export default async function DashboardPage() {
             </div>
           )}
         </div>
+
+        {/* Live Site Performance Analytics */}
+        {sites.length > 0 && <SiteAnalyticsSection analytics={analyticsSummary} />}
 
         {/* Client Enquiries Inbox */}
         <EnquiryInboxSection initialEnquiries={enquiries} />

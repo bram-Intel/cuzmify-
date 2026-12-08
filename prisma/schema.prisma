@@ -106,6 +106,7 @@ model Site {
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   enquiries Enquiry[]
   payments  PaymentRecord[]
+  events    SiteEvent[]
 
   @@index([userId])
   @@index([subdomain])
@@ -150,4 +151,18 @@ model PaymentRecord {
 
   @@index([userId])
   @@index([siteId])
+}
+
+model SiteEvent {
+  id        String   @id @default(cuid())
+  siteId    String
+  eventType String   // page_view | whatsapp_click
+  path      String?
+  referrer  String?
+  createdAt DateTime @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, createdAt])
+  @@index([siteId, eventType, createdAt])
 }

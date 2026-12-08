@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import { PRO_PRICING, verifySiteActivationCode } from '@/lib/billing';
+import { sendProUpgradeEmail } from '@/lib/email';
 
 async function resolveSessionUser() {
   const session = await auth();
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
     }
 
     // Mode A: Automated Paystack Checkout
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    const paystackSecret = (process.env.PAYSTACK_SECRET_KEY || '').trim().replace(/^["']|["']$/g, '');
     if (!paystackSecret) {
       return NextResponse.json(
         {
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
     const billingCurr = currency === 'USD' ? 'USD' : 'NGN';
     const billingCycle = cycle === 'monthly' ? 'monthly' : 'annual';
     const priceInfo = PRO_PRICING[billingCurr][billingCycle];
-    const origin = new URL(req.url).origin;
+    const origin = (process.env.NEXT_PUBLIC_APP_URL || '').trim() || new URL(req.url).origin;
     const reference = `cz_${site.id.slice(-8)}_${Date.now()}`;
 
     const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -149,7 +150,7 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const reference = searchParams.get('reference') || searchParams.get('trxref') || '';
   const siteId = searchParams.get('siteId') || '';
-  const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+  const paystackSecret = (process.env.PAYSTACK_SECRET_KEY || '').trim().replace(/^["']|["']$/g, '');
 
   if (!reference || !paystackSecret) {
     return NextResponse.redirect(new URL(`/studio?projectId=${encodeURIComponent(siteId || 'proj_default')}`, req.url));
@@ -166,22 +167,44 @@ export async function GET(req: Request) {
       const resolvedSiteId = meta.siteId || siteId;
       const resolvedUserId = meta.userId;
 
-      if (resolvedSiteId) {
-        await prisma.site.update({
-          where: { id: resolvedSiteId },
-          data: { plan: 'pro' },
-        });
-      }
-      if (resolvedUserId) {
-        await prisma.user.update({
-          where: { id: resolvedUserId },
-          data: { plan: 'pro' },
-        });
-      }
-      await prisma.paymentRecord.updateMany({
-        where: { reference },
+      const updatedPay = await prisma.paymentRecord.updateMany({
+        where: { reference, status: { not: 'success' } },
         data: { status: 'success' },
       });
+
+      let upgradedSiteName: string | null = null;
+      if (resolvedSiteId) {
+        const s = await prisma.site.update({
+          where: { id: resolvedSiteId },
+          data: { plan: 'pro' },
+          select: { name: true },
+        });
+        upgradedSiteName = s.name;
+      }
+      if (resolvedUserId) {
+        const u = await prisma.user.update({
+          where: { id: resolvedUserId },
+          data: { plan: 'pro' },
+          select: { email: true, name: true },
+        });
+        if (updatedPay.count > 0 && u.email) {
+          let tid: ReturnType<typeof setTimeout> | undefined;
+          try {
+            await Promise.race([
+              sendProUpgradeEmail(u.email, {
+                ownerName: u.name,
+                siteName: upgradedSiteName,
+                planLabel: meta.cycle === 'monthly' ? 'Cuzmify Pro (Monthly)' : 'Cuzmify Pro (Annual)',
+              }),
+              new Promise<void>((resolve) => {
+                tid = setTimeout(resolve, 4500);
+              }),
+            ]);
+          } catch {} finally {
+            if (tid) clearTimeout(tid);
+          }
+        }
+      }
 
       return NextResponse.redirect(
         new URL(`/studio?projectId=${encodeURIComponent(resolvedSiteId || 'proj_default')}&upgraded=pro`, req.url)
