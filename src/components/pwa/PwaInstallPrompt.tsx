@@ -13,8 +13,21 @@ const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
 
+function readCapturedPrompt(): BeforeInstallPromptEvent | null {
+  if (globalDeferredPrompt) return globalDeferredPrompt;
+  if (typeof window !== 'undefined') {
+    const winPrompt = (window as unknown as { __cuzmifyInstallPrompt?: BeforeInstallPromptEvent | null })
+      .__cuzmifyInstallPrompt;
+    if (winPrompt) {
+      globalDeferredPrompt = winPrompt;
+      return winPrompt;
+    }
+  }
+  return null;
+}
+
 export function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(globalDeferredPrompt);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => readCapturedPrompt());
   const [isStandalone, setIsStandalone] = useState(true);
   const [isIosSafari, setIsIosSafari] = useState(false);
 
@@ -31,32 +44,50 @@ export function usePwaInstall() {
     const safari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
     setIsIosSafari(ios && safari);
 
+    const existing = readCapturedPrompt();
+    if (existing) {
+      setDeferredPrompt(existing);
+    }
+
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       globalDeferredPrompt = e as BeforeInstallPromptEvent;
+      (window as unknown as { __cuzmifyInstallPrompt?: BeforeInstallPromptEvent | null }).__cuzmifyInstallPrompt =
+        globalDeferredPrompt;
       setDeferredPrompt(globalDeferredPrompt);
+    };
+
+    const onPwaReady = () => {
+      const captured = readCapturedPrompt();
+      if (captured) setDeferredPrompt(captured);
     };
 
     const onAppInstalled = () => {
       globalDeferredPrompt = null;
+      (window as unknown as { __cuzmifyInstallPrompt?: BeforeInstallPromptEvent | null }).__cuzmifyInstallPrompt = null;
       setDeferredPrompt(null);
       setIsStandalone(true);
     };
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('cuzmify:pwa-ready', onPwaReady);
     window.addEventListener('appinstalled', onAppInstalled);
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('cuzmify:pwa-ready', onPwaReady);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
 
   const triggerInstall = useCallback(async (): Promise<boolean> => {
-    const evt = deferredPrompt || globalDeferredPrompt;
+    const evt = deferredPrompt || readCapturedPrompt();
     if (!evt) return false;
     await evt.prompt();
     const choice = await evt.userChoice;
     globalDeferredPrompt = null;
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __cuzmifyInstallPrompt?: BeforeInstallPromptEvent | null }).__cuzmifyInstallPrompt = null;
+    }
     setDeferredPrompt(null);
     return choice.outcome === 'accepted';
   }, [deferredPrompt]);

@@ -1,8 +1,9 @@
 {
+  "id": "/",
   "name": "Cuzmify Studio",
   "short_name": "Cuzmify",
   "description": "Turn your Instagram into a portfolio & WhatsApp booking website in minutes.",
-  "start_url": "/dashboard?source=pwa",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

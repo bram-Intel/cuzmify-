@@ -145,7 +145,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-[340px] max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_18px_48px_rgba(15,23,42,0.14)] overflow-hidden z-50 animate-in fade-in duration-150">
+        <div className="fixed inset-x-3 top-[70px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[360px] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_18px_48px_rgba(15,23,42,0.16)] overflow-hidden z-[90] animate-in fade-in duration-150">
           {/* Header */}
           <div className="px-4 py-3 border-b border-[#F1F5F9] flex items-center justify-between gap-2 bg-[#F8FAFC]">
             <div className="flex items-center gap-2">

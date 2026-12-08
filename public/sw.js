@@ -20,3 +20,6 @@ self.addEventListener('activate', (event) => {
     })()
   );
 });
+
+// Network pass-through listener (zero caching — satisfies Android WebAPK installability heuristics)
+self.addEventListener('fetch', () => {});

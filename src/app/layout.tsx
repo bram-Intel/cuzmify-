@@ -57,6 +57,13 @@ export default async function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
+        {showPlatformChrome && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__cuzmifyInstallPrompt=e;window.dispatchEvent(new Event('cuzmify:pwa-ready'));});`,
+            }}
+          />
+        )}
       </head>
       <body className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#0F172A] antialiased selection:bg-[#0D5771] selection:text-white font-sans" suppressHydrationWarning>
         <Providers>
