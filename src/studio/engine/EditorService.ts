@@ -2205,6 +2205,51 @@ export class EditorService {
       return;
     }
 
+    if (blockId === 'cuzmify-process-steps') {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      const existing = bp.customSections || [];
+      bp.customSections = [
+        ...existing,
+        {
+          id: `sec-process-${Date.now().toString(36)}`,
+          eyebrow: 'How It Works',
+          title: 'From Enquiry to Final Delivery',
+          subtitle: 'A calm, transparent process designed around your schedule.',
+          layout: 'process_steps',
+          items: [
+            { label: 'Enquire', detail: 'Share your date, goals, and preferred package via WhatsApp or the booking form.' },
+            { label: 'Session', detail: 'We handle prep, direction, and execution so you feel effortless from start to finish.' },
+            { label: 'Deliver', detail: 'Receive your curated, finished work on schedule — ready to share and treasure.' },
+          ],
+        },
+      ];
+      this.applyExternalBlueprint(bp, undefined);
+      return;
+    }
+
+    if (blockId === 'cuzmify-ticker-strip') {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      const existing = bp.customSections || [];
+      const cat = bp.profile?.category?.trim() || 'Signature Craft';
+      bp.customSections = [
+        ...existing,
+        {
+          id: `sec-ticker-${Date.now().toString(36)}`,
+          title: 'Specialty Ribbon',
+          layout: 'ticker_strip',
+          items: [
+            { label: cat, detail: '' },
+            { label: 'Bespoke Sessions', detail: '' },
+            { label: 'Direct Bookings', detail: '' },
+          ],
+        },
+      ];
+      this.applyExternalBlueprint(bp, undefined);
+      return;
+    }
+
     if (blockId === 'cuzmify-countdown') {
       const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };

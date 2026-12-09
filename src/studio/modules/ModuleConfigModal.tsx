@@ -329,10 +329,10 @@ export function ModuleConfigModal() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold text-slate-900 uppercase font-mono tracking-wider">
-                      Upload Photos from Device or URL
+                      Upload Photos &amp; Reels from Device or URL
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Add photography, portfolio shots, and branding banners to your project media vault.
+                      Add photography, portfolio shots, or a short 5–10s hero video reel to your project media vault.
                     </p>
                   </div>
 
@@ -550,7 +550,7 @@ export function ModuleConfigModal() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Floating WhatsApp Widget</label>
+                  <label className="text-xs font-bold text-slate-700">Floating WhatsApp Quick-Book Pill</label>
                   <div className="flex items-center gap-3 pt-2">
                     <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                       <input
@@ -559,9 +559,37 @@ export function ModuleConfigModal() {
                         onChange={(e) => service.updateWhatsAppConfig({ floatingWidgetEnabled: e.target.checked })}
                         className="w-4 h-4 rounded text-[#0D5771] accent-[#0D5771]"
                       />
-                      <span>Enable Floating Widget on Live Site</span>
+                      <span>Enable Floating Quick-Book Button on Live Site</span>
                     </label>
                   </div>
+                  {whatsapp.floatingWidgetEnabled && (
+                    <div className="mt-2.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold text-emerald-900 uppercase font-mono">Corner:</span>
+                        {(['bottom-right', 'bottom-left'] as const).map((pos) => (
+                          <button
+                            key={pos}
+                            type="button"
+                            onClick={() => service.updateWhatsAppConfig({ floatingWidgetPosition: pos })}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-all ${
+                              (whatsapp.floatingWidgetPosition || 'bottom-right') === pos
+                                ? 'bg-[#0D5771] text-white'
+                                : 'bg-white text-slate-600 border border-slate-200'
+                            }`}
+                          >
+                            {pos === 'bottom-right' ? 'Bottom Right' : 'Bottom Left'}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={whatsapp.floatingWidgetGreeting || ''}
+                        onChange={(e) => service.updateWhatsAppConfig({ floatingWidgetGreeting: e.target.value })}
+                        placeholder="Pre-filled message (e.g. Hi! I'd love to check your dates & rates.)"
+                        className="w-full px-2.5 py-1.5 text-[11px] bg-white border border-emerald-200 rounded-lg focus:outline-none focus:border-[#0D5771]"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -993,11 +1021,19 @@ export function ModuleConfigModal() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">City / Location</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-slate-700">City / Location</label>
+                    {!profile.city?.trim() && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-mono font-bold">
+                        Boosts Google Local SEO
+                      </span>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={profile.city}
                     onChange={(e) => service.updateProfile({ city: e.target.value })}
+                    placeholder="e.g. Lagos, Abuja, London"
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
                   />
                 </div>

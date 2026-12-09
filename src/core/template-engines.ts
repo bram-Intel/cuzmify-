@@ -331,11 +331,62 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
     `[data-cuzmify-template="${templateId}"] .gallery-grid img,[data-cuzmify-template="${templateId}"] .gallery-grid video{cursor:pointer;}`,
   ].join('\n');
 
+  const scope = `[data-cuzmify-template="${templateId}"]`;
+  const accentExpr =
+    templateId === 'noir-showcase'
+      ? 'var(--cz-noir-accent, #F59E0B)'
+      : templateId === 'modern-studio'
+        ? 'var(--cz-ms-primary, #0D5771)'
+        : 'var(--cz-accent, #9A6B4C)';
+  const inkExpr =
+    templateId === 'noir-showcase'
+      ? 'var(--cz-noir-text, #FAFAFA)'
+      : templateId === 'modern-studio'
+        ? 'var(--cz-ms-ink, #0F172A)'
+        : 'var(--cz-ink, #1C1917)';
+
+  const cinematicCssParts: string[] = [];
+  if (ov.atmosphere === 'cinematic_glow') {
+    cinematicCssParts.push(
+      `${scope}{position:relative;background-image:radial-gradient(ellipse 75% 45% at 50% 0%, color-mix(in srgb, ${accentExpr} 15%, transparent), transparent 68%), radial-gradient(ellipse 55% 40% at 88% 35%, color-mix(in srgb, ${accentExpr} 9%, transparent), transparent 70%);}`
+    );
+  } else if (ov.atmosphere === 'film_grain') {
+    cinematicCssParts.push(
+      `${scope}{position:relative;}${scope}::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0.038;background-image:radial-gradient(rgba(255,255,255,0.65) 0.55px, transparent 0.55px);background-size:3px 3px;}`
+    );
+  } else if (ov.atmosphere === 'spotlight') {
+    cinematicCssParts.push(
+      `${scope}{position:relative;background-image:radial-gradient(ellipse 80% 50% at 50% -5%, color-mix(in srgb, ${accentExpr} 20%, transparent), transparent 65%), radial-gradient(ellipse 50% 35% at 12% 45%, color-mix(in srgb, ${accentExpr} 10%, transparent), transparent 72%);}${scope}::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0.032;background-image:radial-gradient(rgba(255,255,255,0.65) 0.55px, transparent 0.55px);background-size:3px 3px;}`
+    );
+  }
+
+  if (ov.headlineStyle === 'gradient') {
+    cinematicCssParts.push(
+      `${scope} h1[data-cuzmify-field="headline"]{background:linear-gradient(135deg, ${inkExpr} 18%, ${accentExpr} 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;}`
+    );
+  }
+
+  if (ov.imageHoverZoom) {
+    cinematicCssParts.push(
+      `${scope} .gallery-grid > *,${scope} .cz-product-card{overflow:hidden;}${scope} .gallery-grid img,${scope} .cz-product-card img,${scope} .cz-service-card img{transition:transform 0.55s cubic-bezier(0.22,1,0.36,1);}${scope} .gallery-grid img:hover,${scope} .cz-product-card:hover img,${scope} .cz-service-card:hover img{transform:scale(1.045);}${scope} a[href="#booking"],${scope} .cz-submit-btn{transition:transform 0.22s ease,box-shadow 0.22s ease;}${scope} a[href="#booking"]:hover,${scope} .cz-submit-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px color-mix(in srgb, ${accentExpr} 30%, transparent);}`
+    );
+  }
+
+  if (ov.sectionDividers === 'accent_hairline') {
+    cinematicCssParts.push(
+      `${scope} section{border-top-color:color-mix(in srgb, ${accentExpr} 26%, transparent) !important;}${scope} ::selection{background:color-mix(in srgb, ${accentExpr} 28%, transparent);}`
+    );
+  } else if (ov.sectionDividers === 'none') {
+    cinematicCssParts.push(`${scope} section{border-top-color:transparent !important;}`);
+  }
+  const cinematicCss = cinematicCssParts.join('\n');
+
   return [
     varsCss,
     fontOverrideCss,
     radiusCss,
     sharedSectionLayoutCss,
+    cinematicCss,
     baseDeviceCss,
     mobileCss ? `@media (max-width:767px){${mobileCss}}` : '',
     tabletCss ? `@media (min-width:768px) and (max-width:1023px){${tabletCss}}` : '',
@@ -694,6 +745,35 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
                   <h3 style="margin:0 0 8px;font-size:16px;font-weight:700;color:${accent};">${escapeHtml(it.label)}</h3>
                   ${it.detail ? `<p data-cuzmify-field="custom-item-detail" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:14px;line-height:1.7;color:${muted};">${escapeHtml(it.detail)}</p>` : ''}
                 </div>`
+              )
+              .join('')}
+          </div>
+        </div>`;
+      } else if (sec.layout === 'ticker_strip') {
+        const items = (sec.items || []).filter((i) => Boolean(i.label?.trim()));
+        const labels = items.length > 0 ? items.map((i) => i.label) : [sec.title];
+        bodyHtml = `<div class="cz-ticker-strip" style="color:${accent};">
+          ${labels
+            .map(
+              (lbl, idx) =>
+                `${idx > 0 ? '<span class="cz-ticker-sep" aria-hidden="true">·</span>' : ''}<span data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${idx}">${escapeHtml(lbl)}</span>`
+            )
+            .join('')}
+        </div>`;
+      } else if (sec.layout === 'process_steps') {
+        const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+        bodyHtml = `<div>
+          ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
+          <h2 data-cuzmify-field="custom-title" class="${headingCls}" style="font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700;margin:0 0 8px;">${escapeHtml(sec.title)}</h2>
+          ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:0 0 22px;max-width:620px;">${escapeHtml(sec.subtitle)}</p>` : '<div style="height:14px;"></div>'}
+          <div class="cz-process-grid">
+            ${items
+              .map(
+                (it, idx) => `<div class="cz-process-step" data-cuzmify-item-index="${idx}" style="border:1px solid ${border};background:${surface};">
+                <span class="cz-process-num" style="color:${accent};">${String(idx + 1).padStart(2, '0')}</span>
+                <h3 data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${idx}" style="margin:0;font-size:16px;font-weight:700;">${escapeHtml(it.label)}</h3>
+                ${it.detail ? `<p data-cuzmify-field="custom-item-detail" data-cuzmify-item-index="${idx}" style="margin:0;font-size:13px;line-height:1.6;color:${muted};">${escapeHtml(it.detail)}</p>` : ''}
+              </div>`
               )
               .join('')}
           </div>

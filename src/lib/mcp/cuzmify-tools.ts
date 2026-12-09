@@ -311,6 +311,26 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
           type: 'number',
           description: 'Services grid columns (1 to 3).',
         },
+        atmosphere: {
+          type: 'string',
+          description:
+            'Cinematic page atmosphere overlay: "none", "cinematic_glow" (ambient accent radial glow), "film_grain" (subtle cinema grain), or "spotlight" (ambient glow + grain).',
+          enum: ['none', 'cinematic_glow', 'film_grain', 'spotlight'],
+        },
+        headlineStyle: {
+          type: 'string',
+          description: 'Hero H1 typography fill: "solid" (default) or "gradient" (smooth ink-to-accent gradient).',
+          enum: ['solid', 'gradient'],
+        },
+        imageHoverZoom: {
+          type: 'boolean',
+          description: 'Enable smooth GPU hover zoom on portfolio/service/product photos and subtle accent button lift.',
+        },
+        sectionDividers: {
+          type: 'string',
+          description: 'Divider line between sections: "subtle" (default), "accent_hairline" (tinted accent hairline + selection tint), or "none".',
+          enum: ['subtle', 'accent_hairline', 'none'],
+        },
         resetToDefaults: {
           type: 'boolean',
           description: 'Set true to clear custom overrides for the active template (or just the targeted device scope).',
@@ -435,7 +455,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
           items: { type: 'string' },
         },
         canonicalUrl: { type: 'string', description: 'Custom canonical URL (https://...).' },
-        ogImageUrl: { type: 'string', description: 'Public https:// OpenGraph share image URL.' },
+        ogImageUrl: { type: 'string', description: 'Public https:// OpenGraph share image URL (live sites also auto-generate a branded preview card at /api/sites/<id>/preview-image when omitted).' },
+        ogPhotoNumber: { type: 'number', description: 'Optional 1-based photoNumber from mediaItems to set as the OpenGraph WhatsApp/Instagram share image.' },
         noIndex: { type: 'boolean', description: 'Set true to hide site from search engine indexing.' },
         schemaType: {
           type: 'string',
@@ -634,8 +655,13 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         siteId: { type: 'string', description: 'Optional site ID (external MCP).' },
         phoneNumber: { type: 'string', description: 'WhatsApp number with country code digits (e.g. 2348031234567).' },
         bookingTemplate: { type: 'string', description: 'Optional custom pre-filled WhatsApp enquiry template.' },
-        floatingWidgetEnabled: { type: 'boolean', description: 'Toggle floating WhatsApp chat pill.' },
-        floatingWidgetGreeting: { type: 'string', description: 'Greeting label shown for floating WhatsApp button.' },
+        floatingWidgetEnabled: { type: 'boolean', description: 'Toggle native floating WhatsApp quick-book CTA button on the live site.' },
+        floatingWidgetPosition: {
+          type: 'string',
+          description: 'Corner placement for the floating WhatsApp button ("bottom-right" default or "bottom-left").',
+          enum: ['bottom-right', 'bottom-left'],
+        },
+        floatingWidgetGreeting: { type: 'string', description: 'Pre-filled WhatsApp message or greeting used by the floating WhatsApp button.' },
       },
     },
   },
@@ -1348,6 +1374,31 @@ export function executeBlueprintMcpTool(
         targetSlice.servicesColumns = cols;
         changed.push(`${scope}:servicesCols=${cols}`);
       }
+      if (
+        args.atmosphere === 'none' ||
+        args.atmosphere === 'cinematic_glow' ||
+        args.atmosphere === 'film_grain' ||
+        args.atmosphere === 'spotlight'
+      ) {
+        nextDesign.atmosphere = args.atmosphere;
+        changed.push(`atmosphere=${args.atmosphere}`);
+      }
+      if (args.headlineStyle === 'solid' || args.headlineStyle === 'gradient') {
+        nextDesign.headlineStyle = args.headlineStyle;
+        changed.push(`headlineStyle=${args.headlineStyle}`);
+      }
+      if (typeof args.imageHoverZoom === 'boolean') {
+        nextDesign.imageHoverZoom = args.imageHoverZoom;
+        changed.push(`imageHoverZoom=${args.imageHoverZoom}`);
+      }
+      if (
+        args.sectionDividers === 'subtle' ||
+        args.sectionDividers === 'accent_hairline' ||
+        args.sectionDividers === 'none'
+      ) {
+        nextDesign.sectionDividers = args.sectionDividers;
+        changed.push(`sectionDividers=${args.sectionDividers}`);
+      }
 
       if (scope !== 'all') {
         nextDesign.responsive = {
@@ -1660,6 +1711,14 @@ export function executeBlueprintMcpTool(
         const val = args.ogImageUrl.trim().slice(0, 300);
         if (/^https?:\/\//i.test(val)) nextSeo.ogImageUrl = val;
         else if (!val) delete nextSeo.ogImageUrl;
+      }
+      if (typeof args.ogPhotoNumber === 'number' && !Number.isNaN(args.ogPhotoNumber)) {
+        const idx = Math.round(args.ogPhotoNumber) - 1;
+        const picked = (bp.mediaVault || [])[idx];
+        const candidateUrl = picked ? getAssetPosterUrl(picked) || getAssetRenderSource(picked) || picked.url : '';
+        if (candidateUrl && /^https?:\/\//i.test(candidateUrl)) {
+          nextSeo.ogImageUrl = candidateUrl;
+        }
       }
       if (typeof args.noIndex === 'boolean') {
         nextSeo.noIndex = args.noIndex;
@@ -2027,8 +2086,12 @@ export function executeBlueprintMcpTool(
         bp.modules.whatsapp.floatingWidgetEnabled = args.floatingWidgetEnabled;
         changed.push(`floating widget ${args.floatingWidgetEnabled ? 'on' : 'off'}`);
       }
+      if (args.floatingWidgetPosition === 'bottom-right' || args.floatingWidgetPosition === 'bottom-left') {
+        bp.modules.whatsapp.floatingWidgetPosition = args.floatingWidgetPosition;
+        changed.push(`floating widget ${args.floatingWidgetPosition}`);
+      }
       if (typeof args.floatingWidgetGreeting === 'string' && args.floatingWidgetGreeting.trim()) {
-        bp.modules.whatsapp.floatingWidgetGreeting = args.floatingWidgetGreeting.trim().slice(0, 80);
+        bp.modules.whatsapp.floatingWidgetGreeting = args.floatingWidgetGreeting.trim().slice(0, 220);
         changed.push('floating widget greeting');
       }
       bp.updatedAt = new Date().toISOString();

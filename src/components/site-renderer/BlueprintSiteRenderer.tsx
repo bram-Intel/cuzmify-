@@ -14,6 +14,7 @@ import { BookingBlock } from './blocks/BookingBlock';
 import { FooterBlock } from './blocks/FooterBlock';
 import { SiteTelemetryAndPrimitivesIsland } from './islands/SiteTelemetryAndPrimitivesIsland';
 import { SectionRevealIsland } from './islands/SectionRevealIsland';
+import { FloatingWhatsAppIsland } from './islands/FloatingWhatsAppIsland';
 
 type SectionComponent = React.ComponentType<{ ctx: ResolvedSiteRenderContext }>;
 
@@ -149,6 +150,21 @@ export function BlueprintSiteRenderer({
 
         <FooterBlock ctx={ctx} />
       </div>
+
+      {!studioEditable && blueprint.modules?.whatsapp?.floatingWidgetEnabled && ctx.waPhone ? (
+        <FloatingWhatsAppIsland
+          phone={ctx.waPhone}
+          label={blueprint.customCopy?.primaryCta?.trim() || 'Book on WhatsApp'}
+          greeting={
+            blueprint.modules.whatsapp.floatingWidgetGreeting ||
+            blueprint.modules.whatsapp.generalInquiryTemplate
+          }
+          businessName={blueprint.profile.name}
+          position={blueprint.modules.whatsapp.floatingWidgetPosition || 'bottom-right'}
+          siteId={siteId}
+          enableTelemetry={enableTelemetry}
+        />
+      ) : null}
 
       {enableTelemetry ? <SiteTelemetryAndPrimitivesIsland siteId={siteId} /> : null}
     </>

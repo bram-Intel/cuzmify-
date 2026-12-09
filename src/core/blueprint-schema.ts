@@ -211,6 +211,10 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   submitButtonIcon?: 'auto' | 'whatsapp' | 'sparkles' | 'calendar' | 'none';
   submitButtonColor?: string;
   galleryLimit?: number;
+  atmosphere?: 'none' | 'cinematic_glow' | 'film_grain' | 'spotlight';
+  headlineStyle?: 'solid' | 'gradient';
+  imageHoverZoom?: boolean;
+  sectionDividers?: 'subtle' | 'accent_hairline' | 'none';
   customCss?: string;
   responsive?: {
     mobile?: DeviceDesignOverrides;
@@ -229,6 +233,8 @@ export const BLUEPRINT_CUSTOM_SECTION_LAYOUTS = [
   'stats_strip',
   'tabs',
   'countdown_banner',
+  'ticker_strip',
+  'process_steps',
   'custom_html',
 ] as const;
 

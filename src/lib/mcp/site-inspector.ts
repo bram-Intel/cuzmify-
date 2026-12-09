@@ -353,10 +353,17 @@ export function inspectRenderedSite(bp: BusinessBlueprint, siteMeta?: SiteAccoun
   const effectiveSeoDesc =
     seoCfg.metaDescription?.trim() || headline || subheadline || '';
   const hasKeywords = Array.isArray(seoCfg.keywords) && seoCfg.keywords.length > 0;
-  const hasPublicOgImg = Boolean(
-    (seoCfg.ogImageUrl && seoCfg.ogImageUrl.startsWith('http')) ||
-      (vault[0]?.thumbnailUrl || vault[0]?.url || '').startsWith('http')
-  );
+  const hasCustomOgUrl = Boolean(seoCfg.ogImageUrl && /^https?:\/\//i.test(seoCfg.ogImageUrl));
+  const hasHeroPublicImg = Boolean((vault[0]?.thumbnailUrl || vault[0]?.url || '').match(/^https?:\/\//i));
+  const autoPreviewUrl = siteMeta?.id ? `/api/sites/${siteMeta.id}/preview-image` : null;
+  const hasPublicOgImg = Boolean(hasCustomOgUrl || hasHeroPublicImg || autoPreviewUrl);
+  const ogImageMode = hasCustomOgUrl
+    ? 'custom_url'
+    : hasHeroPublicImg
+      ? 'hero_photo'
+      : autoPreviewUrl
+        ? 'auto_preview_card'
+        : 'none';
   let seoScore = 40;
   if (effectiveSeoTitle.length >= 20 && effectiveSeoTitle.length <= 65) seoScore += 15;
   if (effectiveSeoDesc.length >= 50 && effectiveSeoDesc.length <= 165) seoScore += 15;
@@ -391,6 +398,8 @@ export function inspectRenderedSite(bp: BusinessBlueprint, siteMeta?: SiteAccoun
     schemaType: seoCfg.schemaType || 'LocalBusiness',
     canonicalUrl: seoCfg.canonicalUrl || null,
     hasOgImage: hasPublicOgImg,
+    ogImageMode,
+    autoPreviewUrl,
     indexable: !seoCfg.noIndex,
     openingHours: seoCfg.openingHours || null,
     areaServed: seoCfg.areaServed || bp.profile.city || null,

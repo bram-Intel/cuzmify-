@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createDefaultBlueprint } from '@/core/blueprint-schema';
 import { EditorService } from '@/studio/engine/EditorService';
+import { executeBlueprintMcpTool } from '@/lib/mcp/cuzmify-tools';
+import { inspectRenderedSite } from '@/lib/mcp/site-inspector';
 import {
   applyMobileImageReplacement,
   resolveBeforeAfterImageTarget,
@@ -251,5 +253,128 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     });
     expect(afterBothSwaps.customSections?.[0].beforeImageUrl).toBe('https://example.com/new-before.jpg');
     expect(afterBothSwaps.customSections?.[0].afterImageUrl).toBe('https://example.com/new-after.jpg');
+  });
+
+  it('renders Phase 3 cinematic design tokens, ticker_strip, process_steps, floating WhatsApp, and auto-OG SEO audit', () => {
+    let bp = createDefaultBlueprint({
+      name: 'Nivea Cinema',
+      templateId: 'noir-showcase',
+      whatsapp: '2348012345678',
+      mediaVault: [
+        {
+          id: 'mv-1',
+          url: 'https://example.com/reel-poster.jpg',
+          name: 'Cinema Cover',
+          type: 'hero',
+          source: 'upload',
+          addedAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    // Apply cinematic design tokens via MCP
+    const designRes = executeBlueprintMcpTool(
+      'customize_template_design',
+      {
+        atmosphere: 'spotlight',
+        headlineStyle: 'gradient',
+        imageHoverZoom: true,
+        sectionDividers: 'accent_hairline',
+      },
+      bp
+    );
+    expect(designRes.ok).toBe(true);
+    bp = designRes.blueprint;
+
+    // Enable floating WhatsApp CTA via MCP
+    const waRes = executeBlueprintMcpTool(
+      'configure_whatsapp',
+      {
+        floatingWidgetEnabled: true,
+        floatingWidgetPosition: 'bottom-left',
+        floatingWidgetGreeting: 'Hi Nivea, I want to book a cinematic shoot!',
+      },
+      bp
+    );
+    expect(waRes.ok).toBe(true);
+    bp = waRes.blueprint;
+
+    // Add ticker_strip & process_steps structured sections
+    bp.customSections = [
+      {
+        id: 'sec-ticker',
+        title: 'Cinema Ribbon',
+        layout: 'ticker_strip',
+        items: [
+          { label: 'Photography', detail: '' },
+          { label: 'Videography', detail: '' },
+          { label: 'Visual Storytelling', detail: '' },
+        ],
+      },
+      {
+        id: 'sec-process',
+        title: 'How It Works',
+        layout: 'process_steps',
+        items: [
+          { label: 'Enquire', detail: 'Share your shoot date and concept.' },
+          { label: 'Shoot', detail: 'Directed on location or in studio.' },
+          { label: 'Deliver', detail: 'Color-graded stills & film delivered fast.' },
+        ],
+      },
+    ];
+
+    // Live site renders cinematic CSS, new blocks, and floating WhatsApp pill
+    const liveHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer
+        blueprint={bp}
+        templateId="noir-showcase"
+        siteId="site_nivea"
+        enableTelemetry={false}
+      />
+    );
+    expect(liveHtml).toContain('radial-gradient');
+    expect(liveHtml).toContain('-webkit-background-clip:text');
+    expect(liveHtml).toContain('transform:scale(1.045)');
+    expect(liveHtml).toContain('cz-ticker-strip');
+    expect(liveHtml).toContain('Visual Storytelling');
+    expect(liveHtml).toContain('cz-process-grid');
+    expect(liveHtml).toContain('>01<');
+    expect(liveHtml).toContain('>03<');
+    expect(liveHtml).toContain('data-cuzmify-action="whatsapp:floating"');
+    expect(liveHtml).toContain('cz-floating-wa--left');
+
+    // Studio edit mode hides floating WhatsApp so it never collides with Studio chrome
+    const editHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer
+        blueprint={bp}
+        templateId="noir-showcase"
+        siteId="site_nivea"
+        enableTelemetry={false}
+        studioEditable
+      />
+    );
+    expect(editHtml).not.toContain('data-cuzmify-action="whatsapp:floating"');
+
+    // Auto OG preview card recognition even when vault photo is relative/data URL
+    const localImgBp = createDefaultBlueprint({ name: 'Local Vault Studio' });
+    localImgBp.mediaVault = [
+      {
+        id: 'mv-local',
+        url: '/api/media/local-hero.jpg',
+        name: 'Local Hero',
+        type: 'hero',
+        source: 'upload',
+        addedAt: new Date().toISOString(),
+      },
+    ];
+    const audit = inspectRenderedSite(localImgBp, { id: 'site_auto_og', subdomain: 'localstudio' });
+    expect(audit.seoAudit.hasOgImage).toBe(true);
+    expect(audit.seoAudit.ogImageMode).toBe('auto_preview_card');
+    expect(audit.seoAudit.autoPreviewUrl).toBe('/api/sites/site_auto_og/preview-image');
+
+    // configure_seo supports ogPhotoNumber from Media Vault
+    const seoRes = executeBlueprintMcpTool('configure_seo', { ogPhotoNumber: 1 }, bp);
+    expect(seoRes.ok).toBe(true);
+    expect(seoRes.blueprint.seo?.ogImageUrl).toBe('https://example.com/reel-poster.jpg');
   });
 });

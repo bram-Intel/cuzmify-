@@ -291,4 +291,76 @@ export const ENGINE_PRIMITIVES_CSS = `
   [data-cz-drawer].is-open {
     display: block;
   }
+
+  /* ── Ticker / Film Strip (.cz-ticker-strip) ───────────────────────────── */
+  .cz-ticker-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 18px;
+    padding: 14px 20px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  .cz-ticker-sep {
+    opacity: 0.45;
+  }
+
+  /* ── Numbered Process Steps (.cz-process-grid) ────────────────────────── */
+  .cz-process-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+  }
+  .cz-process-step {
+    padding: 22px 20px;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform 0.22s ease, border-color 0.22s ease;
+  }
+  .cz-process-step:hover {
+    transform: translateY(-2px);
+  }
+  .cz-process-num {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Floating WhatsApp Quick-Book Pill (.cz-floating-wa) ──────────────── */
+  .cz-floating-wa {
+    position: fixed;
+    bottom: 22px;
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: #25D366;
+    color: #062111;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .cz-floating-wa:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 14px 34px rgba(37, 211, 102, 0.35);
+  }
+  .cz-floating-wa--right { right: 20px; }
+  .cz-floating-wa--left { left: 20px; }
+  @media (prefers-reduced-motion: reduce) {
+    .cz-process-step,
+    .cz-floating-wa {
+      transition: none;
+    }
+  }
 `;

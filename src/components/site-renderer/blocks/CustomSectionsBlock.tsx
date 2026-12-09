@@ -264,6 +264,69 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
     );
   },
 
+  ticker_strip: (sec, ctx) => {
+    const { tokens } = ctx;
+    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim()));
+    const labels = items.length > 0 ? items.map((i) => i.label) : [sec.title];
+    return (
+      <div className="cz-ticker-strip" style={{ color: tokens.accentVar }}>
+        {labels.map((lbl, idx) => (
+          <React.Fragment key={`${lbl}-${idx}`}>
+            {idx > 0 ? (
+              <span className="cz-ticker-sep" aria-hidden="true">
+                ·
+              </span>
+            ) : null}
+            <span data-cuzmify-field="custom-item-label" data-cuzmify-item-index={idx}>
+              {lbl}
+            </span>
+          </React.Fragment>
+        ))}
+      </div>
+    );
+  },
+
+  process_steps: (sec, ctx) => {
+    const { tokens } = ctx;
+    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    return (
+      <div>
+        <SectionHeader sec={sec} ctx={ctx} />
+        <div className="cz-process-grid">
+          {items.map((it, idx) => (
+            <div
+              key={`${it.label}-${idx}`}
+              className="cz-process-step"
+              data-cuzmify-item-index={idx}
+              style={{ border: `1px solid ${tokens.borderVar}`, background: tokens.surfaceVar }}
+            >
+              <span className="cz-process-num" style={{ color: tokens.accentVar }}>
+                {String(idx + 1).padStart(2, '0')}
+              </span>
+              <h3
+                data-cuzmify-field="custom-item-label"
+                data-cuzmify-item-index={idx}
+                className={tokens.headingClass}
+                style={{ margin: 0, fontSize: 17, fontWeight: 700 }}
+              >
+                {it.label}
+              </h3>
+              {it.detail ? (
+                <p
+                  data-cuzmify-field="custom-item-detail"
+                  data-cuzmify-item-index={idx}
+                  style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: tokens.mutedVar }}
+                >
+                  {it.detail}
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  },
+
   countdown_banner: (sec, ctx) => {
     const { tokens } = ctx;
     return (
@@ -526,6 +589,7 @@ export function CustomSectionsBlock({ ctx }: { ctx: ResolvedSiteRenderContext })
     <>
       {list.slice(0, 8).map((sec) => {
         const renderer = CUSTOM_LAYOUT_REGISTRY[sec.layout] || CUSTOM_LAYOUT_REGISTRY.cards;
+        const isSlimRibbon = sec.layout === 'ticker_strip';
         return (
           <section
             key={sec.id}
@@ -533,7 +597,10 @@ export function CustomSectionsBlock({ ctx }: { ctx: ResolvedSiteRenderContext })
             data-cuzmify-type="custom-section"
             data-cuzmify-layout={sec.layout}
             data-cuzmify-section-id={sec.id}
-            style={{ padding: '48px 0', borderTop: `1px solid ${tokens.borderVar}` }}
+            style={{
+              padding: isSlimRibbon ? '10px 0' : '48px 0',
+              borderTop: `1px solid ${tokens.borderVar}`,
+            }}
           >
             <div className={tokens.containerClass}>{renderer(sec, ctx)}</div>
           </section>

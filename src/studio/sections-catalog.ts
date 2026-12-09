@@ -179,6 +179,24 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
     tone: 'amber',
   },
   {
+    id: 'cuzmify-process-steps',
+    sectionKey: 'custom',
+    customLayout: 'process_steps',
+    label: 'How It Works Steps',
+    desc: 'Numbered 01–03 booking workflow',
+    iconName: 'stats',
+    tone: 'indigo',
+  },
+  {
+    id: 'cuzmify-ticker-strip',
+    sectionKey: 'custom',
+    customLayout: 'ticker_strip',
+    label: 'Cinema Ribbon Strip',
+    desc: 'Editorial specialty tagline bar',
+    iconName: 'cta',
+    tone: 'amber',
+  },
+  {
     id: 'cuzmify-cta',
     sectionKey: 'custom',
     customLayout: 'banner_cta',
@@ -256,7 +274,16 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
           customSectionId: sec.id,
           domId: sec.id,
           label: sec.title?.trim() || 'Custom Section',
-          badge: sec.layout === 'social_bar' ? 'Socials' : sec.layout === 'before_after' ? 'Compare' : 'Custom',
+          badge:
+            sec.layout === 'social_bar'
+              ? 'Socials'
+              : sec.layout === 'before_after'
+                ? 'Compare'
+                : sec.layout === 'process_steps'
+                  ? 'Process'
+                  : sec.layout === 'ticker_strip'
+                    ? 'Ribbon'
+                    : 'Custom',
           reorderable: true,
         });
       }
