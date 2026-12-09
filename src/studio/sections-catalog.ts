@@ -46,6 +46,7 @@ export interface CanonicalSectionItem {
 export interface InsertableSectionDef {
   id: string;
   sectionKey: string;
+  customLayout?: NonNullable<BusinessBlueprint['customSections']>[number]['layout'];
   label: string;
   desc: string;
   iconName:
@@ -135,6 +136,7 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   {
     id: 'cuzmify-social-bar',
     sectionKey: 'custom',
+    customLayout: 'social_bar',
     label: 'Social Links Bar',
     desc: 'Official brand social buttons',
     iconName: 'social',
@@ -143,6 +145,7 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   {
     id: 'cuzmify-stats-strip',
     sectionKey: 'custom',
+    customLayout: 'stats_strip',
     label: 'Stats & Trust Bar',
     desc: 'Key numbers & achievements',
     iconName: 'stats',
@@ -151,6 +154,7 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   {
     id: 'cuzmify-tabs',
     sectionKey: 'custom',
+    customLayout: 'tabs',
     label: 'Interactive Tabs',
     desc: 'Switchable info & policy tabs',
     iconName: 'tabs',
@@ -159,6 +163,7 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   {
     id: 'cuzmify-before-after',
     sectionKey: 'custom',
+    customLayout: 'before_after',
     label: 'Before & After',
     desc: 'Draggable photo comparison slider',
     iconName: 'compare',
@@ -167,6 +172,7 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   {
     id: 'cuzmify-countdown',
     sectionKey: 'custom',
+    customLayout: 'countdown_banner',
     label: 'Countdown Banner',
     desc: 'Live ticking promo / booking timer',
     iconName: 'countdown',
@@ -175,6 +181,7 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   {
     id: 'cuzmify-cta',
     sectionKey: 'custom',
+    customLayout: 'banner_cta',
     label: 'Closing CTA',
     desc: 'Bottom action & booking banner',
     iconName: 'cta',
@@ -296,4 +303,22 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
   }
 
   return result;
+}
+
+/**
+ * Returns true if the given insertable block is already active on the page
+ * (works for both built-in sections and layout-typed custom primitive blocks).
+ */
+export function isInsertBlockActive(
+  block: InsertableSectionDef,
+  bp: BusinessBlueprint | null | undefined,
+  activeSectionKeys?: Set<string>
+): boolean {
+  if (!bp) return false;
+  if (block.customLayout) {
+    if (bp.sectionVisibility?.custom === false) return false;
+    return (bp.customSections || []).some((s) => s.layout === block.customLayout);
+  }
+  const keys = activeSectionKeys || new Set(buildCanonicalPageSections(bp).map((s) => s.sectionKey));
+  return keys.has(block.sectionKey);
 }

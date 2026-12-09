@@ -32,6 +32,7 @@ import { AIPanel } from './ai/AIPanel';
 import {
   buildCanonicalPageSections,
   CANONICAL_INSERT_BLOCKS,
+  isInsertBlockActive,
   type CanonicalSectionItem,
 } from './sections-catalog';
 
@@ -249,7 +250,7 @@ function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['servi
         </span>
         <div className="grid grid-cols-2 gap-1.5">
           {CANONICAL_INSERT_BLOCKS.map((block) => {
-            const isActiveBuiltin = block.sectionKey !== 'custom' && activeKeySet.has(block.sectionKey);
+            const isActive = isInsertBlockActive(block, blueprint, activeKeySet);
             return (
               <button
                 key={block.id}
@@ -257,13 +258,17 @@ function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['servi
                 onClick={() => service?.addBlock(block.id)}
                 title={block.desc}
                 className={`flex items-center justify-between gap-1 p-2 rounded-xl border text-[11px] font-semibold transition-all text-left cursor-pointer ${
-                  isActiveBuiltin
-                    ? 'bg-emerald-50/50 border-emerald-200/80 text-emerald-900 hover:bg-emerald-50'
+                  isActive
+                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900 hover:bg-emerald-50'
                     : 'bg-slate-50 hover:bg-white border-slate-200 hover:border-[#0D5771] text-[#0F172A]'
                 }`}
               >
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <Plus className="w-3 h-3 text-[#0D5771] shrink-0" />
+                  {isActive ? (
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                  ) : (
+                    <Plus className="w-3 h-3 text-[#0D5771] shrink-0" />
+                  )}
                   <span className="truncate">{block.label}</span>
                 </span>
               </button>

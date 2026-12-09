@@ -5,7 +5,11 @@ import { mergeInstagramMediaIntoVault } from '@/lib/media-vault-merge';
 import { renderTemplateEngine } from '@/core/template-engines';
 import { GrapesAdapter } from '@/studio/engine/GrapesAdapter';
 import { EditorService } from '@/studio/engine/EditorService';
-import { buildCanonicalPageSections } from '@/studio/sections-catalog';
+import {
+  buildCanonicalPageSections,
+  CANONICAL_INSERT_BLOCKS,
+  isInsertBlockActive,
+} from '@/studio/sections-catalog';
 import {
   buildSlimSaveSitePayload,
   getStudioStorageKey,
@@ -497,12 +501,20 @@ describe('Persistence & Serialization Engine', () => {
     expect(reloaded.fullHtml).not.toContain('Official Brand Links');
     expect(reloaded.fullHtml).not.toContain('data-cuzmify-type="footer"');
 
-    // Re-inserting Footer & Stats Bar via unified addBlock works identically
+    // Re-inserting Footer, Stats Bar & Before/After via unified addBlock works identically and marks Active
     desktopService.addBlock('cuzmify-footer');
     desktopService.addBlock('cuzmify-stats-strip');
-    const afterInsertLabels = buildCanonicalPageSections(desktopService.getBlueprint()).map((s) => s.label);
+    desktopService.addBlock('cuzmify-before-after');
+    const finalBp = desktopService.getBlueprint();
+    const afterInsertLabels = buildCanonicalPageSections(finalBp).map((s) => s.label);
     expect(afterInsertLabels).toContain('Footer');
     expect(afterInsertLabels).toContain('Trusted Experience');
+    expect(afterInsertLabels).toContain('Before & After Transformation');
+
+    const beforeAfterDef = CANONICAL_INSERT_BLOCKS.find((b) => b.id === 'cuzmify-before-after')!;
+    const countdownDef = CANONICAL_INSERT_BLOCKS.find((b) => b.id === 'cuzmify-countdown')!;
+    expect(isInsertBlockActive(beforeAfterDef, finalBp)).toBe(true);
+    expect(isInsertBlockActive(countdownDef, finalBp)).toBe(false);
 
     desktopService.destroy();
   });

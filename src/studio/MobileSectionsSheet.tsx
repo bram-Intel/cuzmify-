@@ -29,6 +29,7 @@ import { useEditor } from './engine/EditorContext';
 import {
   buildCanonicalPageSections,
   CANONICAL_INSERT_BLOCKS,
+  isInsertBlockActive,
   type CanonicalSectionItem,
   type InsertableSectionDef,
 } from './sections-catalog';
@@ -272,8 +273,7 @@ export function MobileSectionsSheet({
           ) : (
             <div className="grid grid-cols-2 gap-2.5">
               {CANONICAL_INSERT_BLOCKS.map((block) => {
-                const isSingleBuiltin = block.sectionKey !== 'custom';
-                const active = isSingleBuiltin && activeKeySet.has(block.sectionKey);
+                const active = isInsertBlockActive(block, blueprint, activeKeySet);
                 return (
                   <button
                     key={block.id}
