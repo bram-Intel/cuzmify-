@@ -39,6 +39,7 @@ import {
   applyMobileImageReplacement,
   applyMobileTextEdit,
   findEditableMobileTextElement,
+  resolveBeforeAfterImageTarget,
   resolveMobileImageTarget,
   resolveMobileTextTarget,
   type MobileImageTarget,
@@ -129,6 +130,7 @@ const MemoizedMobileSiteRenderer = React.memo(function MemoizedMobileSiteRendere
         siteId={siteId}
         enableTelemetry={false}
         animate={animate}
+        studioEditable={!animate}
       />
     </div>
   );
@@ -191,7 +193,7 @@ export function MobilePreviewPane() {
 
   // Mobile quick-edit sheets
   const [activeImageTarget, setActiveImageTarget] = useState<MobileImageTarget | null>(null);
-  const [activeImageEl, setActiveImageEl] = useState<HTMLImageElement | HTMLVideoElement | null>(null);
+  const [activeImageEl, setActiveImageEl] = useState<HTMLElement | null>(null);
   const [activeTextTarget, setActiveTextTarget] = useState<MobileTextTarget | null>(null);
   const [activeTextEl, setActiveTextEl] = useState<HTMLElement | null>(null);
   const [textDraft, setTextDraft] = useState('');
@@ -412,6 +414,21 @@ export function MobilePreviewPane() {
     if (rawTarget.closest('[data-cuzmify-img-role="logo"]')) {
       e.stopPropagation();
       setActiveModuleModal('socials');
+      return;
+    }
+
+    // Tapping "Change Before" / "Change After" pill opens the Vault photo swapper immediately
+    const beforeAfterTrigger = rawTarget.closest<HTMLElement>(
+      '[data-cuzmify-img-role="before_after_before"], [data-cuzmify-img-role="before_after_after"]'
+    );
+    if (beforeAfterTrigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      const target = resolveMobileImageTarget(beforeAfterTrigger, activeBp);
+      setActiveTextTarget(null);
+      setActiveTextEl(null);
+      setActiveImageEl(beforeAfterTrigger);
+      setActiveImageTarget(target);
       return;
     }
 
@@ -1099,6 +1116,50 @@ export function MobilePreviewPane() {
                 </button>
               </div>
             </div>
+
+            {/* Quick Before / After Side Switcher */}
+            {(activeImageTarget.role === 'before_after_before' ||
+              activeImageTarget.role === 'before_after_after') &&
+              activeImageTarget.customSectionId && (
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 border border-slate-200 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextTarget = resolveBeforeAfterImageTarget(
+                        activeBp,
+                        activeImageTarget.customSectionId!,
+                        'before'
+                      );
+                      if (nextTarget) setActiveImageTarget(nextTarget);
+                    }}
+                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                      activeImageTarget.role === 'before_after_before'
+                        ? 'bg-white text-[#0D5771] shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    Before Photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextTarget = resolveBeforeAfterImageTarget(
+                        activeBp,
+                        activeImageTarget.customSectionId!,
+                        'after'
+                      );
+                      if (nextTarget) setActiveImageTarget(nextTarget);
+                    }}
+                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                      activeImageTarget.role === 'before_after_after'
+                        ? 'bg-white text-[#0D5771] shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    After Photo
+                  </button>
+                </div>
+              )}
 
             {/* Quick Phone Upload CTA */}
             <input

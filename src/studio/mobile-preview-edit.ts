@@ -14,12 +14,34 @@ import {
 export type BlueprintCopyKey = Extract<keyof NonNullable<BusinessBlueprint['customCopy']>, string>;
 
 export interface MobileImageTarget {
-  role: 'hero' | 'service' | 'gallery';
+  role: 'hero' | 'service' | 'gallery' | 'before_after_before' | 'before_after_after';
   label: string;
   currentSrc: string;
   mediaKind?: MediaKind;
   serviceId?: string;
   assetId?: string;
+  customSectionId?: string;
+}
+
+/**
+ * Builds a semantic image swap target for a Before / After custom section slot.
+ */
+export function resolveBeforeAfterImageTarget(
+  bp: BusinessBlueprint,
+  sectionId: string,
+  side: 'before' | 'after'
+): MobileImageTarget | null {
+  const sec = (bp.customSections || []).find((s) => s.id === sectionId);
+  if (!sec) return null;
+  const sideLabel = side === 'before' ? sec.beforeLabel?.trim() || 'Before' : sec.afterLabel?.trim() || 'After';
+  const currentSrc = side === 'before' ? (sec.beforeImageUrl || '').trim() : (sec.afterImageUrl || '').trim();
+  return {
+    role: side === 'before' ? 'before_after_before' : 'before_after_after',
+    customSectionId: sec.id,
+    label: `${sideLabel} Photo`,
+    currentSrc,
+    mediaKind: 'image',
+  };
 }
 
 export type MobileTextTarget =
@@ -117,11 +139,25 @@ const COPY_FIELD_META: Record<
  * Resolves a clicked <img> or <video> inside the mobile live preview to its semantic blueprint slot.
  */
 export function resolveMobileImageTarget(
-  mediaEl: HTMLImageElement | HTMLVideoElement,
+  mediaEl: HTMLElement,
   bp: BusinessBlueprint
 ): MobileImageTarget {
   const roleAttr = mediaEl.getAttribute('data-cuzmify-img-role');
   const assetAttr = mediaEl.getAttribute('data-cuzmify-asset-id') || undefined;
+  const customSectionAttr =
+    mediaEl.getAttribute('data-cuzmify-section-id') ||
+    mediaEl.closest('[data-cuzmify-section-id]')?.getAttribute('data-cuzmify-section-id') ||
+    undefined;
+
+  if ((roleAttr === 'before_after_before' || roleAttr === 'before_after_after') && customSectionAttr) {
+    const resolved = resolveBeforeAfterImageTarget(
+      bp,
+      customSectionAttr,
+      roleAttr === 'before_after_before' ? 'before' : 'after'
+    );
+    if (resolved) return resolved;
+  }
+
   const targetAttr =
     mediaEl.getAttribute('data-cuzmify-target-id') ||
     mediaEl.closest('[data-cuzmify-target-id]')?.getAttribute('data-cuzmify-target-id') ||
@@ -129,7 +165,7 @@ export function resolveMobileImageTarget(
   const currentSrc =
     mediaEl.getAttribute('src') ||
     mediaEl.getAttribute('poster') ||
-    mediaEl.currentSrc ||
+    (mediaEl as HTMLImageElement).currentSrc ||
     (mediaEl as HTMLImageElement).src ||
     '';
   const tagName = mediaEl.tagName?.toLowerCase();
@@ -198,6 +234,25 @@ export function applyMobileImageReplacement(
   const existsIdx = vault.findIndex((m) => m.id === pickedAsset.id);
   if (existsIdx === -1) {
     vault.unshift({ ...pickedAsset, mediaKind: pickedKind });
+  }
+
+  if (
+    (target.role === 'before_after_before' || target.role === 'before_after_after') &&
+    target.customSectionId
+  ) {
+    bp.mediaVault = vault;
+    bp.customSections = (bp.customSections || []).map((sec) => {
+      if (sec.id !== target.customSectionId) return sec;
+      return target.role === 'before_after_before'
+        ? { ...sec, beforeImageUrl: nextUrl }
+        : { ...sec, afterImageUrl: nextUrl };
+    });
+    bp.updatedAt = new Date().toISOString();
+    return {
+      blueprint: bp,
+      summary:
+        target.role === 'before_after_before' ? 'Updated Before photo' : 'Updated After photo',
+    };
   }
 
   if (target.role === 'hero') {

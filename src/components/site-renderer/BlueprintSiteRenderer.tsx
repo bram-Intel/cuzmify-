@@ -68,6 +68,7 @@ export interface BlueprintSiteRendererProps {
   unavailableDates?: string[];
   enableTelemetry?: boolean;
   animate?: boolean;
+  studioEditable?: boolean;
 }
 
 /**
@@ -86,12 +87,14 @@ export function BlueprintSiteRenderer({
   unavailableDates = [],
   enableTelemetry = true,
   animate = false,
+  studioEditable = false,
 }: BlueprintSiteRendererProps) {
   const ctx = resolveSiteRenderContext(blueprint, {
     templateId,
     siteId,
     domain,
     unavailableDates,
+    studioEditable,
   });
 
   const { tokens, overrides, getSlotHtml } = ctx;

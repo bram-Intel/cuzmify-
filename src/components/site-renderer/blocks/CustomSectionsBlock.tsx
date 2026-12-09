@@ -120,19 +120,23 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
   },
 
   before_after: (sec, ctx) => {
-    const { tokens } = ctx;
+    const { tokens, studioEditable } = ctx;
     const beforeUrl = (sec.beforeImageUrl || '').trim();
     const afterUrl = (sec.afterImageUrl || '').trim();
+    const beforeLbl = sec.beforeLabel?.trim() || 'Before';
+    const afterLbl = sec.afterLabel?.trim() || 'After';
     return (
       <div style={{ maxWidth: 860, margin: '0 auto' }}>
         <SectionHeader sec={sec} ctx={ctx} />
         {beforeUrl && afterUrl ? (
           <BeforeAfterIsland
+            sectionId={sec.id}
             beforeImageUrl={beforeUrl}
             afterImageUrl={afterUrl}
-            beforeLabel={sec.beforeLabel?.trim() || 'Before'}
-            afterLabel={sec.afterLabel?.trim() || 'After'}
+            beforeLabel={beforeLbl}
+            afterLabel={afterLbl}
             borderColor={tokens.borderVar}
+            studioEditable={studioEditable}
           />
         ) : (
           <div
@@ -143,9 +147,51 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
               background: tokens.surfaceVar,
               fontSize: 13,
               color: tokens.mutedVar,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              alignItems: 'flex-start',
             }}
           >
-            Add before &amp; after photo URLs to activate the interactive comparison slider.
+            <span>Add before &amp; after photos to activate the interactive comparison slider.</span>
+            {studioEditable ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  data-cuzmify-img-role="before_after_before"
+                  data-cuzmify-section-id={sec.id}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 999,
+                    background: tokens.accentVar,
+                    color: tokens.isDark ? '#09090B' : '#FFFFFF',
+                    border: 'none',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {beforeUrl ? `Change ${beforeLbl} Photo` : `Choose ${beforeLbl} Photo`}
+                </button>
+                <button
+                  type="button"
+                  data-cuzmify-img-role="before_after_after"
+                  data-cuzmify-section-id={sec.id}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 999,
+                    background: 'transparent',
+                    color: tokens.inkVar,
+                    border: `1px solid ${tokens.borderVar}`,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {afterUrl ? `Change ${afterLbl} Photo` : `Choose ${afterLbl} Photo`}
+                </button>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

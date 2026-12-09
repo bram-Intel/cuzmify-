@@ -155,6 +155,7 @@ export interface ResolvedSiteRenderContext {
   siteId?: string;
   domain?: string;
   unavailableDates: string[];
+  studioEditable: boolean;
   combinedCss: string;
   getSlotHtml: (slot: BlueprintSlotId, maxLen?: number) => string;
 }
@@ -171,6 +172,7 @@ export function resolveSiteRenderContext(
     siteId?: string;
     domain?: string;
     unavailableDates?: string[];
+    studioEditable?: boolean;
   }
 ): ResolvedSiteRenderContext {
   const templateId = resolveTemplateEngineId(options?.templateId || blueprint.templateId);
@@ -226,6 +228,7 @@ export function resolveSiteRenderContext(
     siteId: options?.siteId,
     domain: options?.domain,
     unavailableDates: options?.unavailableDates || [],
+    studioEditable: Boolean(options?.studioEditable),
     combinedCss,
     getSlotHtml,
   };

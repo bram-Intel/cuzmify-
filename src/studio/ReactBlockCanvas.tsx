@@ -21,6 +21,7 @@ import { useEditor } from './engine/EditorContext';
 import {
   applyMobileImageReplacement,
   applyMobileTextEdit,
+  resolveBeforeAfterImageTarget,
   resolveMobileImageTarget,
   resolveMobileTextTarget,
   type MobileImageTarget,
@@ -376,10 +377,8 @@ export function ReactBlockCanvas() {
       return;
     }
 
-    // 2. Check if clicked an editable Hero / Service / Gallery photo or video -> show Swap Media bar
-    const mediaEl = rawTarget.closest<HTMLImageElement | HTMLVideoElement>(
-      'img[data-cuzmify-img-role], video[data-cuzmify-img-role]'
-    );
+    // 2. Check if clicked an editable Hero / Service / Gallery / Before & After photo or button -> show Swap Media bar
+    const mediaEl = rawTarget.closest<HTMLElement>('[data-cuzmify-img-role]');
     if (mediaEl) {
       const imgTarget = resolveMobileImageTarget(mediaEl, blueprint);
       if (imgTarget) {
@@ -551,6 +550,7 @@ export function ReactBlockCanvas() {
           templateId={templateId}
           siteId={projectId}
           enableTelemetry={false}
+          studioEditable={!isPreviewMode}
         />
 
         {/* Hover Outline (non-intrusive pointer-events-none) */}
@@ -671,6 +671,48 @@ export function ReactBlockCanvas() {
                 <p className="text-xs font-bold text-slate-900 truncate">Swap {swapMediaTarget.label}</p>
                 <p className="text-[10px] text-slate-500">Upload a new photo or pick from your Media Vault</p>
               </div>
+              {(swapMediaTarget.role === 'before_after_before' ||
+                swapMediaTarget.role === 'before_after_after') &&
+                swapMediaTarget.customSectionId && (
+                  <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200 ml-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextTarget = resolveBeforeAfterImageTarget(
+                          blueprint,
+                          swapMediaTarget.customSectionId!,
+                          'before'
+                        );
+                        if (nextTarget) setSwapMediaTarget(nextTarget);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-all ${
+                        swapMediaTarget.role === 'before_after_before'
+                          ? 'bg-white text-[#0D5771] shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Before
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextTarget = resolveBeforeAfterImageTarget(
+                          blueprint,
+                          swapMediaTarget.customSectionId!,
+                          'after'
+                        );
+                        if (nextTarget) setSwapMediaTarget(nextTarget);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition-all ${
+                        swapMediaTarget.role === 'before_after_after'
+                          ? 'bg-white text-[#0D5771] shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      After
+                    </button>
+                  </div>
+                )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <input

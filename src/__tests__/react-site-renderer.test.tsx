@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultBlueprint } from '@/core/blueprint-schema';
 import { EditorService } from '@/studio/engine/EditorService';
 import {
+  applyMobileImageReplacement,
+  resolveBeforeAfterImageTarget,
+} from '@/studio/mobile-preview-edit';
+import {
   BlueprintSiteRenderer,
   resolveOrderedBodyKeys,
 } from '@/components/site-renderer/BlueprintSiteRenderer';
@@ -186,5 +190,66 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(markup).toContain('Unavailable soon:');
     expect(markup).toContain('opacity:1');
     expect(markup).not.toContain('opacity:0');
+  });
+
+  it('exposes Before & After swap buttons only in studioEditable mode and replaces both images cleanly', () => {
+    const bp = createDefaultBlueprint({ name: 'Glow Atelier', city: 'Lagos' });
+    bp.customSections = [
+      {
+        id: 'sec-ba-edit',
+        title: 'Makeup Transformation',
+        layout: 'before_after',
+        beforeImageUrl: 'https://example.com/old-before.jpg',
+        afterImageUrl: 'https://example.com/old-after.jpg',
+        beforeLabel: 'Raw Skin',
+        afterLabel: 'Final Glam',
+      },
+    ];
+
+    const liveMarkup = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="editorial-atelier" enableTelemetry={false} />
+    );
+    expect(liveMarkup).not.toContain('Change Raw Skin');
+    expect(liveMarkup).not.toContain('Change Final Glam');
+
+    const studioMarkup = renderToStaticMarkup(
+      <BlueprintSiteRenderer
+        blueprint={bp}
+        templateId="editorial-atelier"
+        enableTelemetry={false}
+        studioEditable
+      />
+    );
+    expect(studioMarkup).toContain('Change Raw Skin');
+    expect(studioMarkup).toContain('Change Final Glam');
+    expect(studioMarkup).toContain('data-cuzmify-img-role="before_after_before"');
+    expect(studioMarkup).toContain('data-cuzmify-img-role="before_after_after"');
+
+    const beforeTarget = resolveBeforeAfterImageTarget(bp, 'sec-ba-edit', 'before');
+    expect(beforeTarget?.role).toBe('before_after_before');
+    expect(beforeTarget?.currentSrc).toBe('https://example.com/old-before.jpg');
+
+    const { blueprint: afterBeforeSwap } = applyMobileImageReplacement(bp, beforeTarget!, {
+      id: 'mv-new-before',
+      url: 'https://example.com/new-before.jpg',
+      name: 'New Before',
+      type: 'gallery',
+      source: 'upload',
+      addedAt: new Date().toISOString(),
+    });
+    expect(afterBeforeSwap.customSections?.[0].beforeImageUrl).toBe('https://example.com/new-before.jpg');
+    expect(afterBeforeSwap.customSections?.[0].afterImageUrl).toBe('https://example.com/old-after.jpg');
+
+    const afterTarget = resolveBeforeAfterImageTarget(afterBeforeSwap, 'sec-ba-edit', 'after');
+    const { blueprint: afterBothSwaps } = applyMobileImageReplacement(afterBeforeSwap, afterTarget!, {
+      id: 'mv-new-after',
+      url: 'https://example.com/new-after.jpg',
+      name: 'New After',
+      type: 'gallery',
+      source: 'upload',
+      addedAt: new Date().toISOString(),
+    });
+    expect(afterBothSwaps.customSections?.[0].beforeImageUrl).toBe('https://example.com/new-before.jpg');
+    expect(afterBothSwaps.customSections?.[0].afterImageUrl).toBe('https://example.com/new-after.jpg');
   });
 });
