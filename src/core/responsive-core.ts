@@ -1,6 +1,8 @@
+import { ENGINE_PRIMITIVES_CSS } from './engine-primitives-css';
+
 /**
  * Cuzmify Responsive Core Stylesheet
- * Provides universal box-sizing and horizontal overflow safety for all sites,
+ * Provides universal box-sizing, engine interactive primitives CSS, and horizontal overflow safety for all sites,
  * while scoping legacy DOM overrides strictly away from modern `[data-cuzmify-template]` engines.
  */
 export const RESPONSIVE_CORE_CSS = `
@@ -19,6 +21,8 @@ export const RESPONSIVE_CORE_CSS = `
     max-width: 100%;
     display: block;
   }
+
+  ${ENGINE_PRIMITIVES_CSS}
 
   /* Legacy AI-generated HTML fallback rules (never applied to modern Template Engines) */
   @media (max-width: 768px) {

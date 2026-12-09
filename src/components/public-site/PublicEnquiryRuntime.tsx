@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildCustomerToVendorWhatsAppUrl } from '@/lib/enquiry-utils';
+import { attachCuzmifySitePrimitives } from '@/core/site-primitives-runtime';
 
 interface LightboxMediaItem {
   src: string;
@@ -28,6 +29,24 @@ export function PublicEnquiryRuntime({
 }) {
   const [lightboxItems, setLightboxItems] = useState<LightboxMediaItem[]>([]);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  // Attach declarative data-cz-* interactive primitives (tabs, filters, before/after, countdown, copy, carousel, drawers)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const detach = attachCuzmifySitePrimitives(document, {
+      onToast: (message) => {
+        setToastMsg(message);
+        if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2200);
+      },
+    });
+    return () => {
+      detach();
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Lightweight session-deduped page view beacon for Dashboard analytics
   useEffect(() => {
@@ -231,77 +250,92 @@ export function PublicEnquiryRuntime({
     };
   }, [siteId, domain, businessName, whatsappPhone]);
 
-  if (lightboxIdx === null || !lightboxItems[lightboxIdx]) {
+  const showLightbox = lightboxIdx !== null && Boolean(lightboxItems[lightboxIdx]);
+  const active = showLightbox && lightboxIdx !== null ? lightboxItems[lightboxIdx] : null;
+
+  if (!showLightbox && !toastMsg) {
     return null;
   }
 
-  const active = lightboxItems[lightboxIdx];
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Portfolio media viewer"
-      onClick={() => setLightboxIdx(null)}
-      className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
-    >
-      <button
-        type="button"
-        onClick={() => setLightboxIdx(null)}
-        aria-label="Close viewer"
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-xl font-bold flex items-center justify-center cursor-pointer"
-      >
-        ×
-      </button>
-
-      {lightboxItems.length > 1 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setLightboxIdx((lightboxIdx - 1 + lightboxItems.length) % lightboxItems.length);
-          }}
-          aria-label="Previous item"
-          className="absolute left-3 sm:left-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center cursor-pointer"
+    <>
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-16 left-1/2 -translate-x-1/2 z-[10001] px-4 py-2 rounded-full bg-[#0F172A]/92 text-white text-xs font-semibold shadow-lg backdrop-blur-md pointer-events-none"
         >
-          ‹
-        </button>
+          ✓ {toastMsg}
+        </div>
       )}
 
-      <div onClick={(e) => e.stopPropagation()} className="max-w-4xl max-h-[85vh] flex flex-col items-center gap-3">
-        {active.isVideo ? (
-          <video
-            src={active.src}
-            controls
-            autoPlay
-            playsInline
-            className="max-h-[75vh] max-w-full rounded-xl shadow-2xl bg-black"
-          />
-        ) : (
-          <img
-            src={active.src}
-            alt={active.alt}
-            className="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl"
-          />
-        )}
-        <p className="text-xs sm:text-sm text-white/80 text-center max-w-xl">
-          {active.alt} {lightboxItems.length > 1 ? `(${lightboxIdx + 1}/${lightboxItems.length})` : ''}
-        </p>
-      </div>
-
-      {lightboxItems.length > 1 && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setLightboxIdx((lightboxIdx + 1) % lightboxItems.length);
-          }}
-          aria-label="Next item"
-          className="absolute right-3 sm:right-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center cursor-pointer"
+      {showLightbox && active && lightboxIdx !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Portfolio media viewer"
+          onClick={() => setLightboxIdx(null)}
+          className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
         >
-          ›
-        </button>
+          <button
+            type="button"
+            onClick={() => setLightboxIdx(null)}
+            aria-label="Close viewer"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-xl font-bold flex items-center justify-center cursor-pointer"
+          >
+            ×
+          </button>
+
+          {lightboxItems.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIdx((lightboxIdx - 1 + lightboxItems.length) % lightboxItems.length);
+              }}
+              aria-label="Previous item"
+              className="absolute left-3 sm:left-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center cursor-pointer"
+            >
+              ‹
+            </button>
+          )}
+
+          <div onClick={(e) => e.stopPropagation()} className="max-w-4xl max-h-[85vh] flex flex-col items-center gap-3">
+            {active.isVideo ? (
+              <video
+                src={active.src}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[75vh] max-w-full rounded-xl shadow-2xl bg-black"
+              />
+            ) : (
+              <img
+                src={active.src}
+                alt={active.alt}
+                className="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl"
+              />
+            )}
+            <p className="text-xs sm:text-sm text-white/80 text-center max-w-xl">
+              {active.alt} {lightboxItems.length > 1 ? `(${lightboxIdx + 1}/${lightboxItems.length})` : ''}
+            </p>
+          </div>
+
+          {lightboxItems.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIdx((lightboxIdx + 1) % lightboxItems.length);
+              }}
+              aria-label="Next item"
+              className="absolute right-3 sm:right-6 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center cursor-pointer"
+            >
+              ›
+            </button>
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }

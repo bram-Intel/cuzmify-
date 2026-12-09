@@ -26,6 +26,13 @@ import {
   renderSmartMediaHtml,
   resolveAssetMediaKind,
 } from './media-utils';
+import { ENGINE_PRIMITIVES_CSS } from './engine-primitives-css';
+import {
+  buildSocialPlatformUrl,
+  expandCzIconTokens,
+  getSocialPlatformLabel,
+  renderCzIcon,
+} from './icon-registry';
 
 export type TemplateEngineId = 'editorial-atelier' | 'noir-showcase' | 'modern-studio';
 
@@ -450,13 +457,14 @@ export function scopeCssToTemplate(rawCss: string, scopeSelector: string): strin
 }
 
 function sanitizeInjectableHtml(raw: string, maxLen = 12000): string {
-  return raw
+  const cleaned = raw
     .trim()
     .slice(0, maxLen)
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<\/?(?:script|iframe|object|embed|link|meta|style)\b[^>]*>/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(?:javascript|vbscript):/gi, '');
+  return expandCzIconTokens(cleaned);
 }
 
 export function getActiveSlotInjections(
@@ -497,15 +505,142 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
   const headingCls = isDark ? 'cz-nr-display' : templateId === 'modern-studio' ? 'cz-ms-heading' : 'cz-ea-serif';
 
   return list
-    .slice(0, 6)
+    .slice(0, 8)
     .map((sec) => {
       const indexedItems = (sec.items || [])
         .map((item, rawIdx) => ({ item, rawIdx }))
-        .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()));
+        .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim() || item.url?.trim()));
       let bodyHtml = '';
 
       if (sec.layout === 'custom_html' && sec.html?.trim()) {
         bodyHtml = sanitizeInjectableHtml(sec.html);
+      } else if (sec.layout === 'social_bar') {
+        const resolvedSocials =
+          indexedItems.length > 0
+            ? indexedItems.map(({ item }) => {
+                const platform = item.icon || item.label || 'website';
+                const href = buildSocialPlatformUrl(platform, item.url || item.detail || item.label || '');
+                return {
+                  platform,
+                  label: item.label || getSocialPlatformLabel(platform),
+                  href,
+                };
+              })
+            : resolveProfileSocialLinks(bp);
+        bodyHtml = `<div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start;">
+          <div>
+            ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
+            <h2 data-cuzmify-field="custom-title" class="${headingCls}" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0;">${escapeHtml(sec.title)}</h2>
+            ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:8px 0 0;">${escapeHtml(sec.subtitle)}</p>` : ''}
+          </div>
+          <div class="cz-social-bar">
+            ${resolvedSocials
+              .filter((s) => Boolean(s.href))
+              .map((s) => {
+                const iconSvg = renderCzIcon(s.platform, { size: 17 }) || renderCzIcon('globe', { size: 17 });
+                return `<a href="${escapeHtml(s.href)}" target="_blank" rel="noopener noreferrer" class="cz-social-btn" style="background:${surface};border-color:${border};">
+                  ${iconSvg}
+                  <span>${escapeHtml(s.label)}</span>
+                </a>`;
+              })
+              .join('')}
+          </div>
+        </div>`;
+      } else if (sec.layout === 'before_after') {
+        const beforeUrl = (sec.beforeImageUrl || '').trim();
+        const afterUrl = (sec.afterImageUrl || '').trim();
+        const beforeLbl = sec.beforeLabel?.trim() || 'Before';
+        const afterLbl = sec.afterLabel?.trim() || 'After';
+        const handleArrows = `${renderCzIcon('chevron-left', { size: 14, strokeWidth: 2.5 })}${renderCzIcon('chevron-right', { size: 14, strokeWidth: 2.5 })}`;
+        bodyHtml = `<div style="max-width:860px;margin:0 auto;">
+          ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
+          <h2 data-cuzmify-field="custom-title" class="${headingCls}" style="font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700;margin:0 0 8px;">${escapeHtml(sec.title)}</h2>
+          ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:0 0 22px;">${escapeHtml(sec.subtitle)}</p>` : '<div style="height:14px;"></div>'}
+          ${
+            beforeUrl && afterUrl
+              ? `<div data-cz-compare style="--cz-compare-pos:50%;border:1px solid ${border};">
+                  <img src="${escapeHtml(afterUrl)}" alt="${escapeHtml(afterLbl)}" class="cz-compare-img" loading="lazy" />
+                  <div class="cz-compare-before-wrap">
+                    <img src="${escapeHtml(beforeUrl)}" alt="${escapeHtml(beforeLbl)}" class="cz-compare-img" loading="lazy" />
+                  </div>
+                  <div class="cz-compare-divider" aria-hidden="true">
+                    <div class="cz-compare-handle">${handleArrows}</div>
+                  </div>
+                  <span class="cz-compare-badge cz-compare-badge--before">${escapeHtml(beforeLbl)}</span>
+                  <span class="cz-compare-badge cz-compare-badge--after">${escapeHtml(afterLbl)}</span>
+                  <input type="range" class="cz-compare-range" min="0" max="100" value="50" aria-label="Compare ${escapeHtml(beforeLbl)} and ${escapeHtml(afterLbl)}" />
+                </div>`
+              : `<div style="padding:24px;border-radius:16px;border:1px dashed ${border};background:${surface};font-size:13px;color:${muted};">Add before &amp; after photo URLs to activate the interactive comparison slider.</div>`
+          }
+        </div>`;
+      } else if (sec.layout === 'stats_strip') {
+        bodyHtml = `<div>
+          ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
+          ${sec.title ? `<h2 data-cuzmify-field="custom-title" class="${headingCls}" style="font-size:clamp(1.4rem,2.8vw,1.9rem);font-weight:700;margin:0 0 18px;">${escapeHtml(sec.title)}</h2>` : ''}
+          <div class="cz-stats-grid">
+            ${indexedItems
+              .map(({ item: it, rawIdx }) => {
+                const iconSvg = it.icon ? renderCzIcon(it.icon, { size: 18, color: accent }) : '';
+                return `<div class="cz-stat-card" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${surface};">
+                  ${iconSvg ? `<div style="margin-bottom:2px;">${iconSvg}</div>` : ''}
+                  <strong data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${rawIdx}" class="${headingCls}" style="font-size:clamp(1.5rem,3vw,2.1rem);font-weight:800;line-height:1.1;color:${accent};">${escapeHtml(it.label)}</strong>
+                  ${it.detail ? `<span data-cuzmify-field="custom-item-detail" data-cuzmify-item-index="${rawIdx}" style="font-size:13px;color:${muted};line-height:1.45;">${escapeHtml(it.detail)}</span>` : ''}
+                </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`;
+      } else if (sec.layout === 'tabs') {
+        bodyHtml = `<div data-cz-tabs style="--cz-active-accent:${accent};">
+          ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
+          <h2 data-cuzmify-field="custom-title" class="${headingCls}" style="font-size:clamp(1.5rem,3vw,2.1rem);font-weight:700;margin:0 0 8px;">${escapeHtml(sec.title)}</h2>
+          ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:0 0 20px;max-width:620px;">${escapeHtml(sec.subtitle)}</p>` : '<div style="height:14px;"></div>'}
+          <div class="cz-tab-list" role="tablist">
+            ${indexedItems
+              .map(({ item: it, rawIdx }, idx) => {
+                const iconSvg = it.icon ? renderCzIcon(it.icon, { size: 15 }) : '';
+                return `<button type="button" role="tab" data-cz-tab="tab-${rawIdx}" aria-selected="${idx === 0 ? 'true' : 'false'}" class="${idx === 0 ? 'is-active' : ''}">
+                  ${iconSvg}
+                  <span data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${rawIdx}">${escapeHtml(it.label)}</span>
+                </button>`;
+              })
+              .join('')}
+          </div>
+          <div>
+            ${indexedItems
+              .map(
+                ({ item: it, rawIdx }, idx) => `<div role="tabpanel" data-cz-tab-panel="tab-${rawIdx}"${idx === 0 ? '' : ' hidden'} style="padding:22px 24px;border-radius:16px;border:1px solid ${border};background:${surface};">
+                  <h3 style="margin:0 0 8px;font-size:16px;font-weight:700;color:${accent};">${escapeHtml(it.label)}</h3>
+                  ${it.detail ? `<p data-cuzmify-field="custom-item-detail" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:14px;line-height:1.7;color:${muted};">${escapeHtml(it.detail)}</p>` : ''}
+                </div>`
+              )
+              .join('')}
+          </div>
+        </div>`;
+      } else if (sec.layout === 'countdown_banner') {
+        const targetIso = sec.countdownTargetIso || '';
+        const expiredText = sec.countdownExpiredText || 'Booking window closed';
+        bodyHtml = `<div style="padding:28px 24px;border-radius:20px;border:1px solid ${border};background:${surface};display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;">
+          <div style="max-width:520px;">
+            ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
+            <h2 data-cuzmify-field="custom-title" class="${headingCls}" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0;">${escapeHtml(sec.title)}</h2>
+            ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:8px 0 0;">${escapeHtml(sec.subtitle)}</p>` : ''}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;">
+            ${
+              targetIso
+                ? `<div class="cz-countdown-grid" data-cz-countdown="${escapeHtml(targetIso)}" data-expired-text="${escapeHtml(expiredText)}">
+                    <div class="cz-countdown-unit"><span class="cz-countdown-val" data-cz-days>00</span><span class="cz-countdown-lbl">Days</span></div>
+                    <div class="cz-countdown-unit"><span class="cz-countdown-val" data-cz-hours>00</span><span class="cz-countdown-lbl">Hrs</span></div>
+                    <div class="cz-countdown-unit"><span class="cz-countdown-val" data-cz-minutes>00</span><span class="cz-countdown-lbl">Min</span></div>
+                    <div class="cz-countdown-unit"><span class="cz-countdown-val" data-cz-seconds>00</span><span class="cz-countdown-lbl">Sec</span></div>
+                    <span data-cz-countdown-status hidden style="font-size:12px;font-weight:700;color:${accent};"></span>
+                  </div>`
+                : ''
+            }
+            ${sec.ctaText ? `<a data-cuzmify-field="custom-cta" href="${escapeHtml(sec.ctaHref || '#booking')}" style="padding:12px 22px;border-radius:999px;background:${accent};color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap;">${escapeHtml(formatArrowCtaLabel(sec.ctaText))}</a>` : ''}
+          </div>
+        </div>`;
       } else if (sec.layout === 'banner_cta') {
         bodyHtml = `<div style="padding:28px 24px;border-radius:20px;border:1px solid ${border};background:${surface};display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;">
           <div style="max-width:620px;">
@@ -522,12 +657,17 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
           ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:0 0 22px;">${escapeHtml(sec.subtitle)}</p>` : '<div style="height:14px;"></div>'}
           <div style="display:flex;flex-direction:column;gap:10px;">
             ${indexedItems
-              .map(
-                ({ item: it, rawIdx }) => `<div data-cuzmify-item-index="${rawIdx}" style="padding:14px 18px;border-radius:14px;border:1px solid ${border};background:${surface};display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between;">
-                  <strong data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${rawIdx}" style="font-size:14px;">${sec.layout === 'checklist' ? '✓ ' : ''}${escapeHtml(it.label)}</strong>
+              .map(({ item: it, rawIdx }) => {
+                const itemIcon = it.icon
+                  ? renderCzIcon(it.icon, { size: 15, color: accent })
+                  : sec.layout === 'checklist'
+                    ? renderCzIcon('check-circle', { size: 15, color: accent })
+                    : renderCzIcon('clock', { size: 15, color: accent });
+                return `<div data-cuzmify-item-index="${rawIdx}" style="padding:14px 18px;border-radius:14px;border:1px solid ${border};background:${surface};display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+                  <strong data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${rawIdx}" style="font-size:14px;display:inline-flex;align-items:center;gap:8px;">${itemIcon}<span>${escapeHtml(it.label)}</span></strong>
                   ${it.detail ? `<span data-cuzmify-field="custom-item-detail" data-cuzmify-item-index="${rawIdx}" style="font-size:13px;color:${muted};">${escapeHtml(it.detail)}</span>` : ''}
-                </div>`
-              )
+                </div>`;
+              })
               .join('')}
           </div>
         </div>`;
@@ -538,18 +678,20 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
           ${sec.subtitle ? `<p data-cuzmify-field="custom-subtitle" style="font-size:14px;color:${muted};line-height:1.6;margin:0 0 24px;max-width:620px;">${escapeHtml(sec.subtitle)}</p>` : '<div style="height:16px;"></div>'}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
             ${indexedItems
-              .map(
-                ({ item: it, rawIdx }) => `<div data-cuzmify-item-index="${rawIdx}" style="padding:20px;border-radius:16px;border:1px solid ${border};background:${surface};">
+              .map(({ item: it, rawIdx }) => {
+                const iconSvg = it.icon ? renderCzIcon(it.icon, { size: 18, color: accent }) : '';
+                return `<div data-cuzmify-item-index="${rawIdx}" style="padding:20px;border-radius:16px;border:1px solid ${border};background:${surface};">
+                  ${iconSvg ? `<div style="margin-bottom:10px;">${iconSvg}</div>` : ''}
                   <h3 data-cuzmify-field="custom-item-label" data-cuzmify-item-index="${rawIdx}" style="margin:0 0 6px;font-size:15px;font-weight:700;color:${accent};">${escapeHtml(it.label)}</h3>
                   ${it.detail ? `<p data-cuzmify-field="custom-item-detail" data-cuzmify-item-index="${rawIdx}" style="margin:0;font-size:13px;line-height:1.6;color:${muted};">${escapeHtml(it.detail)}</p>` : ''}
-                </div>`
-              )
+                </div>`;
+              })
               .join('')}
           </div>
         </div>`;
       }
 
-      return `<section id="${escapeHtml(sec.id)}" data-cuzmify-type="custom-section" data-cuzmify-section-id="${escapeHtml(sec.id)}" style="padding:48px 0;border-top:1px solid ${border};">
+      return `<section id="${escapeHtml(sec.id)}" data-cuzmify-type="custom-section" data-cuzmify-layout="${escapeHtml(sec.layout)}" data-cuzmify-section-id="${escapeHtml(sec.id)}" style="padding:48px 0;border-top:1px solid ${border};">
         <div class="${containerCls}">
           ${bodyHtml}
         </div>
@@ -623,17 +765,18 @@ function renderSharedFaqSection(bp: BusinessBlueprint, isDark: boolean): string 
   const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
   const cardBg = isDark ? 'var(--cz-noir-card, #141418)' : 'var(--cz-surface, #FFFFFF)';
   const muted = isDark ? '#A1A1AA' : '#57534E';
+  const chevronSvg = renderCzIcon('chevron-down', { size: 16, className: 'cz-faq-chevron-svg' });
   return `<section id="faq" data-cuzmify-type="faq" style="padding:52px 0;border-top:1px solid ${border};">
     <div style="max-width:820px;margin:0 auto;padding:0 20px;box-sizing:border-box;">
       <h2 data-cuzmify-field="faq-heading" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:700;margin:0 0 22px;">${escapeHtml(heading)}</h2>
-      <div class="cz-faq-list">
+      <div class="cz-faq-list" data-cz-accordion="single">
         ${indexed
           .slice(0, 10)
           .map(
             ({ item: f, rawIdx }, idx) => `<details class="cz-faq-item"${idx === 0 ? ' open' : ''} data-cuzmify-target-id="${escapeHtml(f.id || '')}" data-cuzmify-item-index="${rawIdx}" style="border:1px solid ${border};background:${cardBg};">
               <summary class="cz-faq-summary" data-cuzmify-field="faq-question" data-cuzmify-item-index="${rawIdx}">
                 <span>${escapeHtml(f.question)}</span>
-                <span class="cz-faq-chevron" aria-hidden="true">▾</span>
+                <span class="cz-faq-chevron" aria-hidden="true" style="display:inline-flex;align-items:center;">${chevronSvg}</span>
               </summary>
               <p data-cuzmify-field="faq-answer" data-cuzmify-item-index="${rawIdx}" style="margin:10px 0 0;font-size:13px;line-height:1.6;color:${muted};">${escapeHtml(f.answer)}</p>
             </details>`
@@ -702,14 +845,48 @@ function renderSharedProductsSection(
   </section>`;
 }
 
-const WHATSAPP_BRAND_SVG =
-  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.34.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.33-1.66a11.9 11.9 0 0 0 5.73 1.46h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.4Zm-8.46 18.3h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.22-3.76.99 1-3.66-.24-.38a9.87 9.87 0 0 1-1.51-5.21c0-5.46 4.44-9.9 9.91-9.9 2.65 0 5.14 1.03 7.01 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.45 9.86-9.9 9.86Zm5.43-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.65.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.06 2.88 1.21 3.08.15.2 2.09 3.2 5.07 4.48.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/></svg>';
+const WHATSAPP_BRAND_SVG = renderCzIcon('whatsapp', { size: 18 });
+const SPARKLES_BTN_SVG = renderCzIcon('sparkles', { size: 16, strokeWidth: 2.2 });
+const CALENDAR_BTN_SVG = renderCzIcon('calendar', { size: 16, strokeWidth: 2.2 });
 
-const SPARKLES_BTN_SVG =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>';
+function resolveProfileSocialLinks(bp: BusinessBlueprint): Array<{ platform: string; label: string; href: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ platform: string; label: string; href: string }> = [];
 
-const CALENDAR_BTN_SVG =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  for (const link of bp.profile?.socialLinks || []) {
+    if (!link?.platform) continue;
+    const href = buildSocialPlatformUrl(link.platform, link.url || link.handle || '');
+    if (!href) continue;
+    const key = `${link.platform.toLowerCase()}|${href.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      platform: link.platform,
+      label: link.label || (link.handle ? `@${link.handle.replace(/^@/, '')}` : getSocialPlatformLabel(link.platform)),
+      href,
+    });
+  }
+
+  const igHandle = (bp.profile?.instagramHandle || bp.profile?.instagram || '').replace(/^@/, '').trim();
+  if (igHandle && !out.some((s) => s.platform.toLowerCase() === 'instagram')) {
+    out.push({
+      platform: 'instagram',
+      label: `@${igHandle}`,
+      href: buildSocialPlatformUrl('instagram', igHandle),
+    });
+  }
+
+  const waPhone = (bp.modules?.whatsapp?.phoneNumber || bp.profile?.whatsapp || '').replace(/[^\d]/g, '');
+  if (waPhone && !out.some((s) => s.platform.toLowerCase() === 'whatsapp')) {
+    out.push({
+      platform: 'whatsapp',
+      label: 'WhatsApp',
+      href: `https://wa.me/${waPhone}`,
+    });
+  }
+
+  return out;
+}
 
 function renderSubmitButtonIconHtml(iconMode: TemplateDesignOverrides['submitButtonIcon'], hasWhatsapp: boolean): string {
   const mode = iconMode || 'auto';
@@ -1626,77 +1803,81 @@ function applyTemplateSlotInjections(
   templateId: TemplateEngineId
 ): string {
   const inj = getActiveSlotInjections(templateId, bp);
-  if (!inj) return rootHtml;
-
   let out = rootHtml;
 
-  const topBar = renderSlotHtml(bp, 'top_bar', 4000, templateId);
-  if (topBar) {
-    out = out.replace(
-      /(<div\b[^>]*data-cuzmify-template="[^"]*"[^>]*>)/i,
-      `$1\n  <div data-cuzmify-slot="top_bar">${topBar}</div>`
-    );
+  if (inj) {
+    const topBar = renderSlotHtml(bp, 'top_bar', 4000, templateId);
+    if (topBar) {
+      out = out.replace(
+        /(<div\b[^>]*data-cuzmify-template="[^"]*"[^>]*>)/i,
+        `$1\n  <div data-cuzmify-slot="top_bar">${topBar}</div>`
+      );
+    }
+
+    const navActions = renderSlotHtml(bp, 'nav_actions', 3000, templateId);
+    if (navActions) {
+      out = out.replace(
+        /(<nav\b[^>]*data-cuzmify-type="navbar"[\s\S]*?)(<\/div>\s*<\/nav>)/i,
+        `$1<span data-cuzmify-slot="nav_actions" style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">${navActions}</span>$2`
+      );
+    }
+
+    const heroCtaAfter = renderSlotHtml(bp, 'hero_cta_after', 3000, templateId);
+    if (heroCtaAfter) {
+      out = out.replace(
+        /(<div\b[^>]*class="[^"]*cz-hero-actions[^"]*"[^>]*>[\s\S]*?)(<\/div>)/i,
+        `$1<span data-cuzmify-slot="hero_cta_after" style="display:inline-flex;align-items:center;gap:8px;">${heroCtaAfter}</span>$2`
+      );
+    }
+
+    const wrapSection = (secId: string, aboveSlot: BlueprintSlotId, belowSlot: BlueprintSlotId) => {
+      const above = renderSlotHtml(bp, aboveSlot, 4000, templateId);
+      const below = renderSlotHtml(bp, belowSlot, 4000, templateId);
+      if (!above && !below) return;
+      const re = new RegExp(`(<section\\b[^>]*\\bid="${secId}"[^>]*>[\\s\\S]*?<\\/section>)`, 'i');
+      out = out.replace(
+        re,
+        `${above ? `<div data-cuzmify-slot="${aboveSlot}">${above}</div>` : ''}$1${below ? `<div data-cuzmify-slot="${belowSlot}">${below}</div>` : ''}`
+      );
+    };
+
+    wrapSection('hero', 'hero_above', 'hero_below');
+    wrapSection('services', 'services_above', 'services_below');
+    wrapSection('booking', 'booking_above', 'booking_below');
   }
 
-  const navActions = renderSlotHtml(bp, 'nav_actions', 3000, templateId);
-  if (navActions) {
-    out = out.replace(
-      /(<nav\b[^>]*data-cuzmify-type="navbar"[\s\S]*?)(<\/div>\s*<\/nav>)/i,
-      `$1<span data-cuzmify-slot="nav_actions" style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">${navActions}</span>$2`
-    );
-  }
-
-  const heroCtaAfter = renderSlotHtml(bp, 'hero_cta_after', 3000, templateId);
-  if (heroCtaAfter) {
-    out = out.replace(
-      /(<div\b[^>]*class="[^"]*cz-hero-actions[^"]*"[^>]*>[\s\S]*?)(<\/div>)/i,
-      `$1<span data-cuzmify-slot="hero_cta_after" style="display:inline-flex;align-items:center;gap:8px;">${heroCtaAfter}</span>$2`
-    );
-  }
-
-  const wrapSection = (secId: string, aboveSlot: BlueprintSlotId, belowSlot: BlueprintSlotId) => {
-    const above = renderSlotHtml(bp, aboveSlot, 4000, templateId);
-    const below = renderSlotHtml(bp, belowSlot, 4000, templateId);
-    if (!above && !below) return;
-    const re = new RegExp(`(<section\\b[^>]*\\bid="${secId}"[^>]*>[\\s\\S]*?<\\/section>)`, 'i');
-    out = out.replace(
-      re,
-      `${above ? `<div data-cuzmify-slot="${aboveSlot}">${above}</div>` : ''}$1${below ? `<div data-cuzmify-slot="${belowSlot}">${below}</div>` : ''}`
-    );
-  };
-
-  wrapSection('hero', 'hero_above', 'hero_below');
-  wrapSection('services', 'services_above', 'services_below');
-  wrapSection('booking', 'booking_above', 'booking_below');
-
-  const footer = renderSlotHtml(bp, 'footer', 6000, templateId);
+  const footer = inj ? renderSlotHtml(bp, 'footer', 6000, templateId) : '';
   const lastDivIdx = out.lastIndexOf('</div>');
-  if (lastDivIdx !== -1) {
+  if (lastDivIdx !== -1 && bp.sectionVisibility?.footer !== false) {
     if (footer) {
       out = `${out.slice(0, lastDivIdx)}\n  <footer data-cuzmify-type="footer" data-cuzmify-slot="footer">${footer}</footer>\n${out.slice(lastDivIdx)}`;
     } else {
-      const igHandle = (bp.profile?.instagramHandle || bp.profile?.instagram || '').replace(/^@/, '').trim();
+      const socialLinks = resolveProfileSocialLinks(bp);
       const email = (bp.profile?.email || '').trim();
       const loc = [bp.profile?.city, bp.profile?.country].filter(Boolean).join(', ');
       const isDark = templateId === 'noir-showcase';
       const border = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
       const muted = isDark ? '#A1A1AA' : '#64748B';
       const accent = isDark ? 'var(--cz-noir-accent)' : templateId === 'modern-studio' ? 'var(--cz-ms-primary)' : 'var(--cz-accent)';
-      const links = [
-        igHandle
-          ? `<a href="https://instagram.com/${escapeHtml(igHandle)}" target="_blank" rel="noopener noreferrer" style="color:${accent};text-decoration:none;font-weight:600;">@${escapeHtml(igHandle)}</a>`
-          : '',
-        email
-          ? `<a href="mailto:${escapeHtml(email)}" style="color:${accent};text-decoration:none;font-weight:600;">${escapeHtml(email)}</a>`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('<span style="opacity:0.4;">•</span>');
 
-      if (links || loc) {
-        const defaultFooterHtml = `<div style="max-width:1080px;margin:0 auto;padding:24px 20px;border-top:1px solid ${border};display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:${muted};">
+      const socialButtonsHtml = socialLinks
+        .map((s) => {
+          const iconSvg = renderCzIcon(s.platform, { size: 16 }) || renderCzIcon('globe', { size: 16 });
+          return `<a href="${escapeHtml(s.href)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(getSocialPlatformLabel(s.platform))}" title="${escapeHtml(s.label)}" class="cz-social-btn cz-social-btn--icon-only" style="border-color:${border};color:${accent};">${iconSvg}</a>`;
+        })
+        .join('');
+
+      const emailHtml = email
+        ? `<a href="mailto:${escapeHtml(email)}" style="display:inline-flex;align-items:center;gap:6px;color:${accent};text-decoration:none;font-weight:600;">${renderCzIcon('mail', { size: 14 })}<span>${escapeHtml(email)}</span></a>`
+        : '';
+
+      if (socialButtonsHtml || emailHtml || loc) {
+        const defaultFooterHtml = `<div style="max-width:1080px;margin:0 auto;padding:24px 20px;border-top:1px solid ${border};display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;font-size:12px;color:${muted};">
           <span><strong>${escapeHtml(bp.profile?.name || 'Studio')}</strong>${loc ? ` • ${escapeHtml(loc)}` : ''}</span>
-          ${links ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${links}</div>` : ''}
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            ${emailHtml}
+            ${socialButtonsHtml ? `<div class="cz-social-bar" style="gap:8px;">${socialButtonsHtml}</div>` : ''}
+          </div>
         </div>`;
         out = `${out.slice(0, lastDivIdx)}\n  <footer data-cuzmify-type="footer" data-cuzmify-slot="footer">${defaultFooterHtml}</footer>\n${out.slice(lastDivIdx)}`;
       }
@@ -1726,7 +1907,7 @@ export function renderTemplateEngine(
         : renderEditorialAtelier(blueprint, niche, options?.siteId);
 
   const overrideCss = buildDesignOverrideCss(templateId, blueprint);
-  const combinedCss = [rendered.css, overrideCss].filter(Boolean).join('\n');
+  const combinedCss = [ENGINE_PRIMITIVES_CSS, rendered.css, overrideCss].filter(Boolean).join('\n');
   const injectedHtml = applyTemplateSlotInjections(rendered.html, blueprint, templateId);
 
   return {

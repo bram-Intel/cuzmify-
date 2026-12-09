@@ -3,6 +3,8 @@
  * Standardized data contracts for headless business engines, templates & AI binding.
  */
 
+import type { SocialPlatform } from './icon-registry';
+
 export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'NGN' | 'CAD' | 'AUD' | 'AED' | 'KES' | 'ZAR';
 
 export interface CurrencyInfo {
@@ -24,6 +26,13 @@ export const SUPPORTED_CURRENCIES: Record<CurrencyCode, CurrencyInfo> = {
 };
 
 // ── 1. Business Profile & Identity ──────────────────────────────────────────
+export interface SocialLinkItem {
+  platform: SocialPlatform;
+  url: string;
+  handle?: string;
+  label?: string;
+}
+
 export interface BusinessProfile {
   name: string;
   tagline: string;
@@ -40,6 +49,7 @@ export interface BusinessProfile {
   logoUrl?: string;
   instagramHandle?: string;
   instagram?: string;
+  socialLinks?: SocialLinkItem[];
 }
 
 // ── 2. Services Catalog Module ──────────────────────────────────────────────
@@ -209,15 +219,42 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   };
 }
 
+export const BLUEPRINT_CUSTOM_SECTION_LAYOUTS = [
+  'cards',
+  'checklist',
+  'hours_info',
+  'banner_cta',
+  'social_bar',
+  'before_after',
+  'stats_strip',
+  'tabs',
+  'countdown_banner',
+  'custom_html',
+] as const;
+
+export type BlueprintCustomSectionLayout = (typeof BLUEPRINT_CUSTOM_SECTION_LAYOUTS)[number];
+
 export interface BlueprintCustomSection {
   id: string;
   eyebrow?: string;
   title: string;
   subtitle?: string;
-  layout: 'cards' | 'checklist' | 'hours_info' | 'banner_cta' | 'custom_html';
-  items?: Array<{ label: string; detail: string }>;
+  layout: BlueprintCustomSectionLayout;
+  items?: Array<{
+    label: string;
+    detail: string;
+    icon?: string;
+    url?: string;
+    tag?: string;
+  }>;
   ctaText?: string;
   ctaHref?: string;
+  beforeImageUrl?: string;
+  afterImageUrl?: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+  countdownTargetIso?: string;
+  countdownExpiredText?: string;
   html?: string;
 }
 

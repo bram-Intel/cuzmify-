@@ -1,13 +1,24 @@
 import { SchemaType, type FunctionDeclaration } from '@google/generative-ai';
 import {
+  BLUEPRINT_CUSTOM_SECTION_LAYOUTS,
   BLUEPRINT_INJECTION_SLOTS,
   SUPPORTED_CURRENCIES,
+  type BlueprintCustomSectionLayout,
   type BlueprintSlotId,
   type BusinessBlueprint,
   type CurrencyCode,
   type ServicePriceMode,
+  type SocialLinkItem,
   type TemplateDesignOverrides,
 } from '@/core/blueprint-schema';
+import {
+  buildSocialPlatformUrl,
+  CZ_SOCIAL_ICONS,
+  CZ_SOCIAL_PLATFORM_NAMES,
+  CZ_UI_ICONS,
+  resolveCzIconName,
+  type SocialPlatform,
+} from '@/core/icon-registry';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
@@ -120,7 +131,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'update_business_profile',
     description:
-      'Partial-update the business identity and primary Hero headline/bio (name, headline <h1>, bio hero subheadline, city, country, currency, email, instagramHandle). Omitted fields remain unchanged; never invents unrequested prices. For heroBadge, CTA button text, or section headings (servicesHeading, portfolioHeading, enquiryHeading), use customize_template_copy.',
+      'Partial-update the business identity, primary Hero headline/bio, and social media links (name, headline <h1>, bio hero subheadline, city, country, currency, email, instagramHandle, socialLinks). Omitted fields remain unchanged; never invents unrequested prices. socialLinks automatically render official brand SVG icons (instagram, tiktok, whatsapp, x, youtube, facebook, snapchat, threads, pinterest, linkedin, telegram, behance, dribbble, spotify, googlemaps, linktree, website) in the site footer and social_bar blocks. For heroBadge, CTA button text, or section headings (servicesHeading, portfolioHeading, enquiryHeading), use customize_template_copy.',
     annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -138,6 +149,20 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         email: { type: 'string', description: 'Public business contact email.' },
         instagramHandle: { type: 'string', description: 'Instagram username without @.' },
+        socialLinks: {
+          type: 'array',
+          description:
+            'Social media links rendered with crisp official SVG icons in the footer and social_bar sections. Each item has platform (instagram, tiktok, whatsapp, x, youtube, facebook, snapchat, threads, pinterest, linkedin, telegram, behance, dribbble, spotify, googlemaps, linktree, website) and url or handle.',
+          items: {
+            type: 'object',
+            properties: {
+              platform: { type: 'string', description: 'Social platform slug (e.g. instagram, tiktok, youtube, x, whatsapp, facebook, linkedin).' },
+              url: { type: 'string', description: 'Full https:// profile URL or @handle.' },
+              handle: { type: 'string', description: 'Optional display handle (e.g. @glambysara).' },
+              label: { type: 'string', description: 'Optional custom button label.' },
+            },
+          },
+        },
       },
     },
   },
@@ -300,37 +325,49 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'upsert_custom_section',
     description:
-      'Create, update, or permanently remove (remove=true) a full standalone content section (cards, checklist, hours_info, banner_cta, or custom_html block) included in reorder_sections. Matches existing section by id first, then case-insensitive title; note provided fields replace that section configuration. Decision rule: use this for standalone page sections; use inject_slot to place banners/icons/footers into existing template slots; use customize_template_design.customCss for CSS-only styling.',
+      'Create, update, or permanently remove (remove=true) a full standalone content section included in reorder_sections. Supports 10 theme-aware structured layouts: "cards", "checklist", "hours_info", "banner_cta", "social_bar" (official brand icon pills), "before_after" (interactive drag/touch comparison slider), "stats_strip" (KPI/trust numbers with optional icons), "tabs" (interactive tabbed panels via data-cz-tabs), "countdown_banner" (live ticking countdown timer + CTA), or "custom_html" (supports {{icon:name}} tokens and declarative data-cz-* interactive attributes with zero raw <script> tags). Matches existing section by id first, then case-insensitive title.',
     annotations: MUTATE_NON_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
         siteId: { type: 'string', description: 'Optional site ID.' },
         id: { type: 'string', description: 'Existing custom section ID to update or remove (matched before title).' },
-        title: { type: 'string', description: 'Section heading (e.g. Studio Hours & Policy, How Booking Works).' },
+        title: { type: 'string', description: 'Section heading (e.g. Studio Hours & Policy, Transformation Showcase, Follow Us).' },
         eyebrow: { type: 'string', description: 'Optional small label above title.' },
         subtitle: { type: 'string', description: 'Optional intro paragraph below title.' },
         layout: {
           type: 'string',
-          description: 'Presentation style for this custom section ("custom_html" accepts custom sanitized inner HTML).',
-          enum: ['cards', 'checklist', 'hours_info', 'banner_cta', 'custom_html'],
+          description: 'Presentation layout for this section.',
+          enum: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
         },
         html: {
           type: 'string',
-          description: 'Custom inner HTML markup when layout is "custom_html" (supports inline SVG, flexbox, grids, CSS vars).',
+          description:
+            'Custom inner HTML markup when layout is "custom_html" (supports {{icon:instagram}}, <span data-cz-icon="tiktok"></span>, data-cz-tabs, data-cz-filter-group, data-cz-copy, data-cz-carousel, and CSS vars).',
         },
         items: {
           type: 'array',
-          description: 'Optional list of key-detail pairs shown inside the section.',
+          description: 'List of items (cards, checklist rows, hours, stats, interactive tabs, or social_bar links).',
           items: {
             type: 'object',
             properties: {
-              label: { type: 'string', description: 'Card heading, checklist point, or day label.' },
-              detail: { type: 'string', description: 'Supporting description or hours.' },
+              label: { type: 'string', description: 'Heading, stat figure (e.g. 500+), tab title, social label, or day label.' },
+              detail: { type: 'string', description: 'Supporting description, tab body copy, hours, or social handle.' },
+              icon: { type: 'string', description: 'Optional Cuzmify icon name (e.g. instagram, tiktok, star, shield-check, clock, award, calendar, map-pin).' },
+              url: { type: 'string', description: 'Optional link URL (used by social_bar items).' },
+              tag: { type: 'string', description: 'Optional category tag.' },
             },
           },
         },
-        ctaText: { type: 'string', description: 'Optional CTA button text for banner_cta layout.' },
+        beforeImageUrl: { type: 'string', description: 'Before image URL for layout="before_after".' },
+        afterImageUrl: { type: 'string', description: 'After image URL for layout="before_after".' },
+        beforePhotoNumber: { type: 'number', description: 'Optional 1-based photoNumber from mediaItems for the Before photo.' },
+        afterPhotoNumber: { type: 'number', description: 'Optional 1-based photoNumber from mediaItems for the After photo.' },
+        beforeLabel: { type: 'string', description: 'Label badge for Before photo (default: "Before").' },
+        afterLabel: { type: 'string', description: 'Label badge for After photo (default: "After").' },
+        countdownTargetIso: { type: 'string', description: 'ISO 8601 deadline timestamp for layout="countdown_banner" (e.g. 2026-12-31T23:59:59Z).' },
+        countdownExpiredText: { type: 'string', description: 'Fallback text once countdown finishes.' },
+        ctaText: { type: 'string', description: 'Optional CTA button text for banner_cta or countdown_banner.' },
         ctaHref: { type: 'string', description: 'Optional CTA link (defaults to #booking).' },
         remove: { type: 'boolean', description: 'Set true to permanently delete the matching custom section by id or title.' },
       },
@@ -340,7 +377,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'inject_slot',
     description:
-      'Inject, replace, or clear (clear=true) sanitized HTML/SVG inside one of 12 fixed anchors in the template engine (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer), with optional scoped CSS appended cleanly. Decision rule: use inject_slot for icons, ribbons, badges, announcements, and footers inside existing page areas; use upsert_custom_section for full standalone sections; use customize_template_design.customCss for style-only rules. Never invent fake city names or unverified claims (use profile.city from get_site_blueprint).',
+      'Inject, replace, or clear (clear=true) sanitized HTML inside one of 12 fixed anchors in the template engine (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer), with optional scoped CSS appended cleanly. Supports {{icon:name}} / {{icon:name:size:brand}} and <span data-cz-icon="name"></span> tokens (auto-expanded to crisp official SVGs) plus declarative interactive primitives (data-cz-copy, data-cz-countdown, data-cz-tabs, data-cz-filter-btn, data-cz-carousel) — never hand-write raw <svg> paths or <script> tags. Never invent fake city names or unverified claims.',
     annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -353,7 +390,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         html: {
           type: 'string',
-          description: 'Sanitized HTML or inline SVG to inject into the slot (supports CSS vars like var(--cz-accent)).',
+          description: 'Sanitized HTML to inject into the slot (supports {{icon:instagram}}, <span data-cz-icon="tiktok"></span>, data-cz-copy, data-cz-countdown, and var(--cz-accent)).',
         },
         css: {
           type: 'string',
@@ -857,6 +894,7 @@ export function executeBlueprintMcpTool(
           city: bp.profile.city,
           country: bp.profile.country,
           instagramHandle: bp.profile.instagramHandle || '',
+          socialLinks: bp.profile.socialLinks || [],
           whatsappConfigured: Boolean(bp.modules.whatsapp.phoneNumber),
           whatsapp: isExplicitSiteLookup ? bp.modules.whatsapp.phoneNumber : maskDigits(bp.modules.whatsapp.phoneNumber),
           customCopy: bp.customCopy || {},
@@ -898,6 +936,22 @@ export function executeBlueprintMcpTool(
           seo: bp.seo || {},
           activeInjections: inspection.activeInjections,
           availableSlots: inspection.availableSlots,
+          enginePrimitives: {
+            iconTokenSyntax: '{{icon:name}} or {{icon:name:size:brand}} or <span data-cz-icon="name"></span>',
+            socialIcons: Object.keys(CZ_SOCIAL_ICONS),
+            uiIcons: Object.keys(CZ_UI_ICONS),
+            customSectionLayouts: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
+            interactiveAttributes: [
+              'data-cz-tabs',
+              'data-cz-filter-group',
+              'data-cz-compare',
+              'data-cz-countdown',
+              'data-cz-copy',
+              'data-cz-carousel',
+              'data-cz-accordion="single"',
+              'data-cz-drawer-toggle',
+            ],
+          },
           previewImageUrl: options?.siteMeta?.id
             ? `https://cuzmify.com/api/sites/${options.siteMeta.id}/preview-image`
             : undefined,
@@ -945,6 +999,22 @@ export function executeBlueprintMcpTool(
           seoAudit: inspection.seoAudit,
           activeInjections: inspection.activeInjections,
           availableSlots: inspection.availableSlots,
+          enginePrimitives: {
+            iconTokenSyntax: '{{icon:name}} or {{icon:name:size:brand}} or <span data-cz-icon="name"></span>',
+            socialIcons: Object.keys(CZ_SOCIAL_ICONS),
+            uiIcons: Object.keys(CZ_UI_ICONS),
+            customSectionLayouts: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
+            interactiveAttributes: [
+              'data-cz-tabs',
+              'data-cz-filter-group',
+              'data-cz-compare',
+              'data-cz-countdown',
+              'data-cz-copy',
+              'data-cz-carousel',
+              'data-cz-accordion="single"',
+              'data-cz-drawer-toggle',
+            ],
+          },
           qaFindings: inspection.qaFindings,
           renderedHtmlBytes: inspection.renderedHtmlBytes,
           renderedCssBytes: inspection.renderedCssBytes,
@@ -985,6 +1055,36 @@ export function executeBlueprintMcpTool(
       if (typeof args.instagramHandle === 'string' && args.instagramHandle.trim()) {
         bp.profile.instagramHandle = args.instagramHandle.trim().replace(/^@/, '').slice(0, 40);
         updated.push(`@${bp.profile.instagramHandle}`);
+      }
+      if (Array.isArray(args.socialLinks)) {
+        const cleanedSocials: SocialLinkItem[] = [];
+        for (const raw of args.socialLinks.slice(0, 12)) {
+          if (!raw || typeof raw !== 'object') continue;
+          const resolvedKey = resolveCzIconName(String((raw as any).platform || ''));
+          const platform = (
+            CZ_SOCIAL_PLATFORM_NAMES.includes(resolvedKey as SocialPlatform)
+              ? resolvedKey
+              : String((raw as any).platform || '').trim().toLowerCase() === 'website'
+                ? 'website'
+                : ''
+          ) as SocialPlatform | '';
+          if (!platform) continue;
+          const rawUrlOrHandle = String((raw as any).url || (raw as any).handle || '').trim();
+          const url = buildSocialPlatformUrl(platform, rawUrlOrHandle);
+          if (!url) continue;
+          cleanedSocials.push({
+            platform,
+            url,
+            ...(typeof (raw as any).handle === 'string' && (raw as any).handle.trim()
+              ? { handle: (raw as any).handle.trim().slice(0, 60) }
+              : {}),
+            ...(typeof (raw as any).label === 'string' && (raw as any).label.trim()
+              ? { label: (raw as any).label.trim().slice(0, 40) }
+              : {}),
+          });
+        }
+        bp.profile.socialLinks = cleanedSocials;
+        updated.push(`socialLinks(${cleanedSocials.length})`);
       }
       if (typeof args.currency === 'string') {
         const code = args.currency.toUpperCase() as CurrencyCode;
@@ -1291,9 +1391,11 @@ export function executeBlueprintMcpTool(
       if (!title) {
         return { ok: false, blueprint: bp, changeSummary: 'Missing section title', error: 'title is required.' };
       }
-      const validLayouts = ['cards', 'checklist', 'hours_info', 'banner_cta', 'custom_html'] as const;
-      const layout = validLayouts.includes(args.layout) ? args.layout : 'cards';
-      const parsedItems: Array<{ label: string; detail: string }> = Array.isArray(args.items)
+      const validLayouts = BLUEPRINT_CUSTOM_SECTION_LAYOUTS;
+      const layout: BlueprintCustomSectionLayout = (validLayouts as readonly string[]).includes(args.layout)
+        ? (args.layout as BlueprintCustomSectionLayout)
+        : 'cards';
+      const parsedItems: Array<{ label: string; detail: string; icon?: string; url?: string; tag?: string }> = Array.isArray(args.items)
         ? args.items
             .map((it: any) => {
               if (typeof it === 'string') {
@@ -1302,12 +1404,29 @@ export function executeBlueprintMcpTool(
               }
               return {
                 label: String(it?.label || '').trim().slice(0, 80),
-                detail: String(it?.detail || '').trim().slice(0, 220),
+                detail: String(it?.detail || '').trim().slice(0, 400),
+                ...(typeof it?.icon === 'string' && it.icon.trim() ? { icon: resolveCzIconName(it.icon) || it.icon.trim().slice(0, 32) } : {}),
+                ...(typeof it?.url === 'string' && it.url.trim() ? { url: it.url.trim().slice(0, 300) } : {}),
+                ...(typeof it?.tag === 'string' && it.tag.trim() ? { tag: it.tag.trim().slice(0, 40) } : {}),
               };
             })
-            .filter((it: { label: string; detail: string }) => Boolean(it.label || it.detail))
-            .slice(0, 10)
+            .filter((it: { label: string; detail: string; url?: string }) => Boolean(it.label || it.detail || it.url))
+            .slice(0, 12)
         : [];
+
+      const resolveVaultPhoto = (photoNum: unknown): string | undefined => {
+        const n = typeof photoNum === 'number' ? Math.floor(photoNum) : NaN;
+        if (!Number.isFinite(n) || n < 1) return undefined;
+        const asset = (bp.mediaVault || [])[n - 1];
+        return asset ? getAssetRenderSource(asset) || asset.url : undefined;
+      };
+
+      const beforeImageUrl =
+        (typeof args.beforeImageUrl === 'string' && args.beforeImageUrl.trim() ? args.beforeImageUrl.trim().slice(0, 500) : undefined) ||
+        resolveVaultPhoto(args.beforePhotoNumber);
+      const afterImageUrl =
+        (typeof args.afterImageUrl === 'string' && args.afterImageUrl.trim() ? args.afterImageUrl.trim().slice(0, 500) : undefined) ||
+        resolveVaultPhoto(args.afterPhotoNumber);
 
       const idx = list.findIndex(
         (s) => (args.id && s.id === args.id) || s.title.toLowerCase() === title.toLowerCase()
@@ -1321,6 +1440,16 @@ export function executeBlueprintMcpTool(
         items: parsedItems,
         ...(typeof args.ctaText === 'string' && args.ctaText.trim() ? { ctaText: args.ctaText.trim().slice(0, 50) } : {}),
         ...(typeof args.ctaHref === 'string' && args.ctaHref.trim() ? { ctaHref: args.ctaHref.trim().slice(0, 120) } : {}),
+        ...(beforeImageUrl ? { beforeImageUrl } : {}),
+        ...(afterImageUrl ? { afterImageUrl } : {}),
+        ...(typeof args.beforeLabel === 'string' && args.beforeLabel.trim() ? { beforeLabel: args.beforeLabel.trim().slice(0, 30) } : {}),
+        ...(typeof args.afterLabel === 'string' && args.afterLabel.trim() ? { afterLabel: args.afterLabel.trim().slice(0, 30) } : {}),
+        ...(typeof args.countdownTargetIso === 'string' && args.countdownTargetIso.trim()
+          ? { countdownTargetIso: args.countdownTargetIso.trim().slice(0, 40) }
+          : {}),
+        ...(typeof args.countdownExpiredText === 'string' && args.countdownExpiredText.trim()
+          ? { countdownExpiredText: args.countdownExpiredText.trim().slice(0, 80) }
+          : {}),
         ...(typeof args.html === 'string' && args.html.trim() ? { html: args.html.trim().slice(0, 12000) } : {}),
       };
       if (idx >= 0) {
