@@ -2,8 +2,12 @@ import { SchemaType, type FunctionDeclaration } from '@google/generative-ai';
 import {
   BLUEPRINT_CUSTOM_SECTION_LAYOUTS,
   BLUEPRINT_INJECTION_SLOTS,
+  normalizePageSlug,
   SUPPORTED_CURRENCIES,
+  type BlueprintCustomEnquiryField,
+  type BlueprintCustomSection,
   type BlueprintCustomSectionLayout,
+  type BlueprintPage,
   type BlueprintSlotId,
   type BusinessBlueprint,
   type CurrencyCode,
@@ -359,21 +363,28 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'upsert_custom_section',
     description:
-      'Create, update, or permanently remove (remove=true) a full standalone content section included in reorder_sections. Supports 10 theme-aware structured layouts: "cards", "checklist", "hours_info", "banner_cta", "social_bar" (official brand icon pills), "before_after" (interactive drag/touch comparison slider), "stats_strip" (KPI/trust numbers with optional icons), "tabs" (interactive tabbed panels via data-cz-tabs), "countdown_banner" (live ticking countdown timer + CTA), or "custom_html" (supports {{icon:name}} tokens and declarative data-cz-* interactive attributes with zero raw <script> tags). Matches existing section by id first, then case-insensitive title.',
+      'Create, update, or permanently remove (remove=true) a standalone content section on the Home page (or on a specific sub-page when pageSlug is provided). Supports 14 theme-aware structured layouts: "split_feature" (About/Story photo + narrative + bullets + CTA), "media_embed" (YouTube/Vimeo/Google Maps/Video/Photo), "cards" (supports optional photo, tag, price & link per card for teams/pricing/menus), "process_steps", "ticker_strip", "checklist", "hours_info", "banner_cta", "social_bar", "before_after", "stats_strip", "tabs", "countdown_banner", or "custom_html". Matches existing section by id first, then case-insensitive title.',
     annotations: MUTATE_NON_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
         siteId: { type: 'string', description: 'Optional site ID.' },
+        pageSlug: { type: 'string', description: 'Optional sub-page slug (e.g. "about") to add/update/remove a section on that page instead of Home.' },
         id: { type: 'string', description: 'Existing custom section ID to update or remove (matched before title).' },
-        title: { type: 'string', description: 'Section heading (e.g. Studio Hours & Policy, Transformation Showcase, Follow Us).' },
+        title: { type: 'string', description: 'Section heading (e.g. Our Story, Studio Location, Pricing Tiers, Transformation Showcase).' },
         eyebrow: { type: 'string', description: 'Optional small label above title.' },
         subtitle: { type: 'string', description: 'Optional intro paragraph below title.' },
+        body: { type: 'string', description: 'Optional multi-line narrative copy for layout="split_feature".' },
         layout: {
           type: 'string',
           description: 'Presentation layout for this section.',
           enum: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
         },
+        imageUrl: { type: 'string', description: 'Image or video URL for layout="split_feature" or "media_embed".' },
+        photoNumber: { type: 'number', description: 'Optional 1-based photoNumber from mediaItems for layout="split_feature" or "media_embed".' },
+        mediaSide: { type: 'string', description: 'Media column placement for layout="split_feature" ("left" or "right").', enum: ['left', 'right'] },
+        embedUrl: { type: 'string', description: 'YouTube, Vimeo, Google Maps, or Spotify URL for layout="media_embed".' },
+        aspectRatio: { type: 'string', description: 'Aspect ratio for layout="media_embed" ("16:9", "4:3", "21:9", "1:1").', enum: ['16:9', '4:3', '21:9', '1:1'] },
         html: {
           type: 'string',
           description:
@@ -381,15 +392,17 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         items: {
           type: 'array',
-          description: 'List of items (cards, checklist rows, hours, stats, interactive tabs, or social_bar links).',
+          description: 'List of items (cards, bullets, process steps, ticker labels, checklist rows, stats, tabs, or social_bar links).',
           items: {
             type: 'object',
             properties: {
-              label: { type: 'string', description: 'Heading, stat figure (e.g. 500+), tab title, social label, or day label.' },
-              detail: { type: 'string', description: 'Supporting description, tab body copy, hours, or social handle.' },
+              label: { type: 'string', description: 'Heading, step title, stat figure (e.g. 500+), tab title, or label.' },
+              detail: { type: 'string', description: 'Supporting description, tab body copy, or hours.' },
               icon: { type: 'string', description: 'Optional Cuzmify icon name (e.g. instagram, tiktok, star, shield-check, clock, award, calendar, map-pin).' },
-              url: { type: 'string', description: 'Optional link URL (used by social_bar items).' },
-              tag: { type: 'string', description: 'Optional category tag.' },
+              url: { type: 'string', description: 'Optional link URL (used by social_bar and card links).' },
+              tag: { type: 'string', description: 'Optional badge/category tag.' },
+              imageUrl: { type: 'string', description: 'Optional photo URL for card items (e.g. team members or featured items).' },
+              price: { type: 'string', description: 'Optional formatted price text for pricing/menu cards (e.g. ₦50,000).' },
             },
           },
         },
@@ -401,11 +414,99 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         afterLabel: { type: 'string', description: 'Label badge for After photo (default: "After").' },
         countdownTargetIso: { type: 'string', description: 'ISO 8601 deadline timestamp for layout="countdown_banner" (e.g. 2026-12-31T23:59:59Z).' },
         countdownExpiredText: { type: 'string', description: 'Fallback text once countdown finishes.' },
-        ctaText: { type: 'string', description: 'Optional CTA button text for banner_cta or countdown_banner.' },
+        ctaText: { type: 'string', description: 'Optional CTA button text for banner_cta, split_feature, or countdown_banner.' },
         ctaHref: { type: 'string', description: 'Optional CTA link (defaults to #booking).' },
         remove: { type: 'boolean', description: 'Set true to permanently delete the matching custom section by id or title.' },
       },
       required: ['title'],
+    },
+  },
+  {
+    name: 'upsert_page',
+    description:
+      'Create or update a dedicated sub-page (e.g. /about, /pricing, /lookbook, /policies, /links) rendered with the active template, auto-linked in the Navbar, and accessible at /<slug> (or /s/<subdomain>/<slug>). Every sub-page supports universal structured sections (split_feature, media_embed, cards, process_steps, checklist, tabs, before_after, stats_strip, social_bar, banner_cta, etc.) plus an optional booking form.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteId: { type: 'string', description: 'Optional site ID.' },
+        slug: { type: 'string', description: 'URL path segment (e.g. "about", "pricing", "lookbook", "policies").' },
+        title: { type: 'string', description: 'Main H1 page heading (e.g. About Maison Zuri).' },
+        navLabel: { type: 'string', description: 'Short label shown in the top Navbar (e.g. About).' },
+        showInNav: { type: 'boolean', description: 'Show this page link automatically in the top Navbar (default: true).' },
+        eyebrow: { type: 'string', description: 'Optional small uppercase label above the page title.' },
+        subtitle: { type: 'string', description: 'Optional sub-page intro description.' },
+        heroImageUrl: { type: 'string', description: 'Optional header banner photo URL for the sub-page.' },
+        heroPhotoNumber: { type: 'number', description: 'Optional 1-based photoNumber from mediaItems for the sub-page header image.' },
+        includeBookingForm: { type: 'boolean', description: 'Include the live Booking & WhatsApp form at the bottom of this sub-page (default: false).' },
+        metaTitle: { type: 'string', description: 'Optional custom SEO <title> for this sub-page.' },
+        metaDescription: { type: 'string', description: 'Optional custom SEO meta description for this sub-page.' },
+        sections: {
+          type: 'array',
+          description: 'Ordered list of structured sections on this sub-page. Omit to preserve existing sections on update.',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'Optional section ID.' },
+              layout: { type: 'string', description: 'Layout: split_feature, media_embed, cards, process_steps, checklist, hours_info, banner_cta, social_bar, before_after, stats_strip, tabs, ticker_strip, countdown_banner, or custom_html.' },
+              eyebrow: { type: 'string', description: 'Optional eyebrow label.' },
+              title: { type: 'string', description: 'Section heading.' },
+              subtitle: { type: 'string', description: 'Optional subtitle.' },
+              body: { type: 'string', description: 'Optional narrative body text (for split_feature).' },
+              imageUrl: { type: 'string', description: 'Optional image or video URL.' },
+              embedUrl: { type: 'string', description: 'Optional YouTube/Vimeo/Google Maps embed URL.' },
+              mediaSide: { type: 'string', description: '"left" or "right" for split_feature.' },
+              aspectRatio: { type: 'string', description: '"16:9", "4:3", "21:9", or "1:1" for media_embed.' },
+              ctaText: { type: 'string', description: 'Optional CTA button text.' },
+              ctaHref: { type: 'string', description: 'Optional CTA link.' },
+              itemsJson: { type: 'string', description: 'Optional JSON array string of items: [{"label":"...","detail":"...","icon":"...","price":"...","tag":"...","imageUrl":"...","url":"..."}].' },
+              html: { type: 'string', description: 'Optional HTML for custom_html layout.' },
+            },
+          },
+        },
+      },
+      required: ['slug', 'title'],
+    },
+  },
+  {
+    name: 'delete_page',
+    description: 'Permanently delete a sub-page by its slug (e.g. "about") and remove it from the Navbar.',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteId: { type: 'string', description: 'Optional site ID.' },
+        slug: { type: 'string', description: 'Slug of the sub-page to delete (e.g. "about").' },
+      },
+      required: ['slug'],
+    },
+  },
+  {
+    name: 'configure_booking_form',
+    description:
+      'Customize the extra questions shown in the live Booking & Enquiry form (e.g. add Event Venue, Budget Range dropdown, Instagram Handle, Number of Guests, Preferred Time). Pass resetToDefault=true to revert to default niche fields.',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteId: { type: 'string', description: 'Optional site ID.' },
+        resetToDefault: { type: 'boolean', description: 'Set true to restore default niche enquiry fields.' },
+        fields: {
+          type: 'array',
+          description: 'Ordered list of custom enquiry fields (after Client Name, Phone, and Service selector).',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'Field key (e.g. "eventDate", "venue", "budget", "instagram").' },
+              label: { type: 'string', description: 'Visible field label (e.g. "Estimated Budget", "Event Date").' },
+              type: { type: 'string', description: 'Input type: "text", "textarea", "date", or "select".' },
+              placeholder: { type: 'string', description: 'Optional input placeholder.' },
+              required: { type: 'string', description: '"true" or "false" (optional).' },
+              optionsCsv: { type: 'string', description: 'Comma-separated dropdown options when type="select" (e.g. "Under ₦100k, ₦100k–₦300k, ₦300k+").' },
+            },
+          },
+        },
+      },
     },
   },
   {
@@ -1463,12 +1564,32 @@ export function executeBlueprintMcpTool(
 
     case 'upsert_custom_section': {
       const title = String(args.title || '').trim().slice(0, 100);
-      const list = bp.customSections || [];
+      const targetPageSlug = typeof args.pageSlug === 'string' && args.pageSlug.trim() ? normalizePageSlug(args.pageSlug) : '';
+      const targetPageIdx = targetPageSlug
+        ? (bp.pages || []).findIndex((p) => p.slug === targetPageSlug)
+        : -1;
+      if (targetPageSlug && targetPageIdx < 0) {
+        return {
+          ok: false,
+          blueprint: bp,
+          changeSummary: `Sub-page "/${targetPageSlug}" not found`,
+          error: `No sub-page found with slug "${targetPageSlug}". Create it first with upsert_page.`,
+        };
+      }
+
+      const list: BlueprintCustomSection[] = targetPageSlug
+        ? [...((bp.pages || [])[targetPageIdx]?.sections || [])]
+        : [...(bp.customSections || [])];
+
       if (args.remove) {
         const next = list.filter(
           (s) => !(args.id && s.id === args.id) && !(title && s.title.toLowerCase() === title.toLowerCase())
         );
-        bp.customSections = next;
+        if (targetPageSlug && bp.pages) {
+          bp.pages[targetPageIdx] = { ...bp.pages[targetPageIdx], sections: next };
+        } else {
+          bp.customSections = next;
+        }
         bp.updatedAt = new Date().toISOString();
         return {
           ok: next.length < list.length,
@@ -1484,7 +1605,7 @@ export function executeBlueprintMcpTool(
       const layout: BlueprintCustomSectionLayout = (validLayouts as readonly string[]).includes(args.layout)
         ? (args.layout as BlueprintCustomSectionLayout)
         : 'cards';
-      const parsedItems: Array<{ label: string; detail: string; icon?: string; url?: string; tag?: string }> = Array.isArray(args.items)
+      const parsedItems: NonNullable<BlueprintCustomSection['items']> = Array.isArray(args.items)
         ? args.items
             .map((it: any) => {
               if (typeof it === 'string') {
@@ -1497,6 +1618,8 @@ export function executeBlueprintMcpTool(
                 ...(typeof it?.icon === 'string' && it.icon.trim() ? { icon: resolveCzIconName(it.icon) || it.icon.trim().slice(0, 32) } : {}),
                 ...(typeof it?.url === 'string' && it.url.trim() ? { url: it.url.trim().slice(0, 300) } : {}),
                 ...(typeof it?.tag === 'string' && it.tag.trim() ? { tag: it.tag.trim().slice(0, 40) } : {}),
+                ...(typeof it?.imageUrl === 'string' && it.imageUrl.trim() ? { imageUrl: it.imageUrl.trim().slice(0, 500) } : {}),
+                ...(typeof it?.price === 'string' && it.price.trim() ? { price: it.price.trim().slice(0, 40) } : {}),
               };
             })
             .filter((it: { label: string; detail: string; url?: string }) => Boolean(it.label || it.detail || it.url))
@@ -1510,6 +1633,9 @@ export function executeBlueprintMcpTool(
         return asset ? getAssetRenderSource(asset) || asset.url : undefined;
       };
 
+      const imageUrl =
+        (typeof args.imageUrl === 'string' && args.imageUrl.trim() ? args.imageUrl.trim().slice(0, 500) : undefined) ||
+        resolveVaultPhoto(args.photoNumber);
       const beforeImageUrl =
         (typeof args.beforeImageUrl === 'string' && args.beforeImageUrl.trim() ? args.beforeImageUrl.trim().slice(0, 500) : undefined) ||
         resolveVaultPhoto(args.beforePhotoNumber);
@@ -1520,15 +1646,22 @@ export function executeBlueprintMcpTool(
       const idx = list.findIndex(
         (s) => (args.id && s.id === args.id) || s.title.toLowerCase() === title.toLowerCase()
       );
-      const entry = {
+      const entry: BlueprintCustomSection = {
         id: idx >= 0 ? list[idx].id : `sec-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         title,
         ...(typeof args.eyebrow === 'string' && args.eyebrow.trim() ? { eyebrow: args.eyebrow.trim().slice(0, 40) } : {}),
         ...(typeof args.subtitle === 'string' && args.subtitle.trim() ? { subtitle: args.subtitle.trim().slice(0, 260) } : {}),
+        ...(typeof args.body === 'string' && args.body.trim() ? { body: args.body.trim().slice(0, 2000) } : {}),
         layout,
         items: parsedItems,
         ...(typeof args.ctaText === 'string' && args.ctaText.trim() ? { ctaText: args.ctaText.trim().slice(0, 50) } : {}),
         ...(typeof args.ctaHref === 'string' && args.ctaHref.trim() ? { ctaHref: args.ctaHref.trim().slice(0, 120) } : {}),
+        ...(imageUrl ? { imageUrl } : {}),
+        ...(args.mediaSide === 'left' || args.mediaSide === 'right' ? { mediaSide: args.mediaSide } : {}),
+        ...(typeof args.embedUrl === 'string' && args.embedUrl.trim() ? { embedUrl: args.embedUrl.trim().slice(0, 500) } : {}),
+        ...(args.aspectRatio === '16:9' || args.aspectRatio === '4:3' || args.aspectRatio === '21:9' || args.aspectRatio === '1:1'
+          ? { aspectRatio: args.aspectRatio }
+          : {}),
         ...(beforeImageUrl ? { beforeImageUrl } : {}),
         ...(afterImageUrl ? { afterImageUrl } : {}),
         ...(typeof args.beforeLabel === 'string' && args.beforeLabel.trim() ? { beforeLabel: args.beforeLabel.trim().slice(0, 30) } : {}),
@@ -1543,11 +1676,16 @@ export function executeBlueprintMcpTool(
       };
       if (idx >= 0) {
         list[idx] = entry;
-        bp.customSections = list;
       } else {
-        bp.customSections = [...list, entry];
+        list.push(entry);
       }
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+
+      if (targetPageSlug && bp.pages) {
+        bp.pages[targetPageIdx] = { ...bp.pages[targetPageIdx], sections: list };
+      } else {
+        bp.customSections = list;
+        bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      }
       bp.updatedAt = new Date().toISOString();
 
       // Detect any social platforms in social_bar that have no configured link yet (defaulting safely to "#")
@@ -1566,15 +1704,254 @@ export function executeBlueprintMcpTool(
         unsetPlatforms.length > 0
           ? ` (Unset social links defaulted to "#": ${unsetPlatforms.join(', ')} — remind the owner to add them in Business Setup → Social Links)`
           : '';
+      const pageSuffix = targetPageSlug ? ` on /${targetPageSlug}` : '';
 
       return {
         ok: true,
         blueprint: bp,
-        changeSummary: `${idx >= 0 ? 'Updated' : 'Added'} custom section "${title}" (${layout})${unsetSuffix}`,
+        changeSummary: `${idx >= 0 ? 'Updated' : 'Added'} section "${title}" (${layout})${pageSuffix}${unsetSuffix}`,
         data: {
           section: entry,
+          ...(targetPageSlug ? { pageSlug: targetPageSlug } : {}),
           ...(unsetPlatforms.length > 0 ? { unsetPlatforms } : {}),
         },
+      };
+    }
+
+    case 'upsert_page': {
+      const slug = normalizePageSlug(String(args.slug || ''));
+      const title = String(args.title || '').trim().slice(0, 100);
+      if (!slug) {
+        return {
+          ok: false,
+          blueprint: bp,
+          changeSummary: 'Invalid page slug',
+          error: 'Provide a URL-safe slug like "about", "pricing", "lookbook", or "policies" (system routes like "api" or "studio" are reserved).',
+        };
+      }
+      if (!title) {
+        return { ok: false, blueprint: bp, changeSummary: 'Missing page title', error: 'title is required.' };
+      }
+
+      const existingPages: BlueprintPage[] = [...(bp.pages || [])];
+      const idx = existingPages.findIndex((p) => p.slug === slug);
+      const prev = idx >= 0 ? existingPages[idx] : undefined;
+
+      const resolveVaultPhoto = (photoNum: unknown): string | undefined => {
+        const n = typeof photoNum === 'number' ? Math.floor(photoNum) : NaN;
+        if (!Number.isFinite(n) || n < 1) return undefined;
+        const asset = (bp.mediaVault || [])[n - 1];
+        return asset ? getAssetRenderSource(asset) || asset.url : undefined;
+      };
+
+      const heroImageUrl =
+        (typeof args.heroImageUrl === 'string' && args.heroImageUrl.trim()
+          ? args.heroImageUrl.trim().slice(0, 500)
+          : undefined) ||
+        resolveVaultPhoto(args.heroPhotoNumber) ||
+        (args.heroImageUrl === '' ? undefined : prev?.heroImageUrl);
+
+      let nextSections: BlueprintCustomSection[] = prev?.sections || [];
+      if (Array.isArray(args.sections)) {
+        nextSections = args.sections
+          .map((rawSec: any, sIdx: number): BlueprintCustomSection | null => {
+            const sTitle = String(rawSec?.title || '').trim().slice(0, 100);
+            if (!sTitle && !rawSec?.html && !rawSec?.body) return null;
+            const layout: BlueprintCustomSectionLayout = (BLUEPRINT_CUSTOM_SECTION_LAYOUTS as readonly string[]).includes(
+              rawSec?.layout
+            )
+              ? (rawSec.layout as BlueprintCustomSectionLayout)
+              : 'split_feature';
+
+            let rawItems: any[] = Array.isArray(rawSec?.items) ? rawSec.items : [];
+            if (rawItems.length === 0 && typeof rawSec?.itemsJson === 'string' && rawSec.itemsJson.trim()) {
+              try {
+                const parsed = JSON.parse(rawSec.itemsJson);
+                if (Array.isArray(parsed)) rawItems = parsed;
+              } catch {}
+            }
+
+            const items = rawItems
+              .map((it: any) => ({
+                label: String(it?.label || '').trim().slice(0, 80),
+                detail: String(it?.detail || '').trim().slice(0, 400),
+                ...(typeof it?.icon === 'string' && it.icon.trim()
+                  ? { icon: resolveCzIconName(it.icon) || it.icon.trim().slice(0, 32) }
+                  : {}),
+                ...(typeof it?.url === 'string' && it.url.trim() ? { url: it.url.trim().slice(0, 300) } : {}),
+                ...(typeof it?.tag === 'string' && it.tag.trim() ? { tag: it.tag.trim().slice(0, 40) } : {}),
+                ...(typeof it?.imageUrl === 'string' && it.imageUrl.trim() ? { imageUrl: it.imageUrl.trim().slice(0, 500) } : {}),
+                ...(typeof it?.price === 'string' && it.price.trim() ? { price: it.price.trim().slice(0, 40) } : {}),
+              }))
+              .filter((it) => Boolean(it.label || it.detail || it.url))
+              .slice(0, 12);
+
+            return {
+              id:
+                typeof rawSec?.id === 'string' && rawSec.id.trim()
+                  ? rawSec.id.trim().slice(0, 60)
+                  : `pg-${slug}-sec-${sIdx + 1}-${Date.now().toString(36)}`,
+              title: sTitle || title,
+              ...(typeof rawSec?.eyebrow === 'string' && rawSec.eyebrow.trim() ? { eyebrow: rawSec.eyebrow.trim().slice(0, 40) } : {}),
+              ...(typeof rawSec?.subtitle === 'string' && rawSec.subtitle.trim() ? { subtitle: rawSec.subtitle.trim().slice(0, 260) } : {}),
+              ...(typeof rawSec?.body === 'string' && rawSec.body.trim() ? { body: rawSec.body.trim().slice(0, 2000) } : {}),
+              layout,
+              items,
+              ...(typeof rawSec?.imageUrl === 'string' && rawSec.imageUrl.trim() ? { imageUrl: rawSec.imageUrl.trim().slice(0, 500) } : {}),
+              ...(rawSec?.mediaSide === 'left' || rawSec?.mediaSide === 'right' ? { mediaSide: rawSec.mediaSide } : {}),
+              ...(typeof rawSec?.embedUrl === 'string' && rawSec.embedUrl.trim() ? { embedUrl: rawSec.embedUrl.trim().slice(0, 500) } : {}),
+              ...(rawSec?.aspectRatio === '16:9' || rawSec?.aspectRatio === '4:3' || rawSec?.aspectRatio === '21:9' || rawSec?.aspectRatio === '1:1'
+                ? { aspectRatio: rawSec.aspectRatio }
+                : {}),
+              ...(typeof rawSec?.ctaText === 'string' && rawSec.ctaText.trim() ? { ctaText: rawSec.ctaText.trim().slice(0, 50) } : {}),
+              ...(typeof rawSec?.ctaHref === 'string' && rawSec.ctaHref.trim() ? { ctaHref: rawSec.ctaHref.trim().slice(0, 120) } : {}),
+              ...(typeof rawSec?.html === 'string' && rawSec.html.trim() ? { html: rawSec.html.trim().slice(0, 12000) } : {}),
+            };
+          })
+          .filter((s): s is BlueprintCustomSection => Boolean(s))
+          .slice(0, 12);
+      }
+
+      const nextPage: BlueprintPage = {
+        id: prev?.id || `page-${slug}-${Date.now().toString(36)}`,
+        slug,
+        title,
+        navLabel:
+          typeof args.navLabel === 'string' && args.navLabel.trim()
+            ? args.navLabel.trim().slice(0, 32)
+            : prev?.navLabel || title.slice(0, 32),
+        showInNav: typeof args.showInNav === 'boolean' ? args.showInNav : prev?.showInNav ?? true,
+        ...(typeof args.eyebrow === 'string' && args.eyebrow.trim()
+          ? { eyebrow: args.eyebrow.trim().slice(0, 40) }
+          : prev?.eyebrow
+            ? { eyebrow: prev.eyebrow }
+            : {}),
+        ...(typeof args.subtitle === 'string' && args.subtitle.trim()
+          ? { subtitle: args.subtitle.trim().slice(0, 260) }
+          : prev?.subtitle
+            ? { subtitle: prev.subtitle }
+            : {}),
+        ...(heroImageUrl ? { heroImageUrl } : {}),
+        ...(args.metaTitle || args.metaDescription || prev?.seo
+          ? {
+              seo: {
+                ...(prev?.seo || {}),
+                ...(typeof args.metaTitle === 'string' && args.metaTitle.trim()
+                  ? { metaTitle: args.metaTitle.trim().slice(0, 80) }
+                  : {}),
+                ...(typeof args.metaDescription === 'string' && args.metaDescription.trim()
+                  ? { metaDescription: args.metaDescription.trim().slice(0, 180) }
+                  : {}),
+              },
+            }
+          : {}),
+        sections: nextSections,
+        includeBookingForm:
+          typeof args.includeBookingForm === 'boolean'
+            ? args.includeBookingForm
+            : prev?.includeBookingForm ?? false,
+      };
+
+      if (idx >= 0) {
+        existingPages[idx] = nextPage;
+      } else {
+        existingPages.push(nextPage);
+      }
+      bp.pages = existingPages.slice(0, 12);
+      bp.updatedAt = new Date().toISOString();
+
+      return {
+        ok: true,
+        blueprint: bp,
+        changeSummary: `${idx >= 0 ? 'Updated' : 'Created'} sub-page "/${slug}" (${title}, ${nextSections.length} sections)`,
+        data: { page: nextPage, totalPages: bp.pages.length },
+      };
+    }
+
+    case 'delete_page': {
+      const slug = normalizePageSlug(String(args.slug || ''));
+      const existingPages = bp.pages || [];
+      const nextPages = existingPages.filter((p) => p.slug !== slug);
+      if (nextPages.length === existingPages.length) {
+        return {
+          ok: false,
+          blueprint: bp,
+          changeSummary: `Page "/${slug}" not found`,
+          error: `No sub-page found with slug "${slug}".`,
+        };
+      }
+      bp.pages = nextPages;
+      bp.updatedAt = new Date().toISOString();
+      return {
+        ok: true,
+        blueprint: bp,
+        changeSummary: `Deleted sub-page "/${slug}"`,
+        data: { remainingPages: nextPages.map((p) => p.slug) },
+      };
+    }
+
+    case 'configure_booking_form': {
+      if (args.resetToDefault) {
+        delete bp.customEnquiryFields;
+        bp.updatedAt = new Date().toISOString();
+        return {
+          ok: true,
+          blueprint: bp,
+          changeSummary: 'Reset booking form fields to default niche questions',
+        };
+      }
+      const rawFields = Array.isArray(args.fields) ? args.fields : [];
+      const allowedTypes = new Set(['text', 'textarea', 'date', 'select']);
+      const parsedFields: BlueprintCustomEnquiryField[] = rawFields
+        .map((f: any, idx: number): BlueprintCustomEnquiryField | null => {
+          const label = String(f?.label || '').trim().slice(0, 60);
+          if (!label) return null;
+          const rawName = String(f?.name || label)
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 32);
+          const name = rawName || `field_${idx + 1}`;
+          const fType = allowedTypes.has(String(f?.type || '').toLowerCase())
+            ? (String(f.type).toLowerCase() as BlueprintCustomEnquiryField['type'])
+            : 'text';
+          const options: string[] = Array.isArray(f?.options)
+            ? f.options.map((o: any) => String(o || '').trim()).filter(Boolean).slice(0, 12)
+            : typeof f?.optionsCsv === 'string' && f.optionsCsv.trim()
+              ? f.optionsCsv.split(',').map((o: string) => o.trim()).filter(Boolean).slice(0, 12)
+              : [];
+          const isReq = f?.required === true || String(f?.required || '').toLowerCase() === 'true';
+          return {
+            name,
+            label,
+            type: fType,
+            ...(typeof f?.placeholder === 'string' && f.placeholder.trim()
+              ? { placeholder: f.placeholder.trim().slice(0, 90) }
+              : {}),
+            required: isReq,
+            ...(fType === 'select' && options.length > 0 ? { options } : {}),
+          };
+        })
+        .filter((f): f is BlueprintCustomEnquiryField => Boolean(f))
+        .slice(0, 8);
+
+      if (parsedFields.length === 0) {
+        return {
+          ok: false,
+          blueprint: bp,
+          changeSummary: 'No valid booking form fields provided',
+          error: 'Pass a fields array with at least one field containing label and type ("text"|"textarea"|"date"|"select").',
+        };
+      }
+
+      bp.customEnquiryFields = parsedFields;
+      bp.updatedAt = new Date().toISOString();
+      return {
+        ok: true,
+        blueprint: bp,
+        changeSummary: `Updated booking form with ${parsedFields.length} custom field${parsedFields.length === 1 ? '' : 's'} (${parsedFields.map((f) => f.label).join(', ')})`,
+        data: { customEnquiryFields: parsedFields },
       };
     }
 

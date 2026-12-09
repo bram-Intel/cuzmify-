@@ -119,6 +119,29 @@ export function buildBlueprintEntitiesSummary(bp: BusinessBlueprint): string {
     lines.push('- Testimonials: 0');
   }
 
+  const pageList = (bp.pages || []).slice(0, 12);
+  if (pageList.length > 0) {
+    lines.push(
+      `- Sub-Pages (${pageList.length}):\n` +
+        pageList
+          .map(
+            (p) =>
+              `  * slug="/${p.slug}" title="${p.title}" navLabel="${p.navLabel || p.title}" sections=${p.sections?.length || 0} showInNav=${p.showInNav !== false}`
+          )
+          .join('\n')
+    );
+  } else {
+    lines.push('- Sub-Pages: 0 (single-page site — use upsert_page to add /about, /pricing, /lookbook, etc.)');
+  }
+
+  if (Array.isArray(bp.customEnquiryFields) && bp.customEnquiryFields.length > 0) {
+    lines.push(
+      `- Custom Booking Form Fields (${bp.customEnquiryFields.length}): ${bp.customEnquiryFields
+        .map((f) => `${f.label}[${f.type}]`)
+        .join(', ')}`
+    );
+  }
+
   return lines.join('\n');
 }
 

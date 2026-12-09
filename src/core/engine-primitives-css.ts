@@ -357,6 +357,73 @@ export const ENGINE_PRIMITIVES_CSS = `
   }
   .cz-floating-wa--right { right: 20px; }
   .cz-floating-wa--left { left: 20px; }
+
+  /* ── Universal LEGO Blocks: Split Feature & Media Embed ───────────────── */
+  .cz-split-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 28px;
+    align-items: center;
+  }
+  @media (min-width: 768px) {
+    .cz-split-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: 44px;
+    }
+    .cz-split-grid--media-right .cz-split-media {
+      order: 2;
+    }
+  }
+  .cz-split-media img,
+  .cz-split-media video {
+    width: 100%;
+    height: auto;
+    max-height: 520px;
+    object-fit: cover;
+    border-radius: 18px;
+    display: block;
+  }
+  .cz-media-embed-frame {
+    position: relative;
+    width: 100%;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #0F172A;
+  }
+  .cz-media-embed-frame iframe,
+  .cz-media-embed-frame video,
+  .cz-media-embed-frame img {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* ── Multi-Page Navbar Links ──────────────────────────────────────────── */
+  .cz-nav-pages {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cz-nav-pages::-webkit-scrollbar {
+    display: none;
+  }
+  .cz-nav-page-link {
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    opacity: 0.78;
+    transition: opacity 0.16s ease;
+  }
+  .cz-nav-page-link:hover,
+  .cz-nav-page-link.is-active {
+    opacity: 1;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .cz-process-step,
     .cz-floating-wa {

@@ -7,7 +7,7 @@ import { HeroBlock } from './blocks/HeroBlock';
 import { ServicesBlock } from './blocks/ServicesBlock';
 import { ProductsBlock } from './blocks/ProductsBlock';
 import { PortfolioBlock } from './blocks/PortfolioBlock';
-import { CustomSectionsBlock } from './blocks/CustomSectionsBlock';
+import { CustomSectionList, CustomSectionsBlock } from './blocks/CustomSectionsBlock';
 import { TestimonialsBlock } from './blocks/TestimonialsBlock';
 import { FaqBlock } from './blocks/FaqBlock';
 import { BookingBlock } from './blocks/BookingBlock';
@@ -70,6 +70,8 @@ export interface BlueprintSiteRendererProps {
   enableTelemetry?: boolean;
   animate?: boolean;
   studioEditable?: boolean;
+  activePageSlug?: string | null;
+  basePath?: string;
 }
 
 /**
@@ -89,6 +91,8 @@ export function BlueprintSiteRenderer({
   enableTelemetry = true,
   animate = false,
   studioEditable = false,
+  activePageSlug = null,
+  basePath = '',
 }: BlueprintSiteRendererProps) {
   const ctx = resolveSiteRenderContext(blueprint, {
     templateId,
@@ -96,12 +100,17 @@ export function BlueprintSiteRenderer({
     domain,
     unavailableDates,
     studioEditable,
+    activePageSlug,
+    basePath,
   });
 
   const { tokens, overrides, getSlotHtml } = ctx;
   const vis = blueprint.sectionVisibility || {};
   const topBarHtml = getSlotHtml('top_bar', 4000);
   const orderedBodyKeys = resolveOrderedBodyKeys(ctx.templateId, overrides?.sectionOrder);
+  const matchedSubPage = activePageSlug
+    ? (blueprint.pages || []).find((p) => p.slug.toLowerCase() === activePageSlug.toLowerCase()) || null
+    : null;
 
   return (
     <>
@@ -123,30 +132,109 @@ export function BlueprintSiteRenderer({
 
         {vis.navbar !== false ? <NavbarBlock ctx={ctx} /> : null}
 
-        {orderedBodyKeys.map((key) => {
-          if (vis[key] === false) return null;
-          const Component = SECTION_REGISTRY[key];
-          if (!Component) return null;
+        {matchedSubPage ? (
+          <>
+            <section
+              data-cuzmify-type="subpage-hero"
+              data-cuzmify-page-slug={matchedSubPage.slug}
+              style={{ padding: '56px 0 36px' }}
+            >
+              <div className={tokens.containerClass} style={{ maxWidth: 920 }}>
+                {matchedSubPage.eyebrow ? (
+                  <span
+                    style={{
+                      fontSize: 11,
+                      letterSpacing: '0.18em',
+                      textTransform: 'uppercase',
+                      color: tokens.accentVar,
+                      fontWeight: 700,
+                      display: 'block',
+                      marginBottom: 8,
+                    }}
+                  >
+                    {matchedSubPage.eyebrow}
+                  </span>
+                ) : null}
+                <h1
+                  data-cuzmify-field="headline"
+                  className={tokens.headingClass}
+                  style={{
+                    fontSize: 'clamp(2rem, 4.5vw, 3.2rem)',
+                    fontWeight: 800,
+                    lineHeight: 1.08,
+                    margin: '0 0 12px',
+                  }}
+                >
+                  {matchedSubPage.title}
+                </h1>
+                {matchedSubPage.subtitle ? (
+                  <p
+                    style={{
+                      fontSize: 16,
+                      lineHeight: 1.65,
+                      color: tokens.mutedVar,
+                      margin: 0,
+                      maxWidth: 640,
+                    }}
+                  >
+                    {matchedSubPage.subtitle}
+                  </p>
+                ) : null}
+                {matchedSubPage.heroImageUrl ? (
+                  <div style={{ marginTop: 28 }}>
+                    <img
+                      src={matchedSubPage.heroImageUrl}
+                      alt={matchedSubPage.title}
+                      style={{
+                        width: '100%',
+                        maxHeight: 460,
+                        objectFit: 'cover',
+                        borderRadius: 20,
+                        border: `1px solid ${tokens.borderVar}`,
+                        display: 'block',
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </section>
 
-          const slotPair = SECTION_SLOT_WRAPPERS[key];
-          const aboveHtml = slotPair ? getSlotHtml(slotPair[0], 4000) : '';
-          const belowHtml = slotPair ? getSlotHtml(slotPair[1], 4000) : '';
+            {animate ? (
+              <SectionRevealIsland>
+                <CustomSectionList sections={matchedSubPage.sections || []} ctx={ctx} />
+              </SectionRevealIsland>
+            ) : (
+              <CustomSectionList sections={matchedSubPage.sections || []} ctx={ctx} />
+            )}
 
-          const sectionNode = <Component ctx={ctx} />;
-          const shouldReveal = animate && key !== 'hero';
+            {matchedSubPage.includeBookingForm ? <BookingBlock ctx={ctx} /> : null}
+          </>
+        ) : (
+          orderedBodyKeys.map((key) => {
+            if (vis[key] === false) return null;
+            const Component = SECTION_REGISTRY[key];
+            if (!Component) return null;
 
-          return (
-            <React.Fragment key={key}>
-              {aboveHtml && slotPair ? (
-                <div data-cuzmify-slot={slotPair[0]} dangerouslySetInnerHTML={{ __html: aboveHtml }} />
-              ) : null}
-              {shouldReveal ? <SectionRevealIsland>{sectionNode}</SectionRevealIsland> : sectionNode}
-              {belowHtml && slotPair ? (
-                <div data-cuzmify-slot={slotPair[1]} dangerouslySetInnerHTML={{ __html: belowHtml }} />
-              ) : null}
-            </React.Fragment>
-          );
-        })}
+            const slotPair = SECTION_SLOT_WRAPPERS[key];
+            const aboveHtml = slotPair ? getSlotHtml(slotPair[0], 4000) : '';
+            const belowHtml = slotPair ? getSlotHtml(slotPair[1], 4000) : '';
+
+            const sectionNode = <Component ctx={ctx} />;
+            const shouldReveal = animate && key !== 'hero';
+
+            return (
+              <React.Fragment key={key}>
+                {aboveHtml && slotPair ? (
+                  <div data-cuzmify-slot={slotPair[0]} dangerouslySetInnerHTML={{ __html: aboveHtml }} />
+                ) : null}
+                {shouldReveal ? <SectionRevealIsland>{sectionNode}</SectionRevealIsland> : sectionNode}
+                {belowHtml && slotPair ? (
+                  <div data-cuzmify-slot={slotPair[1]} dangerouslySetInnerHTML={{ __html: belowHtml }} />
+                ) : null}
+              </React.Fragment>
+            );
+          })
+        )}
 
         <FooterBlock ctx={ctx} />
       </div>

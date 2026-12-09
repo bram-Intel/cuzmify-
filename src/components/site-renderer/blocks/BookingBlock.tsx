@@ -127,13 +127,24 @@ export function BookingBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             submitPrefixHtml={submitPrefixHtml}
             submitSuffixHtml={injectedSuffix}
             serviceOptions={serviceOptions}
-            extraFields={niche.enquiryFields.map((f) => ({
-              id: f.name,
-              label: f.label,
-              placeholder: f.placeholder,
-              type: f.type,
-              required: f.required,
-            }))}
+            extraFields={
+              Array.isArray(blueprint.customEnquiryFields) && blueprint.customEnquiryFields.length > 0
+                ? blueprint.customEnquiryFields.map((f) => ({
+                    id: f.name,
+                    label: f.label,
+                    placeholder: f.placeholder,
+                    type: f.type,
+                    required: f.required,
+                    options: f.options,
+                  }))
+                : niche.enquiryFields.map((f) => ({
+                    id: f.name,
+                    label: f.label,
+                    placeholder: f.placeholder,
+                    type: f.type,
+                    required: f.required,
+                  }))
+            }
             unavailableDates={unavailableDates}
           />
         </div>

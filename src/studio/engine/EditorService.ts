@@ -2205,6 +2205,55 @@ export class EditorService {
       return;
     }
 
+    if (blockId === 'cuzmify-split-feature') {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      const existing = bp.customSections || [];
+      const firstImg = (bp.mediaVault || [])[0];
+      bp.customSections = [
+        ...existing,
+        {
+          id: `sec-story-${Date.now().toString(36)}`,
+          eyebrow: 'Our Story',
+          title: `Behind ${bp.profile?.name || 'Our Studio'}`,
+          subtitle: 'Crafted with intention, precision, and an obsession for timeless detail.',
+          body: 'Share the story behind your brand, your creative philosophy, and what clients love most about working with you.',
+          layout: 'split_feature',
+          mediaSide: 'left',
+          imageUrl: firstImg ? getAssetRenderSource(firstImg) || firstImg.url : '',
+          items: [
+            { label: 'Tailored Approach', detail: 'Every session is planned around your vision.' },
+            { label: 'Consistent Quality', detail: 'Careful finishing from start to final delivery.' },
+          ],
+          ctaText: 'Book a Session',
+          ctaHref: '#booking',
+        },
+      ];
+      this.applyExternalBlueprint(bp, undefined);
+      return;
+    }
+
+    if (blockId === 'cuzmify-media-embed') {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      const existing = bp.customSections || [];
+      const firstMedia = (bp.mediaVault || []).find((m) => m.mediaKind === 'video' || isVideoMediaUrl(m.url)) || (bp.mediaVault || [])[0];
+      bp.customSections = [
+        ...existing,
+        {
+          id: `sec-embed-${Date.now().toString(36)}`,
+          eyebrow: 'Featured Reel & Location',
+          title: 'Watch Our Showreel',
+          subtitle: 'Paste any YouTube, Vimeo, or Google Maps embed link via AI or showcase a Media Vault reel.',
+          layout: 'media_embed',
+          aspectRatio: '16:9',
+          imageUrl: firstMedia ? getAssetRenderSource(firstMedia) || firstMedia.url : '',
+        },
+      ];
+      this.applyExternalBlueprint(bp, undefined);
+      return;
+    }
+
     if (blockId === 'cuzmify-process-steps') {
       const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };

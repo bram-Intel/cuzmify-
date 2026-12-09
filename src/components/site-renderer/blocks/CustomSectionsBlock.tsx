@@ -1,6 +1,7 @@
 import React from 'react';
 import type { BlueprintCustomSection } from '@/core/blueprint-schema';
 import { getSocialPlatformLabel, renderCzIcon } from '@/core/icon-registry';
+import { isVideoMediaUrl } from '@/core/media-utils';
 import {
   resolveBlueprintSocialUrl,
   resolveProfileSocialLinks,
@@ -10,6 +11,69 @@ import { formatArrowCta, type ResolvedSiteRenderContext } from '../theme-tokens'
 import { BeforeAfterIsland } from '../islands/BeforeAfterIsland';
 import { TabsIsland } from '../islands/TabsIsland';
 import { CountdownIsland } from '../islands/CountdownIsland';
+
+/** Strictly allowlisted embed URL converter for YouTube, Vimeo, Google Maps, and Spotify. */
+export function resolveSafeEmbedIframeUrl(rawUrl: string): string | null {
+  const raw = (rawUrl || '').trim();
+  if (!raw || !/^https:\/\//i.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+
+    // YouTube watch / shorts / youtu.be / embed
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id && /^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
+        return `https://www.youtube-nocookie.com/embed/${id}`;
+      }
+    }
+    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com' || host === 'www.youtube-nocookie.com') {
+      if (parsed.pathname.startsWith('/embed/')) {
+        const id = parsed.pathname.replace('/embed/', '').split('/')[0];
+        if (id && /^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
+          return `https://www.youtube-nocookie.com/embed/${id}`;
+        }
+      }
+      if (parsed.pathname.startsWith('/shorts/')) {
+        const id = parsed.pathname.replace('/shorts/', '').split('/')[0];
+        if (id && /^[a-zA-Z0-9_-]{6,20}$/.test(id)) {
+          return `https://www.youtube-nocookie.com/embed/${id}`;
+        }
+      }
+      const v = parsed.searchParams.get('v');
+      if (v && /^[a-zA-Z0-9_-]{6,20}$/.test(v)) {
+        return `https://www.youtube-nocookie.com/embed/${v}`;
+      }
+    }
+
+    // Vimeo
+    if (host === 'vimeo.com' || host === 'www.vimeo.com') {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id && /^\d{5,15}$/.test(id)) {
+        return `https://player.vimeo.com/video/${id}`;
+      }
+    }
+    if (host === 'player.vimeo.com' && /^\/video\/\d{5,15}/.test(parsed.pathname)) {
+      return `https://player.vimeo.com${parsed.pathname}`;
+    }
+
+    // Google Maps embed
+    if (
+      (host === 'www.google.com' || host === 'maps.google.com') &&
+      (parsed.pathname.startsWith('/maps/embed') || parsed.searchParams.get('output') === 'embed')
+    ) {
+      return parsed.toString();
+    }
+
+    // Spotify embed
+    if (host === 'open.spotify.com' && parsed.pathname.startsWith('/embed/')) {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 function SectionHeader({
   sec,
@@ -532,6 +596,183 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
     );
   },
 
+  split_feature: (sec, ctx) => {
+    const { tokens } = ctx;
+    const mediaUrl = (sec.imageUrl || '').trim();
+    const isVideo = mediaUrl ? isVideoMediaUrl(mediaUrl) : false;
+    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    const mediaRight = sec.mediaSide === 'right';
+
+    return (
+      <div className={`cz-split-grid ${mediaRight ? 'cz-split-grid--media-right' : ''}`}>
+        {mediaUrl ? (
+          <div className="cz-split-media">
+            {isVideo ? (
+              <video
+                src={mediaUrl}
+                muted
+                loop
+                autoPlay
+                playsInline
+                controls
+                style={{ border: `1px solid ${tokens.borderVar}` }}
+              />
+            ) : (
+              <img
+                src={mediaUrl}
+                alt={sec.title}
+                loading="lazy"
+                style={{ border: `1px solid ${tokens.borderVar}` }}
+              />
+            )}
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
+          <div>
+            <SectionHeader sec={sec} ctx={ctx} />
+            {sec.body ? (
+              <p
+                style={{
+                  fontSize: 15,
+                  lineHeight: 1.75,
+                  color: tokens.inkVar,
+                  opacity: 0.88,
+                  margin: '0 0 12px',
+                  whiteSpace: 'pre-line',
+                }}
+              >
+                {sec.body}
+              </p>
+            ) : null}
+          </div>
+
+          {items.length > 0 ? (
+            <ul
+              style={{
+                listStyle: 'none',
+                padding: 0,
+                margin: '0 0 8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                width: '100%',
+              }}
+            >
+              {items.map((it, idx) => {
+                const iconSvg = renderCzIcon(it.icon || 'check-circle', {
+                  size: 15,
+                  color: tokens.accentVar,
+                });
+                return (
+                  <li
+                    key={`${it.label}-${idx}`}
+                    data-cuzmify-item-index={idx}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 14, lineHeight: 1.5 }}
+                  >
+                    <span style={{ marginTop: 2 }} dangerouslySetInnerHTML={{ __html: iconSvg }} />
+                    <span>
+                      <strong data-cuzmify-field="custom-item-label" data-cuzmify-item-index={idx}>
+                        {it.label}
+                      </strong>
+                      {it.detail ? (
+                        <span
+                          data-cuzmify-field="custom-item-detail"
+                          data-cuzmify-item-index={idx}
+                          style={{ color: tokens.mutedVar }}
+                        >
+                          {' '}
+                          — {it.detail}
+                        </span>
+                      ) : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+
+          {sec.ctaText ? (
+            <a
+              data-cuzmify-field="custom-cta"
+              href={sec.ctaHref || '#booking'}
+              style={{
+                padding: '12px 22px',
+                borderRadius: tokens.ctaRadius,
+                background: tokens.accentVar,
+                color: tokens.isDark ? '#09090B' : '#FFFFFF',
+                fontSize: 13,
+                fontWeight: 700,
+                textDecoration: 'none',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {formatArrowCta(sec.ctaText)}
+            </a>
+          ) : null}
+        </div>
+      </div>
+    );
+  },
+
+  media_embed: (sec, ctx) => {
+    const { tokens } = ctx;
+    const safeIframe = sec.embedUrl ? resolveSafeEmbedIframeUrl(sec.embedUrl) : null;
+    const directMedia = (sec.imageUrl || '').trim();
+    const isVideo = directMedia ? isVideoMediaUrl(directMedia) : false;
+    const ratioCss =
+      sec.aspectRatio === '4:3'
+        ? '4 / 3'
+        : sec.aspectRatio === '21:9'
+          ? '21 / 9'
+          : sec.aspectRatio === '1:1'
+            ? '1 / 1'
+            : '16 / 9';
+
+    return (
+      <div style={{ maxWidth: 960, margin: '0 auto' }}>
+        <SectionHeader sec={sec} ctx={ctx} />
+        <div
+          className="cz-media-embed-frame"
+          style={{ aspectRatio: ratioCss, border: `1px solid ${tokens.borderVar}` }}
+        >
+          {safeIframe ? (
+            <iframe
+              src={safeIframe}
+              title={sec.title || 'Embedded Media'}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          ) : directMedia ? (
+            isVideo ? (
+              <video src={directMedia} controls playsInline preload="metadata" />
+            ) : (
+              <img src={directMedia} alt={sec.title} loading="lazy" />
+            )
+          ) : (
+            <div
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 24,
+                fontSize: 13,
+                color: '#94A3B8',
+                textAlign: 'center',
+              }}
+            >
+              Add a YouTube, Vimeo, Google Maps embed URL, or a video/photo URL to display media here.
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  },
+
   cards: (sec, ctx) => {
     const { tokens } = ctx;
     const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
@@ -541,34 +782,89 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 16 }}>
           {items.map((it, idx) => {
             const iconSvg = it.icon ? renderCzIcon(it.icon, { size: 18, color: tokens.accentVar }) : '';
+            const safeUrl =
+              it.url && (/^https?:\/\//i.test(it.url) || it.url.startsWith('/') || it.url.startsWith('#'))
+                ? it.url
+                : '';
             return (
               <div
                 key={`${it.label}-${idx}`}
                 data-cuzmify-item-index={idx}
                 style={{
-                  padding: 20,
+                  padding: it.imageUrl ? 0 : 20,
                   borderRadius: 16,
                   border: `1px solid ${tokens.borderVar}`,
                   background: tokens.surfaceVar,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
                 }}
               >
-                {iconSvg ? <div style={{ marginBottom: 10 }} dangerouslySetInnerHTML={{ __html: iconSvg }} /> : null}
-                <h3
-                  data-cuzmify-field="custom-item-label"
-                  data-cuzmify-item-index={idx}
-                  style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: tokens.accentVar }}
-                >
-                  {it.label}
-                </h3>
-                {it.detail ? (
-                  <p
-                    data-cuzmify-field="custom-item-detail"
-                    data-cuzmify-item-index={idx}
-                    style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: tokens.mutedVar }}
-                  >
-                    {it.detail}
-                  </p>
+                {it.imageUrl ? (
+                  <img
+                    src={it.imageUrl}
+                    alt={it.label}
+                    loading="lazy"
+                    style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', display: 'block' }}
+                  />
                 ) : null}
+                <div style={{ padding: it.imageUrl ? 18 : 0, display: 'flex', flexDirection: 'column', flex: 1 }}>
+                  {iconSvg && !it.imageUrl ? (
+                    <div style={{ marginBottom: 10 }} dangerouslySetInnerHTML={{ __html: iconSvg }} />
+                  ) : null}
+                  {(it.tag || it.price) ? (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                      {it.tag ? (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            letterSpacing: '0.12em',
+                            textTransform: 'uppercase',
+                            color: tokens.accentVar,
+                          }}
+                        >
+                          {it.tag}
+                        </span>
+                      ) : <span />}
+                      {it.price ? (
+                        <span style={{ fontSize: 13, fontWeight: 800, color: tokens.inkVar }}>{it.price}</span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <h3
+                    data-cuzmify-field="custom-item-label"
+                    data-cuzmify-item-index={idx}
+                    style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: tokens.accentVar }}
+                  >
+                    {it.label}
+                  </h3>
+                  {it.detail ? (
+                    <p
+                      data-cuzmify-field="custom-item-detail"
+                      data-cuzmify-item-index={idx}
+                      style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: tokens.mutedVar }}
+                    >
+                      {it.detail}
+                    </p>
+                  ) : null}
+                  {safeUrl ? (
+                    <a
+                      href={safeUrl}
+                      target={safeUrl.startsWith('http') ? '_blank' : undefined}
+                      rel={safeUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      style={{
+                        marginTop: 12,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: tokens.accentVar,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      Explore →
+                    </a>
+                  ) : null}
+                </div>
               </div>
             );
           })}
@@ -580,14 +876,20 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
 CUSTOM_LAYOUT_REGISTRY.hours_info = CUSTOM_LAYOUT_REGISTRY.checklist;
 
-export function CustomSectionsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
-  const { blueprint, tokens } = ctx;
-  const list = (blueprint.customSections || []).filter((s) => Boolean(s?.title?.trim() || s?.html?.trim()));
+export function CustomSectionList({
+  sections,
+  ctx,
+}: {
+  sections: BlueprintCustomSection[];
+  ctx: ResolvedSiteRenderContext;
+}) {
+  const { tokens } = ctx;
+  const list = (sections || []).filter((s) => Boolean(s?.title?.trim() || s?.html?.trim() || s?.body?.trim()));
   if (list.length === 0) return null;
 
   return (
     <>
-      {list.slice(0, 8).map((sec) => {
+      {list.slice(0, 12).map((sec) => {
         const renderer = CUSTOM_LAYOUT_REGISTRY[sec.layout] || CUSTOM_LAYOUT_REGISTRY.cards;
         const isSlimRibbon = sec.layout === 'ticker_strip';
         return (
@@ -608,4 +910,8 @@ export function CustomSectionsBlock({ ctx }: { ctx: ResolvedSiteRenderContext })
       })}
     </>
   );
+}
+
+export function CustomSectionsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
+  return <CustomSectionList sections={ctx.blueprint.customSections || []} ctx={ctx} />;
 }

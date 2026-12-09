@@ -60,6 +60,7 @@ const MemoizedMobileSiteRenderer = React.memo(function MemoizedMobileSiteRendere
   blueprint,
   templateId,
   siteId,
+  activePageSlug = null,
   animate = false,
   className,
   rootRef,
@@ -71,6 +72,7 @@ const MemoizedMobileSiteRenderer = React.memo(function MemoizedMobileSiteRendere
   blueprint: BusinessBlueprint;
   templateId: string;
   siteId: string;
+  activePageSlug?: string | null;
   animate?: boolean;
   className: string;
   rootRef?: React.RefObject<HTMLDivElement | null>;
@@ -131,6 +133,7 @@ const MemoizedMobileSiteRenderer = React.memo(function MemoizedMobileSiteRendere
         enableTelemetry={false}
         animate={animate}
         studioEditable={!animate}
+        activePageSlug={activePageSlug}
       />
     </div>
   );
@@ -162,6 +165,7 @@ export function MobilePreviewPane() {
   } = useEditor();
 
   const [checklistCollapsed, setChecklistCollapsed] = useState(false);
+  const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
   const [mobileAiBanner, setMobileAiBanner] = useState<AIPanelAppliedPayload | null>(null);
   const aiSheetTouchStartYRef = useRef<number | null>(null);
@@ -410,6 +414,16 @@ export function MobilePreviewPane() {
       return;
     }
 
+    // Tapping a multi-page nav link switches preview page seamlessly inside Mobile Studio
+    const navPageLink = rawTarget.closest<HTMLElement>('a[data-cuzmify-page-slug]');
+    if (navPageLink) {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetSlug = navPageLink.getAttribute('data-cuzmify-page-slug') || '';
+      setActivePageSlug(targetSlug || null);
+      return;
+    }
+
     // Tapping Brand Logo opens Logo & Socials module directly
     if (rawTarget.closest('[data-cuzmify-img-role="logo"]')) {
       e.stopPropagation();
@@ -566,6 +580,7 @@ export function MobilePreviewPane() {
             blueprint={renderSnapshot.bp}
             templateId={renderSnapshot.tplId}
             siteId={projectId}
+            activePageSlug={activePageSlug}
             animate
             className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain"
           />
@@ -847,6 +862,33 @@ export function MobilePreviewPane() {
             </div>
           </div>
 
+          {/* Multi-Page Switcher Pills when site has sub-pages */}
+          {(activeBp.pages || []).length > 0 && (
+            <div className="px-2.5 py-1.5 bg-white border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+              <button
+                type="button"
+                onClick={() => setActivePageSlug(null)}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 cursor-pointer ${
+                  !activePageSlug ? 'bg-[#0D5771] text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                Home
+              </button>
+              {(activeBp.pages || []).map((pg) => (
+                <button
+                  key={pg.id || pg.slug}
+                  type="button"
+                  onClick={() => setActivePageSlug(pg.slug)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 cursor-pointer ${
+                    activePageSlug === pg.slug ? 'bg-[#0D5771] text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {pg.navLabel || pg.title}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Lightweight Touch Editing Hint Bar */}
           {pickToCopyMode ? (
             <div className="px-3 py-1.5 bg-[#0D5771] text-white flex items-center justify-center gap-2 text-[10px] font-mono font-bold">
@@ -924,6 +966,7 @@ export function MobilePreviewPane() {
                 blueprint={renderSnapshot.bp}
                 templateId={renderSnapshot.tplId}
                 siteId={projectId}
+                activePageSlug={activePageSlug}
                 className="cz-mobile-editable-preview"
                 onClick={handlePreviewClick}
                 onDoubleClick={handlePreviewDoubleClick}

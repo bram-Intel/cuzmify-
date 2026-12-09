@@ -1,7 +1,8 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { createDefaultBlueprint } from '@/core/blueprint-schema';
+import { createDefaultBlueprint, normalizePageSlug } from '@/core/blueprint-schema';
+import { resolveSafeEmbedIframeUrl } from '@/components/site-renderer/blocks/CustomSectionsBlock';
 import { EditorService } from '@/studio/engine/EditorService';
 import { executeBlueprintMcpTool } from '@/lib/mcp/cuzmify-tools';
 import { inspectRenderedSite } from '@/lib/mcp/site-inspector';
@@ -376,5 +377,133 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     const seoRes = executeBlueprintMcpTool('configure_seo', { ogPhotoNumber: 1 }, bp);
     expect(seoRes.ok).toBe(true);
     expect(seoRes.blueprint.seo?.ogImageUrl).toBe('https://example.com/reel-poster.jpg');
+  });
+
+  it('supports Phase 4 multi-page websites, universal LEGO blocks (split_feature, media_embed, upgraded cards), and custom booking form fields', () => {
+    // 1. Slug safety & reserved route guard
+    expect(normalizePageSlug(' About Us! ')).toBe('about-us');
+    expect(normalizePageSlug('api')).toBe('');
+    expect(normalizePageSlug('studio')).toBe('');
+
+    // 2. Strict allowlist embed sanitization
+    expect(resolveSafeEmbedIframeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+    );
+    expect(resolveSafeEmbedIframeUrl('https://vimeo.com/123456789')).toBe(
+      'https://player.vimeo.com/video/123456789'
+    );
+    expect(resolveSafeEmbedIframeUrl('https://evil.example.com/phish')).toBeNull();
+
+    // 3. Create /about sub-page via MCP upsert_page
+    let bp = createDefaultBlueprint({ name: 'Nivea Cinema', city: 'Lagos' });
+    const pageRes = executeBlueprintMcpTool(
+      'upsert_page',
+      {
+        slug: 'about',
+        title: 'About Nivea Cinema',
+        navLabel: 'About',
+        eyebrow: 'The Studio',
+        subtitle: 'Storytelling crafted frame by frame.',
+        includeBookingForm: true,
+        sections: [
+          {
+            layout: 'split_feature',
+            title: 'Our Philosophy',
+            body: 'Every frame is composed with cinema lighting.',
+            imageUrl: 'https://example.com/founder.jpg',
+            mediaSide: 'right',
+            ctaText: 'Book Now',
+          },
+          {
+            layout: 'media_embed',
+            title: '2026 Showreel',
+            embedUrl: 'https://youtu.be/dQw4w9WgXcQ',
+          },
+          {
+            layout: 'cards',
+            title: 'Meet The Crew',
+            itemsJson: JSON.stringify([
+              {
+                label: 'Ada',
+                detail: 'Lead Director',
+                tag: 'FOUNDER',
+                price: 'Lagos',
+                imageUrl: 'https://example.com/ada.jpg',
+                url: 'https://instagram.com/ada',
+              },
+            ]),
+          },
+        ],
+      },
+      bp
+    );
+    expect(pageRes.ok).toBe(true);
+    bp = pageRes.blueprint;
+    expect(bp.pages).toHaveLength(1);
+
+    // 4. Add a section directly onto /about via upsert_custom_section(pageSlug="about")
+    const subSecRes = executeBlueprintMcpTool(
+      'upsert_custom_section',
+      {
+        pageSlug: 'about',
+        layout: 'stats_strip',
+        title: 'Studio Numbers',
+        items: [{ label: '200+', detail: 'Films Shot', icon: 'award' }],
+      },
+      bp
+    );
+    expect(subSecRes.ok).toBe(true);
+    bp = subSecRes.blueprint;
+    expect(bp.pages?.[0].sections).toHaveLength(4);
+
+    // 5. Configure custom booking form fields (dropdown + text)
+    const formRes = executeBlueprintMcpTool(
+      'configure_booking_form',
+      {
+        fields: [
+          {
+            name: 'shoot_budget',
+            label: 'Estimated Budget',
+            type: 'select',
+            optionsCsv: 'Under ₦200k, ₦200k–₦500k, ₦500k+',
+            required: 'true',
+          },
+          {
+            name: 'venue',
+            label: 'Shoot Location',
+            type: 'text',
+            placeholder: 'Lekki / VI / Studio',
+          },
+        ],
+      },
+      bp
+    );
+    expect(formRes.ok).toBe(true);
+    bp = formRes.blueprint;
+
+    // 6. Render /about sub-page via BlueprintSiteRenderer
+    const aboutHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer
+        blueprint={bp}
+        templateId="noir-showcase"
+        basePath="/s/nivea"
+        activePageSlug="about"
+        enableTelemetry={false}
+      />
+    );
+    expect(aboutHtml).toContain('href="/s/nivea/about"');
+    expect(aboutHtml).toContain('About Nivea Cinema');
+    expect(aboutHtml).toContain('cz-split-grid--media-right');
+    expect(aboutHtml).toContain('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(aboutHtml).toContain('https://example.com/ada.jpg');
+    expect(aboutHtml).toContain('FOUNDER');
+    expect(aboutHtml).toContain('Studio Numbers');
+    expect(aboutHtml).toContain('Estimated Budget');
+    expect(aboutHtml).toContain('₦200k–₦500k');
+
+    // 7. Delete sub-page cleanly via MCP delete_page
+    const delRes = executeBlueprintMcpTool('delete_page', { slug: 'about' }, bp);
+    expect(delRes.ok).toBe(true);
+    expect(delRes.blueprint.pages).toHaveLength(0);
   });
 });

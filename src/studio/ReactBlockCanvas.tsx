@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  FilePlus2,
   Image as ImageIcon,
   Loader2,
   MessageSquare,
@@ -27,7 +28,7 @@ import {
   type MobileImageTarget,
   type MobileTextTarget,
 } from './mobile-preview-edit';
-import type { MediaVaultAsset } from '@/core/blueprint-schema';
+import { normalizePageSlug, type BlueprintPage, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { buildCanonicalPageSections, type CanonicalSectionItem } from './sections-catalog';
 
 interface OverlayRect {
@@ -122,6 +123,85 @@ export function ReactBlockCanvas() {
 
   const [swapMediaTarget, setSwapMediaTarget] = useState<MobileImageTarget | null>(null);
   const [isUploadingSwap, setIsUploadingSwap] = useState(false);
+  const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
+  const [addingPage, setAddingPage] = useState(false);
+  const [newPageTitle, setNewPageTitle] = useState('');
+
+  const subPages = blueprint?.pages || [];
+
+  // Reset to Home if active sub-page was deleted
+  useEffect(() => {
+    if (activePageSlug && !subPages.some((p) => p.slug === activePageSlug)) {
+      setActivePageSlug(null);
+    }
+  }, [activePageSlug, subPages]);
+
+  const handleQuickAddSubPage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!service || !blueprint) return;
+    const rawTitle = newPageTitle.trim();
+    if (!rawTitle) return;
+    const slug = normalizePageSlug(rawTitle);
+    if (!slug) {
+      setSaveToast('Choose a different page name (e.g. About, Pricing, Lookbook).');
+      setTimeout(() => setSaveToast(null), 2400);
+      return;
+    }
+    const latestBp = JSON.parse(JSON.stringify(service.getBlueprint()));
+    const existingPages: BlueprintPage[] = latestBp.pages || [];
+    if (existingPages.some((p) => p.slug === slug)) {
+      setActivePageSlug(slug);
+      setAddingPage(false);
+      setNewPageTitle('');
+      return;
+    }
+    const firstImg = (latestBp.mediaVault || [])[0];
+    const newPage: BlueprintPage = {
+      id: `page-${slug}-${Date.now().toString(36)}`,
+      slug,
+      title: rawTitle,
+      navLabel: rawTitle,
+      showInNav: true,
+      eyebrow: latestBp.profile?.name || 'Studio',
+      subtitle: `Learn more about ${rawTitle.toLowerCase()} at ${latestBp.profile?.name || 'our studio'}.`,
+      sections: [
+        {
+          id: `sec-${slug}-intro`,
+          eyebrow: rawTitle,
+          title: `${rawTitle} — ${latestBp.profile?.name || 'Our Story'}`,
+          subtitle: 'Edit this page with Cuzmify AI or add custom blocks anytime.',
+          body: 'Share your story, policies, team, or detailed showcase here. Every page inherits your active theme, navbar, and footer automatically.',
+          layout: 'split_feature',
+          mediaSide: 'left',
+          imageUrl: firstImg ? getAssetRenderSource(firstImg) || firstImg.url : '',
+          ctaText: 'Book a Session',
+          ctaHref: '#booking',
+        },
+      ],
+      includeBookingForm: true,
+    };
+    latestBp.pages = [...existingPages, newPage];
+    latestBp.updatedAt = new Date().toISOString();
+    service.applyExternalBlueprint(latestBp, projectId);
+    setActivePageSlug(slug);
+    setAddingPage(false);
+    setNewPageTitle('');
+    setSaveToast(`✓ Added /${slug} page`);
+    setTimeout(() => setSaveToast(null), 2400);
+    requestAnimationFrame(() => void handleSave(true));
+  };
+
+  const handleDeleteSubPage = (slug: string) => {
+    if (!service) return;
+    const latestBp = JSON.parse(JSON.stringify(service.getBlueprint()));
+    latestBp.pages = (latestBp.pages || []).filter((p: BlueprintPage) => p.slug !== slug);
+    latestBp.updatedAt = new Date().toISOString();
+    service.applyExternalBlueprint(latestBp, projectId);
+    if (activePageSlug === slug) setActivePageSlug(null);
+    setSaveToast(`Removed /${slug} page`);
+    setTimeout(() => setSaveToast(null), 2200);
+    requestAnimationFrame(() => void handleSave(true));
+  };
 
   const canonicalSections = useMemo(() => buildCanonicalPageSections(blueprint), [blueprint]);
   const reorderableSections = useMemo(
@@ -368,6 +448,17 @@ export function ReactBlockCanvas() {
       e.preventDefault();
     }
 
+    // 0. Check if clicked a multi-page nav link -> switch active Studio page cleanly
+    const navPageLink = rawTarget.closest<HTMLElement>('[data-cuzmify-page-slug]');
+    if (navPageLink && navPageLink.tagName.toLowerCase() === 'a') {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetSlug = navPageLink.getAttribute('data-cuzmify-page-slug') || '';
+      clearSelection();
+      setActivePageSlug(targetSlug || null);
+      return;
+    }
+
     // 1. Check if clicked a Brand Logo -> open Logo & Socials module directly
     const logoEl = rawTarget.closest<HTMLElement>('[data-cuzmify-img-role="logo"]');
     if (logoEl) {
@@ -525,6 +616,108 @@ export function ReactBlockCanvas() {
       ref={scrollWrapRef}
       className="relative flex-1 w-full h-full overflow-y-auto overflow-x-hidden bg-[#E2E8F0]/55"
     >
+      {/* Compact Multi-Page Switcher Bar */}
+      <div
+        data-cuzmify-canvas-chrome="true"
+        className="sticky top-0 z-40 px-3 py-1.5 bg-white/92 backdrop-blur-md border-b border-slate-200/90 flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0">
+            Pages:
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              clearSelection();
+              setActivePageSlug(null);
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all shrink-0 ${
+              !activePageSlug
+                ? 'bg-[#0D5771] text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Home (/)
+          </button>
+          {subPages.map((pg) => {
+            const isCurrent = activePageSlug === pg.slug;
+            return (
+              <div
+                key={pg.id || pg.slug}
+                className={`inline-flex items-center rounded-lg text-[11px] font-bold transition-all shrink-0 ${
+                  isCurrent
+                    ? 'bg-[#0D5771] text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSelection();
+                    setActivePageSlug(pg.slug);
+                  }}
+                  className="px-2.5 py-1 cursor-pointer"
+                >
+                  {pg.navLabel || pg.title} <span className="opacity-65 font-mono text-[10px]">/{pg.slug}</span>
+                </button>
+                {!isPreviewMode && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSubPage(pg.slug)}
+                    title={`Delete /${pg.slug} page`}
+                    className="pr-1.5 pl-0.5 py-1 opacity-70 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {!isPreviewMode && (
+          <div className="shrink-0">
+            {addingPage ? (
+              <form onSubmit={handleQuickAddSubPage} className="flex items-center gap-1">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newPageTitle}
+                  onChange={(e) => setNewPageTitle(e.target.value)}
+                  placeholder="e.g. About, Pricing"
+                  className="w-36 px-2 py-1 rounded-lg text-[11px] bg-slate-50 border border-slate-300 focus:outline-none focus:border-[#0D5771]"
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-1 rounded-lg bg-[#0D5771] text-white text-[10px] font-bold cursor-pointer"
+                >
+                  Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingPage(false);
+                    setNewPageTitle('');
+                  }}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingPage(true)}
+                className="px-2.5 py-1 rounded-lg bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <FilePlus2 className="w-3 h-3" />
+                <span>Add Page</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Inline Editing Floating Status Pill */}
       {editingBanner && (
         <div
@@ -551,6 +744,7 @@ export function ReactBlockCanvas() {
           siteId={projectId}
           enableTelemetry={false}
           studioEditable={!isPreviewMode}
+          activePageSlug={activePageSlug}
         />
 
         {/* Hover Outline (non-intrusive pointer-events-none) */}

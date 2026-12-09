@@ -235,6 +235,8 @@ export const BLUEPRINT_CUSTOM_SECTION_LAYOUTS = [
   'countdown_banner',
   'ticker_strip',
   'process_steps',
+  'split_feature',
+  'media_embed',
   'custom_html',
 ] as const;
 
@@ -245,6 +247,7 @@ export interface BlueprintCustomSection {
   eyebrow?: string;
   title: string;
   subtitle?: string;
+  body?: string;
   layout: BlueprintCustomSectionLayout;
   items?: Array<{
     label: string;
@@ -252,9 +255,15 @@ export interface BlueprintCustomSection {
     icon?: string;
     url?: string;
     tag?: string;
+    imageUrl?: string;
+    price?: string;
   }>;
   ctaText?: string;
   ctaHref?: string;
+  imageUrl?: string;
+  mediaSide?: 'left' | 'right';
+  embedUrl?: string;
+  aspectRatio?: '16:9' | '4:3' | '21:9' | '1:1';
   beforeImageUrl?: string;
   afterImageUrl?: string;
   beforeLabel?: string;
@@ -262,6 +271,69 @@ export interface BlueprintCustomSection {
   countdownTargetIso?: string;
   countdownExpiredText?: string;
   html?: string;
+}
+
+export interface BlueprintCustomEnquiryField {
+  name: string;
+  label: string;
+  type: 'text' | 'textarea' | 'date' | 'select';
+  placeholder?: string;
+  required?: boolean;
+  options?: string[];
+}
+
+export interface BlueprintPage {
+  id: string;
+  slug: string;
+  title: string;
+  navLabel?: string;
+  showInNav?: boolean;
+  eyebrow?: string;
+  subtitle?: string;
+  heroImageUrl?: string;
+  seo?: {
+    metaTitle?: string;
+    metaDescription?: string;
+    ogImageUrl?: string;
+  };
+  sections: BlueprintCustomSection[];
+  includeBookingForm?: boolean;
+}
+
+const RESERVED_PAGE_SLUGS = new Set([
+  'api',
+  'studio',
+  'dashboard',
+  'admin',
+  'login',
+  'onboarding',
+  'editor',
+  'importer',
+  'marketplace',
+  'profile',
+  'privacy',
+  'terms',
+  'support',
+  's',
+  'site',
+  'auth',
+  'mcp',
+  'home',
+  'index',
+]);
+
+/** Normalizes any user/AI page slug into a clean, URL-safe path segment (max 40 chars). */
+export function normalizePageSlug(raw: string): string {
+  const cleaned = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  if (!cleaned || RESERVED_PAGE_SLUGS.has(cleaned)) return '';
+  return cleaned;
 }
 
 export const BLUEPRINT_INJECTION_SLOTS = [
@@ -335,6 +407,8 @@ export interface BusinessBlueprint {
   seo?: BlueprintSeoConfig;
   testimonials?: BlueprintTestimonialItem[];
   faqs?: BlueprintFaqItem[];
+  pages?: BlueprintPage[];
+  customEnquiryFields?: BlueprintCustomEnquiryField[];
   updatedAt: string;
 }
 

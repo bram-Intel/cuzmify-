@@ -179,6 +179,24 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
     tone: 'amber',
   },
   {
+    id: 'cuzmify-split-feature',
+    sectionKey: 'custom',
+    customLayout: 'split_feature',
+    label: 'About / Story Split',
+    desc: 'Photo + narrative story, bullets & CTA',
+    iconName: 'hero',
+    tone: 'sky',
+  },
+  {
+    id: 'cuzmify-media-embed',
+    sectionKey: 'custom',
+    customLayout: 'media_embed',
+    label: 'Video / Map Embed',
+    desc: 'YouTube, Vimeo, Reel or Google Map',
+    iconName: 'gallery',
+    tone: 'teal',
+  },
+  {
     id: 'cuzmify-process-steps',
     sectionKey: 'custom',
     customLayout: 'process_steps',
@@ -283,7 +301,11 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
                   ? 'Process'
                   : sec.layout === 'ticker_strip'
                     ? 'Ribbon'
-                    : 'Custom',
+                    : sec.layout === 'split_feature'
+                      ? 'Story'
+                      : sec.layout === 'media_embed'
+                        ? 'Embed'
+                        : 'Custom',
           reorderable: true,
         });
       }

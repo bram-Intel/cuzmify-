@@ -1,12 +1,15 @@
 import React from 'react';
-import { prisma } from '@/lib/prisma';
 import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import { buildPublicSiteJsonLd, buildPublicSiteMetadata } from '@/lib/seo-metadata';
-import { parseEventDateToKey } from '@/lib/calendar-utils';
+import {
+  getPublicSiteByDomain,
+  getSiteUnavailableDateKeys,
+  resolvePublicSiteBasePath,
+} from '@/lib/public-site-loader';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
@@ -16,65 +19,15 @@ interface SubdomainPageProps {
   params: Promise<{ domain: string }>;
 }
 
-/** Fetch site by subdomain, custom domain, id, or normalized name */
-async function getSiteByDomain(domainSlug: string) {
-  const normalized = decodeURIComponent(domainSlug).toLowerCase().trim();
-
-  // 1. Direct subdomain match (prioritize latest updated site)
-  let site = await prisma.site.findFirst({
-    where: {
-      OR: [
-        { subdomain: { equals: normalized, mode: 'insensitive' } },
-        { customDomain: { equals: normalized, mode: 'insensitive' } },
-        { domain: { equals: normalized, mode: 'insensitive' } },
-        { id: normalized },
-      ],
-    },
-    orderBy: { updatedAt: 'desc' },
-  });
-
-  // 2. If not found, try matching by business name slug
-  if (!site) {
-    const allSites = await prisma.site.findMany({
-      select: {
-        id: true,
-        name: true,
-        subdomain: true,
-        htmlContent: true,
-        grapesData: true,
-        blueprintData: true,
-        templateId: true,
-        whatsappPhone: true,
-        plan: true,
-        theme: true,
-        category: true,
-        template: true,
-        status: true,
-        liveUrl: true,
-      },
-      orderBy: { updatedAt: 'desc' },
-      take: 100,
-    });
-
-    site = allSites.find((s: { name: string }) => {
-      const slug = s.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const slugWithHyphens = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      return slug === normalized.replace(/[^a-z0-9]/g, '') || slugWithHyphens === normalized;
-    }) as any || null;
-  }
-
-  return site;
-}
-
 export async function generateMetadata({ params }: SubdomainPageProps): Promise<Metadata> {
   const { domain } = await params;
-  const site = await getSiteByDomain(domain);
+  const site = await getPublicSiteByDomain(domain);
   return buildPublicSiteMetadata(site as any, domain);
 }
 
 export default async function SubdomainSitePage({ params }: SubdomainPageProps) {
   const { domain } = await params;
-  const site = await getSiteByDomain(domain);
+  const site = await getPublicSiteByDomain(domain);
 
   // Canonical Phase 2 React Renderer: render modern blueprintData sites directly via
   // React Server Components + lightweight Client Islands (legacy grapesData sites fall back cleanly to HTML).
@@ -137,22 +90,10 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
   const isProSite = (site as any).plan === 'pro';
   const jsonLd = buildPublicSiteJsonLd(site as any);
 
-  // Sync creator's blocked off-days from Dashboard Booking Calendar into live Booking Form
-  let unavailableDates: string[] = [];
-  if (parsedBlueprint) {
-    try {
-      const blockedRows = await prisma.enquiry.findMany({
-        where: { siteId: site.id, status: 'blocked' },
-        select: { eventDate: true },
-        take: 120,
-      });
-      unavailableDates = blockedRows
-        .map((r: { eventDate: string | null }) => parseEventDateToKey(r.eventDate))
-        .filter((k: string | null): k is string => Boolean(k));
-    } catch {
-      // Non-critical calendar sync fallback
-    }
-  }
+  const [unavailableDates, basePath] = await Promise.all([
+    parsedBlueprint ? getSiteUnavailableDateKeys(site.id) : Promise.resolve([]),
+    resolvePublicSiteBasePath(domain),
+  ]);
 
   return (
     <>
@@ -183,6 +124,7 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
             templateId={resolvedTplId}
             siteId={site.id}
             domain={domain}
+            basePath={basePath}
             unavailableDates={unavailableDates}
             animate
           />

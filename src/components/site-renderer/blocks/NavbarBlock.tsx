@@ -2,10 +2,15 @@ import React from 'react';
 import type { ResolvedSiteRenderContext } from '../theme-tokens';
 
 export function NavbarBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
-  const { blueprint, templateId, tokens, niche, logoUrl, getSlotHtml } = ctx;
+  const { blueprint, templateId, tokens, niche, logoUrl, activePageSlug, basePath, getSlotHtml } = ctx;
   const profile = blueprint.profile;
   const primaryCta = blueprint.customCopy?.primaryCta || niche.vocabulary.primaryCta;
   const navActionsHtml = getSlotHtml('nav_actions', 3000);
+  const navPages = (blueprint.pages || []).filter((p) => p && p.slug && p.showInNav !== false);
+  const homeHref = basePath ? basePath : '/';
+  const activePage = activePageSlug ? (blueprint.pages || []).find((p) => p.slug === activePageSlug) : null;
+  const bookingHref =
+    activePage && !activePage.includeBookingForm ? `${homeHref === '/' ? '' : homeHref}/#booking` : '#booking';
 
   const logoEl = logoUrl ? (
     <img
@@ -131,7 +136,11 @@ export function NavbarBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <a
+          href={homeHref}
+          data-cuzmify-page-slug=""
+          style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, textDecoration: 'none', color: 'inherit' }}
+        >
           {logoEl ||
             (templateId === 'modern-studio' ? (
               <span
@@ -151,10 +160,38 @@ export function NavbarBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           >
             {profile.name}
           </span>
-        </div>
+        </a>
+
+        {navPages.length > 0 ? (
+          <div className="cz-nav-pages" aria-label="Site pages">
+            <a
+              href={homeHref}
+              data-cuzmify-page-slug=""
+              className={`cz-nav-page-link ${!activePageSlug ? 'is-active' : ''}`}
+              style={{ color: !activePageSlug ? tokens.accentVar : tokens.inkVar }}
+            >
+              Home
+            </a>
+            {navPages.map((pg) => {
+              const isCurrent = activePageSlug === pg.slug;
+              const pageHref = `${basePath}/${pg.slug}`;
+              return (
+                <a
+                  key={pg.id || pg.slug}
+                  href={pageHref}
+                  data-cuzmify-page-slug={pg.slug}
+                  className={`cz-nav-page-link ${isCurrent ? 'is-active' : ''}`}
+                  style={{ color: isCurrent ? tokens.accentVar : tokens.inkVar }}
+                >
+                  {pg.navLabel?.trim() || pg.title}
+                </a>
+              );
+            })}
+          </div>
+        ) : null}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <a data-cuzmify-field="primary-cta" href="#booking" style={ctaStyle}>
+          <a data-cuzmify-field="primary-cta" href={bookingHref} style={ctaStyle}>
             {primaryCta}
           </a>
           {navActionsHtml ? (
