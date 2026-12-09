@@ -60,6 +60,28 @@ export function BookingFormIsland({
     [unavailableDates]
   );
 
+  // Upcoming unavailable dates (next 60 days, sorted, max 6 chips) for transparent visitor UX
+  const upcomingUnavailableLabels = useMemo(() => {
+    if (unavailableSet.size === 0) return [];
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const cutoff = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+    const cutoffKey = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+
+    return Array.from(unavailableSet)
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && k >= todayKey && k <= cutoffKey)
+      .sort()
+      .slice(0, 6)
+      .map((k) => {
+        const [y, m, d] = k.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return {
+          key: k,
+          short: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        };
+      });
+  }, [unavailableSet]);
+
   // Listen for service CTA taps (`[data-select-service]`) to pre-select service seamlessly
   useEffect(() => {
     const handleSelectClick = (e: MouseEvent) => {
@@ -328,6 +350,36 @@ export function BookingFormIsland({
                 <span>
                   This date is marked unavailable by {businessName}. Please pick another date or enquire on WhatsApp for waitlist availability.
                 </span>
+              </div>
+            )}
+            {field.id === 'eventDate' && !isDateUnavailable && upcomingUnavailableLabels.length > 0 && (
+              <div
+                style={{
+                  marginTop: 6,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 11,
+                  color: isDark ? '#A1A1AA' : '#64748B',
+                }}
+              >
+                <span>Unavailable soon:</span>
+                {upcomingUnavailableLabels.map((item) => (
+                  <span
+                    key={item.key}
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                      border: isDark ? '1px solid rgba(255,255,255,0.12)' : '1px solid #E2E8F0',
+                      fontSize: 10,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item.short}
+                  </span>
+                ))}
               </div>
             )}
           </div>

@@ -99,6 +99,7 @@ export default async function PublicSitePage({ params }: SitePageProps) {
             templateId={tplId}
             siteId={site.id}
             unavailableDates={unavailableDates}
+            animate
           />
         </main>
       ) : (

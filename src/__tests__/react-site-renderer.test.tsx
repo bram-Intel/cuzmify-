@@ -167,4 +167,24 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(service.getSelectedElementDetails()).toBeNull();
     service.destroy();
   });
+
+  it('renders upcoming blocked calendar dates as transparent availability chips and stays SSR-visible when animate=true', () => {
+    const bp = createDefaultBlueprint({ name: 'Luxe Beauty', city: 'Lagos' });
+    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const futureKey = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+
+    const markup = renderToStaticMarkup(
+      <BlueprintSiteRenderer
+        blueprint={bp}
+        templateId="editorial-atelier"
+        unavailableDates={[futureKey]}
+        enableTelemetry={false}
+        animate
+      />
+    );
+
+    expect(markup).toContain('Unavailable soon:');
+    expect(markup).toContain('opacity:1');
+    expect(markup).not.toContain('opacity:0');
+  });
 });

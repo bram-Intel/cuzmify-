@@ -13,6 +13,7 @@ import { FaqBlock } from './blocks/FaqBlock';
 import { BookingBlock } from './blocks/BookingBlock';
 import { FooterBlock } from './blocks/FooterBlock';
 import { SiteTelemetryAndPrimitivesIsland } from './islands/SiteTelemetryAndPrimitivesIsland';
+import { SectionRevealIsland } from './islands/SectionRevealIsland';
 
 type SectionComponent = React.ComponentType<{ ctx: ResolvedSiteRenderContext }>;
 
@@ -66,6 +67,7 @@ export interface BlueprintSiteRendererProps {
   domain?: string;
   unavailableDates?: string[];
   enableTelemetry?: boolean;
+  animate?: boolean;
 }
 
 /**
@@ -83,6 +85,7 @@ export function BlueprintSiteRenderer({
   domain,
   unavailableDates = [],
   enableTelemetry = true,
+  animate = false,
 }: BlueprintSiteRendererProps) {
   const ctx = resolveSiteRenderContext(blueprint, {
     templateId,
@@ -125,12 +128,15 @@ export function BlueprintSiteRenderer({
           const aboveHtml = slotPair ? getSlotHtml(slotPair[0], 4000) : '';
           const belowHtml = slotPair ? getSlotHtml(slotPair[1], 4000) : '';
 
+          const sectionNode = <Component ctx={ctx} />;
+          const shouldReveal = animate && key !== 'hero';
+
           return (
             <React.Fragment key={key}>
               {aboveHtml && slotPair ? (
                 <div data-cuzmify-slot={slotPair[0]} dangerouslySetInnerHTML={{ __html: aboveHtml }} />
               ) : null}
-              <Component ctx={ctx} />
+              {shouldReveal ? <SectionRevealIsland>{sectionNode}</SectionRevealIsland> : sectionNode}
               {belowHtml && slotPair ? (
                 <div data-cuzmify-slot={slotPair[1]} dangerouslySetInnerHTML={{ __html: belowHtml }} />
               ) : null}

@@ -25,8 +25,9 @@ import {
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
-import { renderTemplateEngine, TEMPLATE_ENGINES, TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
-import { createDefaultBlueprint, type MediaVaultAsset } from '@/core/blueprint-schema';
+import { resolveTemplateEngineId, TEMPLATE_ENGINES, TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
+import { createDefaultBlueprint, type BusinessBlueprint, type MediaVaultAsset } from '@/core/blueprint-schema';
+import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import {
   getAssetPosterUrl,
   getAssetRenderSource,
@@ -52,10 +53,13 @@ import {
 import { AIPanel, type AIPanelAppliedPayload } from './ai/AIPanel';
 
 /**
- * Memoized HTML container so local modal/drawer/input state updates never re-parse or flash preview DOM nodes.
+ * Memoized canonical React site renderer so local modal/drawer/input state updates never re-render preview nodes.
  */
-const MemoizedMobileSiteHtml = React.memo(function MemoizedMobileSiteHtml({
-  html,
+const MemoizedMobileSiteRenderer = React.memo(function MemoizedMobileSiteRenderer({
+  blueprint,
+  templateId,
+  siteId,
+  animate = false,
   className,
   rootRef,
   onClick,
@@ -63,7 +67,10 @@ const MemoizedMobileSiteHtml = React.memo(function MemoizedMobileSiteHtml({
   onTouchStart,
   onTouchEnd,
 }: {
-  html: string;
+  blueprint: BusinessBlueprint;
+  templateId: string;
+  siteId: string;
+  animate?: boolean;
   className: string;
   rootRef?: React.RefObject<HTMLDivElement | null>;
   onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
@@ -80,7 +87,7 @@ const MemoizedMobileSiteHtml = React.memo(function MemoizedMobileSiteHtml({
     }
   };
 
-  // Ensure mobile browsers / iOS Safari auto-start muted inline video loops after dangerouslySetInnerHTML
+  // Ensure mobile browsers / iOS Safari auto-start muted inline video loops
   React.useEffect(() => {
     const container = internalRef.current;
     if (!container) return;
@@ -102,7 +109,7 @@ const MemoizedMobileSiteHtml = React.memo(function MemoizedMobileSiteHtml({
       cleanups.push(() => v.removeEventListener('loadeddata', tryPlay));
     }
     return () => cleanups.forEach((fn) => fn());
-  }, [html]);
+  }, [blueprint, templateId]);
 
   return (
     <div
@@ -112,10 +119,18 @@ const MemoizedMobileSiteHtml = React.memo(function MemoizedMobileSiteHtml({
       onDoubleClick={onDoubleClick}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
-      onSubmit={(e) => e.preventDefault()}
-      suppressHydrationWarning
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+      onSubmit={(e) => {
+        if (!animate) e.preventDefault();
+      }}
+    >
+      <BlueprintSiteRenderer
+        blueprint={blueprint}
+        templateId={templateId}
+        siteId={siteId}
+        enableTelemetry={false}
+        animate={animate}
+      />
+    </div>
   );
 });
 
@@ -205,19 +220,19 @@ export function MobilePreviewPane() {
     return createDefaultBlueprint({ name: businessName, templateId, nicheId });
   }, [blueprint, businessName, templateId, nicheId]);
 
-  const lastRenderedRef = useRef<ReturnType<typeof renderTemplateEngine> | null>(null);
+  const lastRenderedBpRef = useRef<{ bp: BusinessBlueprint; tplId: string } | null>(null);
   const isCoveredByModal = Boolean(activeModuleModal);
 
-  const rendered = useMemo(() => {
-    // When full-screen modal (e.g. Services / Photos / Brand) covers the mobile preview,
-    // defer template HTML string regeneration until the user returns to the preview.
-    if (isCoveredByModal && lastRenderedRef.current) {
-      return lastRenderedRef.current;
+  const resolvedTplId = resolveTemplateEngineId(templateId || activeBp.templateId);
+  const renderSnapshot = useMemo(() => {
+    // When full-screen modal covers the mobile preview, defer re-rendering until user returns.
+    if (isCoveredByModal && lastRenderedBpRef.current) {
+      return lastRenderedBpRef.current;
     }
-    const next = renderTemplateEngine(templateId, activeBp, { siteId: projectId });
-    lastRenderedRef.current = next;
+    const next = { bp: activeBp, tplId: resolvedTplId };
+    lastRenderedBpRef.current = next;
     return next;
-  }, [templateId, activeBp, projectId, isCoveredByModal]);
+  }, [activeBp, resolvedTplId, isCoveredByModal]);
 
   const mediaVault = activeBp.mediaVault || [];
   const vaultAssets = mediaVault.filter((m) => Boolean(getAssetRenderSource(m)));
@@ -230,7 +245,7 @@ export function MobilePreviewPane() {
   const cleanSlug = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'studio';
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const previewDomainLabel = rootDomain ? `${cleanSlug}.${rootDomain}` : `cuzmify.vercel.app/s/${cleanSlug}`;
-  const fontUrl = TEMPLATE_ENGINES[rendered.templateId]?.googleFontsUrl;
+  const fontUrl = TEMPLATE_ENGINES[resolvedTplId]?.googleFontsUrl;
 
   const clearPickedHighlight = (el?: HTMLElement | null) => {
     const target = el ?? pickedDomEl;
@@ -393,6 +408,13 @@ export function MobilePreviewPane() {
       return;
     }
 
+    // Tapping Brand Logo opens Logo & Socials module directly
+    if (rawTarget.closest('[data-cuzmify-img-role="logo"]')) {
+      e.stopPropagation();
+      setActiveModuleModal('socials');
+      return;
+    }
+
     if (rawTarget.closest('input, select, textarea')) return;
 
     // 1. Single-tap on an image or video opens the Vault media swap sheet immediately
@@ -523,8 +545,11 @@ export function MobilePreviewPane() {
             className="flex-1 min-h-[360px]"
           />
         ) : (
-          <MemoizedMobileSiteHtml
-            html={rendered.fullHtml}
+          <MemoizedMobileSiteRenderer
+            blueprint={renderSnapshot.bp}
+            templateId={renderSnapshot.tplId}
+            siteId={projectId}
+            animate
             className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain"
           />
         )}
@@ -877,9 +902,11 @@ export function MobilePreviewPane() {
                   box-shadow: 0 0 0 4px rgba(13, 87, 113, 0.2) !important;
                 }
               `}</style>
-              <MemoizedMobileSiteHtml
+              <MemoizedMobileSiteRenderer
                 rootRef={previewRootRef}
-                html={rendered.fullHtml}
+                blueprint={renderSnapshot.bp}
+                templateId={renderSnapshot.tplId}
+                siteId={projectId}
                 className="cz-mobile-editable-preview"
                 onClick={handlePreviewClick}
                 onDoubleClick={handlePreviewDoubleClick}

@@ -184,6 +184,7 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
             siteId={site.id}
             domain={domain}
             unavailableDates={unavailableDates}
+            animate
           />
         </main>
       ) : (
