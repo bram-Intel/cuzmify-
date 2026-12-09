@@ -147,6 +147,15 @@ export class EditorService {
   private isSyncingFromCanvas = false;
   private isRemovingSection = false;
   private isRteActive = false;
+  private reactSelectedEl: HTMLElement | null = null;
+
+  public isHeadlessMode(): boolean {
+    return Boolean(this.adapter.isHeadless);
+  }
+
+  public setReactSelectedElement(el: HTMLElement | null): void {
+    this.reactSelectedEl = el;
+  }
 
   // ── Canvas ➔ Blueprint Upstream Sync (Bidirectional Engine) ───────────────
   public syncBlueprintFromCanvas(): void {
@@ -1679,6 +1688,26 @@ export class EditorService {
     classes?: string;
     htmlSnippet?: string;
   } | null {
+    if (this.adapter.isHeadless && this.reactSelectedEl) {
+      const el = this.reactSelectedEl;
+      const tagName = el.tagName.toLowerCase();
+      const id =
+        el.getAttribute('id') ||
+        el.getAttribute('data-cuzmify-section-id') ||
+        el.getAttribute('data-cuzmify-field') ||
+        el.getAttribute('data-cuzmify-type') ||
+        tagName;
+      return {
+        id,
+        tagName,
+        type: el.getAttribute('data-cuzmify-field') || el.getAttribute('data-cuzmify-type') || tagName,
+        text: (el.textContent || '').trim().slice(0, 100),
+        href: el.getAttribute('href') || '',
+        classes: el.className && typeof el.className === 'string' ? el.className : '',
+        htmlSnippet: (el.outerHTML || '').slice(0, 1000),
+      };
+    }
+
     const comp = this.adapter.getSelectedComponent() as any;
     if (!comp) return null;
 
@@ -1715,6 +1744,9 @@ export class EditorService {
   }
 
   getSelectedElementDom(): HTMLElement | null {
+    if (this.adapter.isHeadless) {
+      return this.reactSelectedEl;
+    }
     const comp = this.adapter.getSelectedComponent() as any;
     return (comp?.getEl?.() as HTMLElement | undefined) || null;
   }
@@ -1922,6 +1954,12 @@ export class EditorService {
   }
 
   selectSectionByDomId(domId?: string, sectionKey?: string): void {
+    if (this.adapter.isHeadless) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cuzmify:focus-section', { detail: { domId, sectionKey } }));
+      }
+      return;
+    }
     const sections = this.adapter.getSectionsList();
     const idx = sections.findIndex((s) => {
       if (domId && s.domId === domId) return true;
@@ -1940,7 +1978,11 @@ export class EditorService {
   }
 
   deselect(): void {
+    this.reactSelectedEl = null;
     this.adapter.deselectAll();
+    if (this.adapter.isHeadless && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cuzmify:clear-selection'));
+    }
   }
 
   private commitBlueprintSectionChange(nextBp: BusinessBlueprint, snapshotLabel: string, kind: 'section_reorder' | 'block_insert'): void {

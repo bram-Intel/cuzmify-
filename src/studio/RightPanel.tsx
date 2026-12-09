@@ -1428,18 +1428,37 @@ export function RightPanel() {
             </div>
 
             {/* Context-Aware Inspector Sections */}
-            {isButton ? (
-              <ButtonInspector service={service} />
+            {service?.isHeadlessMode() ? (
+              <>
+                <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-1.5">
+                  <p className="text-[11px] font-bold text-slate-800">Direct Canvas Editing Active</p>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Double-click any text on the page to edit inline, click any photo or logo to swap it, or adjust global layout &amp; palette below.
+                  </p>
+                </div>
+                <NoSelectionPanel />
+              </>
+            ) : isButton ? (
+              <>
+                <ButtonInspector service={service} />
+                <AdvancedDrawer service={service} />
+              </>
             ) : isText ? (
-              <TypographyInspector service={service} />
+              <>
+                <TypographyInspector service={service} />
+                <AdvancedDrawer service={service} />
+              </>
             ) : isImage ? (
-              <ImageInspector service={service} />
+              <>
+                <ImageInspector service={service} />
+                <AdvancedDrawer service={service} />
+              </>
             ) : (
-              <ContainerInspector service={service} />
+              <>
+                <ContainerInspector service={service} />
+                <AdvancedDrawer service={service} />
+              </>
             )}
-
-            {/* Collapsed Advanced Positioning & Z-Index */}
-            <AdvancedDrawer service={service} />
           </>
         )}
       </div>

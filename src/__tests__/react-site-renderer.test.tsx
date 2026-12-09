@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createDefaultBlueprint } from '@/core/blueprint-schema';
+import { EditorService } from '@/studio/engine/EditorService';
 import {
   BlueprintSiteRenderer,
   resolveOrderedBodyKeys,
@@ -134,5 +135,36 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(markup).not.toContain('data-cuzmify-type="navbar"');
     expect(markup).not.toContain('data-cuzmify-type="footer"');
     expect(markup).not.toContain('id="booking"');
+  });
+
+  it('supports headless ReactBlockCanvas selection details and deselect for AI targeting', () => {
+    const service = new EditorService(null, 'Maison Zuri');
+    expect(service.isHeadlessMode()).toBe(true);
+
+    const fakeEl = {
+      tagName: 'H1',
+      textContent: 'Luxury Bridal Artistry',
+      className: 'cz-ea-serif cz-hero-title',
+      outerHTML: '<h1 data-cuzmify-field="headline">Luxury Bridal Artistry</h1>',
+      getAttribute: (attr: string) => (attr === 'data-cuzmify-field' ? 'headline' : null),
+    } as unknown as HTMLElement;
+
+    service.setReactSelectedElement(fakeEl);
+    const details = service.getSelectedElementDetails();
+    expect(details).toEqual({
+      id: 'headline',
+      tagName: 'h1',
+      type: 'headline',
+      text: 'Luxury Bridal Artistry',
+      href: '',
+      classes: 'cz-ea-serif cz-hero-title',
+      htmlSnippet: '<h1 data-cuzmify-field="headline">Luxury Bridal Artistry</h1>',
+    });
+    expect(service.getSelectedElementDom()).toBe(fakeEl);
+
+    service.deselect();
+    expect(service.getSelectedElementDom()).toBeNull();
+    expect(service.getSelectedElementDetails()).toBeNull();
+    service.destroy();
   });
 });

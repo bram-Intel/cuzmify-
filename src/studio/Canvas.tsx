@@ -1,22 +1,27 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useEditor } from './engine/EditorContext';
 import { EditorService } from './engine/EditorService';
 import { Lock, RefreshCw, Instagram, Scissors, Phone, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
-import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { attachStudioRuntime } from './engine/studio-runtime';
 import { StudioLoader } from './StudioLoader';
+import { ReactBlockCanvas } from './ReactBlockCanvas';
 
+/**
+ * PHASE 2 — DESKTOP REACT BLOCK CANVAS SHELL
+ *
+ * Boots the zero-GrapesJS headless EditorService in 0ms and renders the canonical
+ * `<ReactBlockCanvas />` (powered directly by `BlueprintSiteRenderer`) inside the
+ * Desktop browser preview frame with 100% WYSIWYG parity to live `/s/[domain]` sites.
+ */
 export function Canvas() {
-  const containerRef = useRef<HTMLDivElement>(null);
   const {
     setService,
     setSaveState,
     setCanUndo,
     setCanRedo,
-    setSelectedComponent,
     setActiveModuleModal,
     blueprint,
     isHydratingSite,
@@ -28,13 +33,11 @@ export function Canvas() {
     setBusinessName,
     theme,
     setTheme,
-    breakpoint,
   } = useEditor();
 
   const { data: session } = useSession();
   const currentUserId = session?.user?.id || session?.user?.email || 'guest';
 
-  const cleanupRef = useRef<(() => void) | null>(null);
   const themeRef = useRef(theme);
   const businessNameRef = useRef(businessName);
   const userIdRef = useRef(currentUserId);
@@ -63,123 +66,15 @@ export function Canvas() {
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const domain = rootDomain ? `${cleanSlug}.${rootDomain}` : `cuzmify.vercel.app/s/${cleanSlug}`;
 
-  const initEditor = useCallback(async () => {
-    if (!containerRef.current) return;
+  useEffect(() => {
+    const service = new EditorService(null, businessNameRef.current);
 
-    const grapesjs = (await import('grapesjs')).default;
-
-    const editor = grapesjs.init({
-      container: containerRef.current,
-      fromElement: false,
-      height: '100%',
-      width: 'auto',
-      storageManager: false,
-      avoidInlineStyle: false,
-      keepUnusedStyles: true,
-      panels: { defaults: [] },
-      deviceManager: {
-        devices: [
-          { id: 'desktop', name: 'Desktop', width: '' },
-          { id: 'tablet', name: 'Tablet', width: '768px', widthMedia: '992px' },
-          { id: 'mobile', name: 'Mobile', width: '390px', widthMedia: '480px' },
-        ],
-      },
-      canvas: {
-        styles: [
-          'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;700&family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap',
-        ],
-      },
-    });
-
-    // Inject base reset stylesheet and attach keyboard shortcuts into iframe canvas
-    editor.on('load', () => {
-      const doc = editor.Canvas.getDocument();
-      if (doc) {
-        let style = doc.getElementById('cuzmify-base-css');
-        if (!style) {
-          style = doc.createElement('style');
-          style.id = 'cuzmify-base-css';
-          doc.head.appendChild(style);
-        }
-        style.innerHTML = RESPONSIVE_CORE_CSS;
-
-        const handleCanvasKey = (e: KeyboardEvent) => {
-          const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
-          const isUndo = (isMac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey;
-          const isRedo = (isMac ? (e.metaKey && e.shiftKey && e.key.toLowerCase() === 'z') || (e.metaKey && e.key.toLowerCase() === 'y') : (e.ctrlKey && e.key.toLowerCase() === 'y') || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'z'));
-
-          if (isUndo) {
-            e.preventDefault();
-            service.undo();
-            return;
-          } else if (isRedo) {
-            e.preventDefault();
-            service.redo();
-            return;
-          }
-
-          // Keyboard Arrow Nudging when element is selected and not editing inline text
-          const activeEl = doc.activeElement as HTMLElement | null;
-          const isTyping = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
-
-          if (!isTyping && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-            const selected = editor.getSelected() as any;
-            if (selected) {
-              e.preventDefault();
-              const delta = e.shiftKey ? 10 : 2;
-              const currentTop = parseInt(service.getSelectedStyle('margin-top') || '0', 10) || 0;
-              const currentLeft = parseInt(service.getSelectedStyle('margin-left') || '0', 10) || 0;
-
-              if (e.key === 'ArrowUp') {
-                service.updateSelectedStyle('margin-top', `${currentTop - delta}px`);
-              } else if (e.key === 'ArrowDown') {
-                service.updateSelectedStyle('margin-top', `${currentTop + delta}px`);
-              } else if (e.key === 'ArrowLeft') {
-                service.updateSelectedStyle('margin-left', `${currentLeft - delta}px`);
-              } else if (e.key === 'ArrowRight') {
-                service.updateSelectedStyle('margin-left', `${currentLeft + delta}px`);
-              }
-            }
-          }
-        };
-        doc.addEventListener('keydown', handleCanvasKey);
-      }
-    });
-
-    const service = new EditorService(editor, businessNameRef.current);
-
-    // Override legacy GrapesJS asset manager to open Cuzmify's sleek Media Vault
-    (editor.Commands as any).add('open-assets', {
-      run() {
-        setActiveModuleModal('media');
-      },
-    });
-
-    editor.on('asset:select', (asset: any) => {
-      const src = typeof asset === 'string' ? asset : (asset.get?.('src') || asset.src);
-      if (src) {
-        service.applyImageToSelected(src);
-        service.addMediaAsset({
-          url: src,
-          name: asset.get?.('name') || 'Uploaded Media',
-          type: 'gallery',
-          source: 'upload',
-        });
-      }
-      editor.Modal?.close();
-    });
-
-    editor.on('asset:custom', () => {
-      setActiveModuleModal('media');
-    });
-
-    // Attach shared hydration, autosave & cloud sync lifecycle
     const cleanupRuntime = attachStudioRuntime(service, {
       projectId,
       userIdRef,
       businessNameRef,
       themeRef,
-      isHeadless: false,
+      isHeadless: true,
       setService,
       setSaveState,
       setCanUndo,
@@ -190,36 +85,19 @@ export function Canvas() {
       onFinishLoading: () => setIsCanvasLoading(false),
     });
 
-    const unsubSel = service.onSelectionChange((type) => {
-      const traits = service.getSelectedComponentTraits();
-      setSelectedComponent({ type, traits });
-    });
-
     if (typeof window !== 'undefined') {
       (window as any).__cuzmifyService = service;
-      (window as any).__cuzmifyEditor = editor;
     }
 
-    cleanupRef.current = () => {
-      unsubSel();
+    return () => {
       cleanupRuntime();
     };
-  }, [projectId, setService, setSaveState, setCanUndo, setCanRedo, setSelectedComponent, setIsHydratingSite, setTheme]);
-
-  useEffect(() => {
-    initEditor();
-    return () => {
-      cleanupRef.current?.();
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const isMobile = breakpoint === 'mobile';
-  const isTablet = breakpoint === 'tablet';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId]);
 
   return (
     <div className="relative flex-1 h-full bg-[#F1F5F9] overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center gap-2.5 min-w-0">
-      {/* Desktop Quick Website Setup Checklist (matches Mobile, auto-hides once 3/3 ready) */}
+      {/* Desktop Quick Website Setup Checklist (auto-hides once 3/3 ready) */}
       {!isHydratingSite && blueprint && !allReady && (
         <div className="w-full max-w-[1280px] rounded-2xl bg-white border border-[#E2E8F0] shadow-2xs px-3.5 py-2.5 shrink-0">
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -290,7 +168,7 @@ export function Canvas() {
         </div>
       )}
 
-      {/* Floating Window Container for Pristine UX */}
+      {/* Floating Browser Window Frame */}
       <div
         data-tour="live-canvas"
         className="w-full max-w-[1280px] flex-1 min-h-0 bg-[#FFFFFF] rounded-2xl border border-[#E2E8F0] shadow-[0_20px_60px_rgba(13,87,113,0.08)] flex flex-col overflow-hidden transition-all duration-200 relative"
@@ -308,31 +186,25 @@ export function Canvas() {
             <span>https://{domain}</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {breakpoint !== 'desktop' && (
-              <span className="text-[#94A3B8] font-bold text-[9px] uppercase tracking-wider hidden sm:inline">
-                {breakpoint === 'mobile' ? '390px' : '768px'}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => void handleRefreshSite()}
-              disabled={isRefreshing}
-              title="Refresh canvas with latest Mobile or MCP changes"
-              className="px-2.5 py-0.5 rounded-lg bg-[#FFFFFF] hover:bg-[#0D5771]/8 text-[#0D5771] border border-[#E2E8F0] hover:border-[#0D5771]/35 font-sans font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>{isRefreshing ? 'Syncing…' : 'Refresh'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void handleRefreshSite()}
+            disabled={isRefreshing || isHydratingSite}
+            title="Fetch latest changes from cloud (e.g. external ChatGPT / Claude MCP edits)"
+            className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-white hover:bg-slate-100 border border-[#E2E8F0] text-[#0D5771] font-semibold transition-all disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`w-3 h-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Syncing' : 'Refresh'}</span>
+          </button>
         </div>
 
-        {/* Canvas Target */}
-        <div className="flex-1 relative overflow-hidden bg-[#FFFFFF]">
-          {isCanvasLoading && (
-            <StudioLoader className="absolute inset-0 z-40" />
+        {/* Native React Block Canvas */}
+        <div className="flex-1 w-full h-full min-h-0 relative flex flex-col overflow-hidden">
+          <ReactBlockCanvas />
+
+          {(isCanvasLoading || isHydratingSite) && (
+            <StudioLoader className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xs" />
           )}
-          <div ref={containerRef} className="w-full h-full" />
         </div>
       </div>
     </div>
