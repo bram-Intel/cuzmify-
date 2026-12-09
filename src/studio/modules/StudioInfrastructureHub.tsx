@@ -458,7 +458,7 @@ export function StudioInfrastructureHub({
     { id: 'media' as const, shortLabel: `IG & Photos (${mediaVault.length})`, label: `Portfolio & IG (${mediaVault.length})`, desc: 'Instagram sync, uploads & 1-tap services', icon: <ImageIcon className="w-4 h-4" /> },
     { id: 'services' as const, shortLabel: `Services (${services.length})`, label: `Services & Rates (${services.length})`, desc: 'Packages, starting rates & custom quotes', icon: <Scissors className="w-4 h-4" /> },
     { id: 'whatsapp' as const, shortLabel: 'WhatsApp', label: 'WhatsApp Enquiries', desc: 'Phone routing & booking message format', icon: <Phone className="w-4 h-4" /> },
-    { id: 'socials' as const, shortLabel: `Socials (${socialCount})`, label: `Social Links (${socialCount})`, desc: 'TikTok, IG, YouTube, X & AI auto-linking', icon: <Share2 className="w-4 h-4" /> },
+    { id: 'socials' as const, shortLabel: `Logo & Socials`, label: `Logo & Socials (${socialCount})`, desc: 'Brand logo upload & TikTok, IG, YouTube, X', icon: <Share2 className="w-4 h-4" /> },
     { id: 'profile' as const, shortLabel: 'Brand & Niche', label: 'Brand, Niche & Bio', desc: 'Business name, niche, city & currency', icon: <Store className="w-4 h-4" /> },
     { id: 'payments' as const, shortLabel: 'Domain & Pro', label: 'Custom Domain & Pro', desc: 'Connect .com / .com.ng & remove badge', icon: <Globe className="w-4 h-4" /> },
   ];
@@ -1816,12 +1816,14 @@ export function StudioInfrastructureHub({
                   </div>
                 </div>
 
-                {/* Quick shortcut to Social Links module */}
+                {/* Quick shortcut to Logo & Social Links module */}
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">Social Media Links ({socialCount} connected)</p>
+                    <p className="text-xs font-bold text-slate-800">
+                      Brand Logo &amp; Social Links ({profile.logoUrl ? 'Logo set · ' : ''}{socialCount} connected)
+                    </p>
                     <p className="text-[11px] text-slate-500">
-                      Add TikTok, YouTube, X, Facebook, LinkedIn &amp; more so footer &amp; AI icons auto-link.
+                      Upload your brand logo and add TikTok, YouTube, X, Facebook &amp; more for navbar, footer &amp; AI.
                     </p>
                   </div>
                   <button
@@ -1830,7 +1832,7 @@ export function StudioInfrastructureHub({
                     className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-all"
                   >
                     <Share2 className="w-3.5 h-3.5" />
-                    <span>Manage Social Links</span>
+                    <span>Manage Logo &amp; Socials</span>
                   </button>
                 </div>
               </div>

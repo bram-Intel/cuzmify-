@@ -380,8 +380,8 @@ function BusinessSetupTab() {
     },
     {
       id: 'socials' as const,
-      title: `Social Links (${socialCount})`,
-      desc: 'Add TikTok, YouTube, X, Facebook & more — AI links icons automatically',
+      title: `Logo & Socials (${socialCount})`,
+      desc: 'Upload your brand logo & add TikTok, IG, YouTube, X — AI auto-links them',
       icon: <Share2 className="w-4 h-4 text-indigo-600" />,
       bg: 'bg-indigo-50 border-indigo-100',
     },

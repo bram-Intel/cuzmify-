@@ -499,13 +499,36 @@ export function resolveBlueprintSocialUrl(
   return { href: '#', isConfigured: false, platformKey };
 }
 
+export function resolveBlueprintLogoUrl(bp: BusinessBlueprint): string {
+  const direct = (bp.profile?.logoUrl || '').trim();
+  if (direct && !/^(?:javascript|vbscript):/i.test(direct)) return direct;
+  const vaultLogo = (bp.mediaVault || []).find((m) => m?.type === 'logo' && Boolean(m.url?.trim()));
+  if (vaultLogo) {
+    const src = getAssetRenderSource(vaultLogo) || vaultLogo.url;
+    if (src && !/^(?:javascript|vbscript):/i.test(src)) return src;
+  }
+  return '';
+}
+
+function renderBrandLogoImg(bp: BusinessBlueprint, heightPx = 30): string {
+  const logoUrl = resolveBlueprintLogoUrl(bp);
+  if (!logoUrl) return '';
+  const h = Math.max(18, Math.min(96, Math.round(heightPx)));
+  const maxW = Math.round(h * 4.5);
+  return `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(bp.profile?.name || 'Brand')} logo" data-cuzmify-img-role="logo" style="height:${h}px;width:auto;max-width:${maxW}px;object-fit:contain;border-radius:6px;flex-shrink:0;display:inline-block;vertical-align:middle;" />`;
+}
+
 function expandSocialUrlTokens(html: string, bp?: BusinessBlueprint): string {
   if (!html || !bp) return html;
   const savedMap = resolveBlueprintSocialMap(bp);
-  return html.replace(/\{\{\s*social_url:([a-z0-9_-]+)\s*\}\}/gi, (_match, rawPlatform: string) => {
+  let out = html.replace(/\{\{\s*social_url:([a-z0-9_-]+)\s*\}\}/gi, (_match, rawPlatform: string) => {
     const key = resolveCzIconName(rawPlatform) || rawPlatform.toLowerCase();
     return escapeHtml(savedMap[key] || '#');
   });
+  out = out.replace(/\{\{\s*brand_logo(?::(\d{2}))?\s*\}\}/gi, (_match, heightStr?: string) => {
+    return renderBrandLogoImg(bp, heightStr ? Number(heightStr) : 32);
+  });
+  return out;
 }
 
 function sanitizeInjectableHtml(raw: string, maxLen = 12000, bp?: BusinessBlueprint): string {
@@ -1437,10 +1460,14 @@ function renderEditorialAtelier(bp: BusinessBlueprint, niche: NicheBlueprint, si
     ['hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking']
   );
 
+  const eaLogoImg = renderBrandLogoImg(bp, 32);
   const navbarHtml = isSectionVisible(bp, 'navbar')
     ? `<nav data-cuzmify-type="navbar" style="border-bottom:1px solid var(--cz-border, #E7E0D6);background-color:var(--cz-bg, #FAF7F2);backdrop-filter:blur(10px);position:sticky;top:0;z-index:30;">
       <div class="cz-ea-container" style="height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <span data-cuzmify-field="business-name" class="brand-name cz-ea-serif" style="font-size:1.3rem;font-weight:700;letter-spacing:0.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(profile.name)}</span>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          ${eaLogoImg}
+          <span data-cuzmify-field="business-name" class="brand-name cz-ea-serif" style="font-size:1.3rem;font-weight:700;letter-spacing:0.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(profile.name)}</span>
+        </div>
         <a data-cuzmify-field="primary-cta" href="#booking" style="padding:9px 18px;border-radius:999px;background-color:var(--cz-ink, #1C1917);color:var(--cz-bg, #FAF7F2);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap;flex-shrink:0;">${escapeHtml(primaryCta)}</a>
       </div>
     </nav>`
@@ -1624,10 +1651,14 @@ function renderNoirShowcase(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
     ['hero', 'portfolio', 'services', 'products', 'custom', 'testimonials', 'faq', 'booking']
   );
 
+  const nrLogoImg = renderBrandLogoImg(bp, 32);
   const navbarHtml = isSectionVisible(bp, 'navbar')
     ? `<nav data-cuzmify-type="navbar" style="position:sticky;top:0;z-index:30;background-color:var(--cz-noir-bg, #09090B);color:var(--cz-noir-text, #FAFAFA);border-bottom:1px solid rgba(255,255,255,0.1);">
       <div class="cz-nr-container" style="height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <span data-cuzmify-field="business-name" class="brand-name cz-nr-display" style="font-size:1.05rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:var(--cz-noir-text, #FAFAFA);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(profile.name)}</span>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          ${nrLogoImg}
+          <span data-cuzmify-field="business-name" class="brand-name cz-nr-display" style="font-size:1.05rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:var(--cz-noir-text, #FAFAFA);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(profile.name)}</span>
+        </div>
         <a data-cuzmify-field="primary-cta" href="#booking" style="padding:9px 18px;border-radius:10px;background-color:var(--cz-noir-accent, #F59E0B);color:#09090B;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap;flex-shrink:0;">${escapeHtml(primaryCta)}</a>
       </div>
     </nav>`
@@ -1825,11 +1856,12 @@ function renderModernStudio(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
     ['hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking']
   );
 
+  const msLogoImg = renderBrandLogoImg(bp, 30);
   const navbarHtml = isSectionVisible(bp, 'navbar')
     ? `<nav data-cuzmify-type="navbar" style="background-color:var(--cz-ms-card, #FFFFFF);border-bottom:1px solid var(--cz-ms-border, #E2E8F0);position:sticky;top:0;z-index:30;">
       <div class="cz-ms-container" style="height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <span style="width:8px;height:8px;border-radius:999px;background:#10B981;flex-shrink:0;"></span>
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          ${msLogoImg || '<span style="width:8px;height:8px;border-radius:999px;background:#10B981;flex-shrink:0;"></span>'}
           <span data-cuzmify-field="business-name" class="brand-name cz-ms-heading" style="font-size:1.05rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(profile.name)}</span>
         </div>
         <a data-cuzmify-field="primary-cta" href="#booking" style="padding:8px 16px;border-radius:10px;background-color:var(--cz-ms-primary, #0D5771);color:#FFFFFF;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;">${escapeHtml(primaryCta)}</a>
@@ -1929,9 +1961,10 @@ function applyTemplateSlotInjections(
         ? `<a href="mailto:${escapeHtml(email)}" style="display:inline-flex;align-items:center;gap:6px;color:${accent};text-decoration:none;font-weight:600;">${renderCzIcon('mail', { size: 14 })}<span>${escapeHtml(email)}</span></a>`
         : '';
 
-      if (socialButtonsHtml || emailHtml || loc) {
+      const footerLogoImg = renderBrandLogoImg(bp, 24);
+      if (socialButtonsHtml || emailHtml || loc || footerLogoImg) {
         const defaultFooterHtml = `<div style="max-width:1080px;margin:0 auto;padding:24px 20px;border-top:1px solid ${border};display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;font-size:12px;color:${muted};">
-          <span><strong>${escapeHtml(bp.profile?.name || 'Studio')}</strong>${loc ? ` • ${escapeHtml(loc)}` : ''}</span>
+          <span style="display:inline-flex;align-items:center;gap:8px;">${footerLogoImg}<span><strong>${escapeHtml(bp.profile?.name || 'Studio')}</strong>${loc ? ` • ${escapeHtml(loc)}` : ''}</span></span>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
             ${emailHtml}
             ${socialButtonsHtml ? `<div class="cz-social-bar" style="gap:8px;">${socialButtonsHtml}</div>` : ''}

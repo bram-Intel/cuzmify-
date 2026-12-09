@@ -21,6 +21,7 @@ import {
 } from '@/core/icon-registry';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
 import {
+  resolveBlueprintLogoUrl,
   resolveBlueprintSocialMap,
   resolveBlueprintSocialUrl,
   resolveTemplateEngineId,
@@ -154,6 +155,14 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         email: { type: 'string', description: 'Public business contact email.' },
         instagramHandle: { type: 'string', description: 'Instagram username without @.' },
+        logoUrl: {
+          type: 'string',
+          description: 'Public https:// brand logo URL (rendered automatically in navbar, footer & {{brand_logo}} tokens). Pass "" to remove logo.',
+        },
+        logoPhotoNumber: {
+          type: 'number',
+          description: 'Optional 1-based photoNumber from mediaItems to set as the brand logo.',
+        },
         socialLinks: {
           type: 'array',
           description:
@@ -899,6 +908,7 @@ export function executeBlueprintMcpTool(
           city: bp.profile.city,
           country: bp.profile.country,
           instagramHandle: bp.profile.instagramHandle || '',
+          logoUrl: resolveBlueprintLogoUrl(bp) || '',
           socialLinks: bp.profile.socialLinks || [],
           resolvedSocialUrls: resolveBlueprintSocialMap(bp),
           whatsappConfigured: Boolean(bp.modules.whatsapp.phoneNumber),
@@ -944,6 +954,8 @@ export function executeBlueprintMcpTool(
           availableSlots: inspection.availableSlots,
           enginePrimitives: {
             iconTokenSyntax: '{{icon:name}} or {{icon:name:size:brand}} or <span data-cz-icon="name"></span>',
+            socialUrlTokenSyntax: '{{social_url:platform}} (resolves to saved link or "#")',
+            brandLogoTokenSyntax: '{{brand_logo}} or {{brand_logo:40}} (renders uploaded brand logo)',
             socialIcons: Object.keys(CZ_SOCIAL_ICONS),
             uiIcons: Object.keys(CZ_UI_ICONS),
             customSectionLayouts: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
@@ -1007,6 +1019,8 @@ export function executeBlueprintMcpTool(
           availableSlots: inspection.availableSlots,
           enginePrimitives: {
             iconTokenSyntax: '{{icon:name}} or {{icon:name:size:brand}} or <span data-cz-icon="name"></span>',
+            socialUrlTokenSyntax: '{{social_url:platform}} (resolves to saved link or "#")',
+            brandLogoTokenSyntax: '{{brand_logo}} or {{brand_logo:40}} (renders uploaded brand logo)',
             socialIcons: Object.keys(CZ_SOCIAL_ICONS),
             uiIcons: Object.keys(CZ_UI_ICONS),
             customSectionLayouts: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
@@ -1061,6 +1075,24 @@ export function executeBlueprintMcpTool(
       if (typeof args.instagramHandle === 'string' && args.instagramHandle.trim()) {
         bp.profile.instagramHandle = args.instagramHandle.trim().replace(/^@/, '').slice(0, 40);
         updated.push(`@${bp.profile.instagramHandle}`);
+      }
+      if (typeof args.logoUrl === 'string') {
+        const cleanLogo = args.logoUrl.trim().slice(0, 500);
+        if (!cleanLogo) {
+          bp.profile.logoUrl = undefined;
+          updated.push('logoRemoved');
+        } else if (!/^(?:javascript|vbscript):/i.test(cleanLogo)) {
+          bp.profile.logoUrl = cleanLogo;
+          updated.push('logoUrl');
+        }
+      } else if (typeof args.logoPhotoNumber === 'number' && Number.isFinite(args.logoPhotoNumber)) {
+        const idx = Math.floor(args.logoPhotoNumber) - 1;
+        const asset = (bp.mediaVault || [])[idx];
+        const src = asset ? getAssetRenderSource(asset) || asset.url : '';
+        if (src) {
+          bp.profile.logoUrl = src;
+          updated.push(`logoPhoto#${idx + 1}`);
+        }
       }
       if (Array.isArray(args.socialLinks)) {
         const cleanedSocials: SocialLinkItem[] = [];

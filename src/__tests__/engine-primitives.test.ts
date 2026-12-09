@@ -250,4 +250,39 @@ describe('Cuzmify Engine Primitives (Path 1)', () => {
     expect(afterRender.html).toContain('href="https://youtube.com/@velvettv"');
     expect(afterRender.html).not.toContain('data-cz-unset-social="youtube"');
   });
+
+  it('renders uploaded brand logo across all 3 templates, footer, and {{brand_logo}} slot tokens', () => {
+    let bp = createDefaultBlueprint({
+      name: 'Crown Beauty',
+      templateId: 'noir-showcase',
+      mediaVault: [
+        { id: 'logo-1', url: 'https://example.com/crown-logo.png', name: 'Crown Logo', type: 'gallery', source: 'upload', addedAt: new Date().toISOString() },
+      ],
+    });
+
+    // Set brand logo from Media Vault photo #1 via MCP tool
+    const logoRes = executeBlueprintMcpTool('update_business_profile', { logoPhotoNumber: 1 }, bp);
+    expect(logoRes.ok).toBe(true);
+    bp = logoRes.blueprint;
+    expect(bp.profile.logoUrl).toBe('https://example.com/crown-logo.png');
+
+    // Inject {{brand_logo:44}} into hero_above
+    const slotRes = executeBlueprintMcpTool('inject_slot', { slot: 'hero_above', html: '<div>{{brand_logo:44}}</div>' }, bp);
+    expect(slotRes.ok).toBe(true);
+    bp = slotRes.blueprint;
+
+    for (const tpl of ['editorial-atelier', 'noir-showcase', 'modern-studio'] as const) {
+      const rendered = renderTemplateEngine(tpl, bp);
+      expect(rendered.html).toContain('https://example.com/crown-logo.png');
+      expect(rendered.html).toContain('data-cuzmify-img-role="logo"');
+    }
+
+    const noirRender = renderTemplateEngine('noir-showcase', bp);
+    expect(noirRender.html).toContain('height:44px;');
+
+    // Removing logoUrl clears it cleanly
+    const clearRes = executeBlueprintMcpTool('update_business_profile', { logoUrl: '' }, bp);
+    expect(clearRes.ok).toBe(true);
+    expect(clearRes.blueprint.profile.logoUrl).toBeUndefined();
+  });
 });

@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Check,
   ExternalLink,
+  Image as ImageIcon,
   Link2,
+  Loader2,
   Plus,
   Share2,
   ShieldCheck,
   Trash2,
+  UploadCloud,
 } from 'lucide-react';
 import type { SocialLinkItem } from '@/core/blueprint-schema';
 import {
@@ -17,6 +20,8 @@ import {
   renderCzIcon,
   type SocialPlatform,
 } from '@/core/icon-registry';
+import { getAssetRenderSource, isVideoMediaUrl } from '@/core/media-utils';
+import { uploadMediaFile } from '@/lib/media-upload';
 import { useEditor } from '../engine/EditorContext';
 
 interface PlatformMeta {
@@ -51,6 +56,9 @@ export function SocialLinksPanel() {
   const [draftValue, setDraftValue] = useState('');
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editingValue, setEditingValue] = useState('');
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [showVaultLogoPicker, setShowVaultLogoPicker] = useState(false);
+  const logoFileInputRef = useRef<HTMLInputElement>(null);
 
   if (!service) return null;
 
@@ -59,6 +67,56 @@ export function SocialLinksPanel() {
   const savedLinks: SocialLinkItem[] = profile.socialLinks || [];
   const legacyIg = (profile.instagramHandle || profile.instagram || '').replace(/^@/, '').trim();
   const waPhone = (bp.modules?.whatsapp?.phoneNumber || profile.whatsapp || '').replace(/[^\d]/g, '');
+  const currentLogoUrl = (profile.logoUrl || '').trim();
+  const vaultImageAssets = (bp.mediaVault || []).filter((m) => {
+    const src = getAssetRenderSource(m) || m.url;
+    return Boolean(src) && !isVideoMediaUrl(src) && m.mediaKind !== 'video';
+  });
+
+  const handleSaveLogoUrl = (url: string, alsoAddToVault = false) => {
+    const cleanUrl = url.trim();
+    service.updateProfile({ logoUrl: cleanUrl || undefined });
+    if (cleanUrl && alsoAddToVault) {
+      const exists = (bp.mediaVault || []).some((m) => m.url === cleanUrl);
+      if (!exists) {
+        service.addMediaAsset({
+          url: cleanUrl,
+          thumbnailUrl: cleanUrl,
+          name: `${profile.name || 'Brand'} Logo`,
+          type: 'logo',
+          mediaKind: 'image',
+          source: 'upload',
+        });
+      }
+    }
+    service.syncCanvasWithBlueprint();
+    setSaveToast(cleanUrl ? '✓ Brand logo updated across your website' : 'Removed brand logo');
+    setTimeout(() => setSaveToast(null), 2600);
+    requestAnimationFrame(() => void handleSave(true));
+  };
+
+  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setSaveToast('Logo file must be under 10MB');
+      setTimeout(() => setSaveToast(null), 2600);
+      return;
+    }
+    setIsUploadingLogo(true);
+    try {
+      const { url } = await uploadMediaFile(file, { maxDimension: 512, quality: 0.92 });
+      if (url) {
+        handleSaveLogoUrl(url, true);
+      }
+    } catch {
+      setSaveToast('Could not upload logo. Try PNG, WebP, or SVG.');
+      setTimeout(() => setSaveToast(null), 2800);
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  };
 
   const configuredPlatformSet = useMemo(() => {
     const set = new Set<string>(savedLinks.map((l) => l.platform.toLowerCase()));
@@ -172,15 +230,110 @@ export function SocialLinksPanel() {
         <div>
           <h2 className="text-base font-extrabold text-slate-900 font-display flex items-center gap-2">
             <Share2 className="w-4 h-4 text-[#0D5771]" />
-            Social Media Links
+            Brand Logo &amp; Social Links
           </h2>
           <p className="text-xs text-slate-500">
-            Connect your social profiles once — they sync automatically to your footer, social bars, and AI-added icons.
+            Upload your brand logo and connect your socials once — they sync across your navbar, footer, and AI edits.
           </p>
         </div>
         <span className="self-start sm:self-auto px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0D5771]/10 text-[#0D5771] border border-[#0D5771]/20 shrink-0">
-          {configuredPlatformSet.size} Connected
+          {currentLogoUrl ? 'Logo Set · ' : ''}{configuredPlatformSet.size} Socials
         </span>
+      </div>
+
+      {/* ── Brand Logo Upload Card ── */}
+      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-16 h-16 rounded-2xl border border-slate-200 bg-[repeating-conic-gradient(#F1F5F9_0%_25%,#FFFFFF_0%_50%)] bg-[length:14px_14px] flex items-center justify-center overflow-hidden shrink-0 p-2">
+              {currentLogoUrl ? (
+                <img
+                  src={currentLogoUrl}
+                  alt={`${profile.name || 'Brand'} logo`}
+                  className="max-w-full max-h-full object-contain"
+                />
+              ) : (
+                <ImageIcon className="w-6 h-6 text-slate-400" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-slate-900">Brand Logo</p>
+              <p className="text-[11px] text-slate-500 leading-relaxed mt-0.5">
+                PNG, SVG, or WebP (transparent background works best). Appears automatically in your navbar, footer &amp; anywhere Cuzmify AI places your brand mark.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <input
+              ref={logoFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              onChange={handleLogoFileChange}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={isUploadingLogo}
+              onClick={() => logoFileInputRef.current?.click()}
+              className="px-3.5 py-2 rounded-xl bg-[#0D5771] hover:bg-[#083D50] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+            >
+              {isUploadingLogo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+              <span>{isUploadingLogo ? 'Uploading…' : currentLogoUrl ? 'Change Logo' : 'Upload Logo'}</span>
+            </button>
+
+            {vaultImageAssets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowVaultLogoPicker((v) => !v)}
+                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-all"
+              >
+                {showVaultLogoPicker ? 'Hide Photos' : 'Pick from Photos'}
+              </button>
+            )}
+
+            {currentLogoUrl && (
+              <button
+                type="button"
+                onClick={() => handleSaveLogoUrl('', false)}
+                title="Remove brand logo"
+                className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-400 cursor-pointer transition-all"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {showVaultLogoPicker && vaultImageAssets.length > 0 && (
+          <div className="pt-3 border-t border-slate-100 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
+              Select an existing image from your Media Vault
+            </p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {vaultImageAssets.slice(0, 12).map((asset) => {
+                const src = getAssetRenderSource(asset) || asset.url;
+                const isSelected = currentLogoUrl === src;
+                return (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => {
+                      handleSaveLogoUrl(src, false);
+                      setShowVaultLogoPicker(false);
+                    }}
+                    className={`w-14 h-14 rounded-xl border overflow-hidden shrink-0 bg-slate-50 p-1 cursor-pointer transition-all ${
+                      isSelected ? 'border-[#0D5771] ring-2 ring-[#0D5771]/30' : 'border-slate-200 hover:border-slate-400'
+                    }`}
+                    title={asset.name}
+                  >
+                    <img src={src} alt={asset.name} className="w-full h-full object-contain rounded-lg" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* AI Auto-Link Explainer Banner */}

@@ -8,6 +8,7 @@ import { createDefaultBlueprint, type BusinessBlueprint } from '@/core/blueprint
 import {
   TEMPLATE_ENGINES,
   getActiveSlotInjections,
+  resolveBlueprintLogoUrl,
   resolveBlueprintSocialMap,
   resolveTemplateEngineId,
   renderTemplateEngine,
@@ -317,7 +318,8 @@ ACTIVE TEMPLATE AWARENESS:
   * Colors/fonts/buttons/CSS: accentColor, backgroundColor, surfaceColor, textColor, buttonRadius ("pill"|"rounded"|"sharp"), submitButtonIcon ("auto"|"whatsapp"|"sparkles"|"calendar"|"none"), submitButtonColor (#hex), customCss (safe scoped CSS rules), fontMood ("editorial_serif"|"modern_sans"|"bold_display").
   * Structural layouts & responsive tokens: heroLayout ("split"|"centered"|"full_bleed"|"minimal_card"), servicesLayout ("editorial_list"|"card_grid"|"compact_menu"), heroTextAlign ("left"|"center"), hideHeroImage (boolean), fontScale ("compact"|"normal"|"large"), pagePaddingX ("compact"|"normal"|"spacious"), sectionSpacing ("compact"|"normal"|"airy"), heroImageAspect, heroImageMaxHeight (140..680), heroImageShape, heroImageFit ("cover"|"contain"), galleryColumns (1..4), servicesColumns (1..3).
 - Section Ordering & Rich Structured Blocks: reorder_sections(order) arranges sections (hero, services, portfolio, custom, testimonials, faq, booking); upsert_custom_section builds 10 theme-aware structured layouts ("cards", "checklist", "hours_info", "banner_cta", "social_bar", "before_after", "stats_strip", "tabs", "countdown_banner", or "custom_html"). Prefer structured layouts over raw custom_html whenever they fit!
-- Official Social Icons & Auto-Linking (Zero Raw SVGs / Zero Fake Handles / Zero <script> Tags):
+- Brand Logo & Official Social Icons Auto-Linking (Zero Raw SVGs / Zero Fake Handles / Zero <script> Tags):
+  * Brand Logo: Check "Brand Logo" below. If the vendor uploaded a logo (or sets one via update_business_profile with logoUrl / logoPhotoNumber), it automatically renders in the navbar & footer, and you can place it in any slot/custom_html with {{brand_logo}} or {{brand_logo:44}}. If the vendor asks to use/show their logo when none is uploaded yet, tell them to upload it in Business Setup → Logo & Socials!
   * Social Links Business Module: Check "Configured Social Links" below FIRST before adding any social icon. NEVER invent fake handles or fake URLs!
   * Adding/updating links: If the vendor gives you their handle/URL, save it via update_business_profile(socialLinks: [...]).
   * Rendering social icons anywhere: Prefer upsert_custom_section(layout="social_bar") OR in inject_slot/custom_html use href="{{social_url:<platform>}}" paired with {{icon:<platform>:18}} (e.g. <a href="{{social_url:tiktok}}">{{icon:tiktok:18}}</a>).
@@ -364,6 +366,7 @@ STRICT AUTONOMY & SAFETY RULES:
 - Auto Visual & Launch QA Findings: ${JSON.stringify(siteInspection.qaFindings)}
 - SEO Audit: ${JSON.stringify(siteInspection.seoAudit)}
 - Active Injection Slots: ${JSON.stringify(siteInspection.activeInjections)} (available: ${siteInspection.availableSlots.join(', ')})
+- Brand Logo: ${resolveBlueprintLogoUrl(workingBlueprint) || 'Not uploaded yet'}
 - Configured Social Links: ${JSON.stringify(resolveBlueprintSocialMap(workingBlueprint))}
 ${Object.keys(activeSlotMap).length > 0 ? `- Current Active Slot HTML: ${JSON.stringify(activeSlotMap).slice(0, 2400)}` : ''}
 ${activeCustomCss ? `- Active Custom CSS: ${activeCustomCss}` : ''}

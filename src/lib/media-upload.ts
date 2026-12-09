@@ -37,7 +37,7 @@ export async function uploadMediaFile(
   file: File,
   opts?: { maxDimension?: number; quality?: number }
 ): Promise<UploadedMediaResult> {
-  const isImage = file.type.startsWith('image/');
+  const isImage = file.type.startsWith('image/') && file.type !== 'image/svg+xml';
   const isVideo = file.type.startsWith('video/');
 
   let uploadPayload: File | Blob = file;
