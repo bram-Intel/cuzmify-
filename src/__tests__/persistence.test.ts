@@ -5,6 +5,7 @@ import { mergeInstagramMediaIntoVault } from '@/lib/media-vault-merge';
 import { renderTemplateEngine } from '@/core/template-engines';
 import { GrapesAdapter } from '@/studio/engine/GrapesAdapter';
 import { EditorService } from '@/studio/engine/EditorService';
+import { buildCanonicalPageSections } from '@/studio/sections-catalog';
 import {
   buildSlimSaveSitePayload,
   getStudioStorageKey,
@@ -387,5 +388,122 @@ describe('Persistence & Serialization Engine', () => {
     expect(reRendered.fullHtml).not.toContain('id="booking"');
     expect(reRendered.fullHtml).not.toContain('Studio Hours');
     service.destroy();
+  });
+
+  it('persists GrapesJS canvas floating Trash deletes (component:remove) and keeps Desktop/Mobile sections in sync', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Nivea Studio',
+      city: 'Lagos',
+      instagramHandle: 'niveastudio',
+      templateId: 'editorial-atelier',
+    });
+    bp.customSections = [
+      {
+        id: 'sec-brand-links',
+        title: 'Official Brand Links',
+        layout: 'social_bar',
+        items: [{ label: 'Instagram', detail: '', icon: 'instagram' }],
+      },
+    ];
+
+    // Canonical section list shows Navbar, Hero, Official Brand Links (real title!), Booking, Footer
+    const initialSections = buildCanonicalPageSections(bp);
+    expect(initialSections.map((s) => s.label)).toEqual([
+      'Navigation Bar',
+      'Hero Banner',
+      'Official Brand Links',
+      'WhatsApp Booking',
+      'Footer',
+    ]);
+
+    // Wire a mock GrapesJS event emitter to simulate floating Trash click (`component:remove`)
+    const listeners: Record<string, Array<(arg: any) => void>> = {};
+    const service = new EditorService(null, 'Nivea Studio');
+    // Register listener bridge matching GrapesAdapter's `on('component:remove', ...)`
+    const fakeAdapter = (service as any).adapter;
+    const origOn = fakeAdapter.on.bind(fakeAdapter);
+    fakeAdapter.on = (ev: string, fn: (arg: any) => void) => {
+      (listeners[ev] ||= []).push(fn);
+      return origOn(ev, fn);
+    };
+
+    // Re-instantiate service with an adapter that exposes component:remove triggers
+    service.destroy();
+    const fakeEditor = {
+      on: (ev: string, fn: (arg: any) => void) => {
+        (listeners[ev] ||= []).push(fn);
+      },
+      off: () => {},
+      trigger: (ev: string, arg?: any) => {
+        (listeners[ev] || []).forEach((fn) => fn(arg));
+      },
+      getHtml: () => '',
+      getCss: () => '',
+      getProjectData: () => ({}),
+      loadProjectData: () => {},
+      setComponents: () => {},
+      setStyle: () => {},
+      getWrapper: () => null,
+      getSelected: () => null,
+      select: () => {},
+      refresh: () => {},
+      setDevice: () => {},
+      getDevice: () => 'desktop',
+      UndoManager: { hasUndo: () => false, hasRedo: () => false, clear: () => {} },
+      BlockManager: { get: () => null, add: () => {} },
+      Blocks: { add: () => {} },
+      Canvas: { getDocument: () => null, getFrameEl: () => null },
+      Commands: { add: () => {} },
+      DomComponents: { addType: () => {}, getType: () => null },
+      runCommand: () => {},
+      destroy: () => {},
+    } as any;
+
+    const desktopService = new EditorService(fakeEditor, 'Nivea Studio');
+    desktopService.applyExternalBlueprint(bp, 'site_canvas_del');
+
+    // 1. Simulate clicking GrapesJS floating Trash button on "Official Brand Links" section
+    fakeEditor.trigger('component:remove', {
+      get: (k: string) => (k === 'tagName' ? 'section' : undefined),
+      getAttributes: () => ({
+        id: 'sec-brand-links',
+        'data-cuzmify-type': 'custom-section',
+        'data-cuzmify-section-id': 'sec-brand-links',
+      }),
+    });
+
+    // 2. Simulate clicking GrapesJS floating Trash button on default Footer
+    fakeEditor.trigger('component:remove', {
+      get: (k: string) => (k === 'tagName' ? 'footer' : undefined),
+      getAttributes: () => ({
+        'data-cuzmify-type': 'footer',
+        'data-cuzmify-slot': 'footer',
+      }),
+    });
+
+    const afterDeleteBp = desktopService.getBlueprint();
+    expect(afterDeleteBp.customSections).toEqual([]);
+    expect(afterDeleteBp.sectionVisibility?.footer).toBe(false);
+
+    // Unified canonical list (used by BOTH Desktop & Mobile) reflects deletions immediately
+    expect(buildCanonicalPageSections(afterDeleteBp).map((s) => s.label)).toEqual([
+      'Navigation Bar',
+      'Hero Banner',
+      'WhatsApp Booking',
+    ]);
+
+    // Re-rendering after page refresh keeps both deleted!
+    const reloaded = renderTemplateEngine('editorial-atelier', afterDeleteBp);
+    expect(reloaded.fullHtml).not.toContain('Official Brand Links');
+    expect(reloaded.fullHtml).not.toContain('data-cuzmify-type="footer"');
+
+    // Re-inserting Footer & Stats Bar via unified addBlock works identically
+    desktopService.addBlock('cuzmify-footer');
+    desktopService.addBlock('cuzmify-stats-strip');
+    const afterInsertLabels = buildCanonicalPageSections(desktopService.getBlueprint()).map((s) => s.label);
+    expect(afterInsertLabels).toContain('Footer');
+    expect(afterInsertLabels).toContain('Trusted Experience');
+
+    desktopService.destroy();
   });
 });

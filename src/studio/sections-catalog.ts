@@ -1,0 +1,299 @@
+/**
+ * UNIFIED STUDIO SECTIONS CATALOG & CANONICAL FLOW BUILDER
+ *
+ * Single source of truth shared identically by Desktop Studio (`LeftPanel.tsx`),
+ * Mobile Studio (`MobileSectionsSheet.tsx`), and `EditorService.ts` so Desktop & Mobile
+ * always display the exact same page sections, section count, custom section titles,
+ * and `+ Insert Section` blocks.
+ */
+
+import type { BusinessBlueprint } from '@/core/blueprint-schema';
+import {
+  getActiveSlotInjections,
+  resolveBlueprintLogoUrl,
+  resolveBlueprintSocialMap,
+  resolveTemplateEngineId,
+} from '@/core/template-engines';
+
+export const CANONICAL_BODY_ORDER = [
+  'hero',
+  'services',
+  'products',
+  'portfolio',
+  'custom',
+  'testimonials',
+  'faq',
+  'booking',
+] as const;
+
+export interface CanonicalSectionItem {
+  /** Stable unique identifier (e.g. 'navbar', 'hero', 'custom:sec-123', 'footer') */
+  key: string;
+  /** Blueprint section key used for sectionVisibility & sectionOrder */
+  sectionKey: string;
+  /** Specific custom section ID when sectionKey === 'custom' */
+  customSectionId?: string;
+  /** DOM id / selector hint for focusing on Desktop canvas */
+  domId?: string;
+  /** Human-friendly label shown identically on Desktop & Mobile */
+  label: string;
+  /** Compact category badge */
+  badge: string;
+  /** True for reorderable body sections (navbar & footer stay pinned top/bottom) */
+  reorderable: boolean;
+}
+
+export interface InsertableSectionDef {
+  id: string;
+  sectionKey: string;
+  label: string;
+  desc: string;
+  iconName:
+    | 'navbar'
+    | 'hero'
+    | 'gallery'
+    | 'services'
+    | 'booking'
+    | 'testimonials'
+    | 'faq'
+    | 'products'
+    | 'social'
+    | 'stats'
+    | 'tabs'
+    | 'compare'
+    | 'countdown'
+    | 'cta'
+    | 'footer';
+  tone: 'slate' | 'sky' | 'amber' | 'emerald' | 'indigo' | 'teal' | 'rose';
+}
+
+export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
+  {
+    id: 'cuzmify-navbar',
+    sectionKey: 'navbar',
+    label: 'Navigation Bar',
+    desc: 'Sticky top header with logo & CTA',
+    iconName: 'navbar',
+    tone: 'slate',
+  },
+  {
+    id: 'cuzmify-hero',
+    sectionKey: 'hero',
+    label: 'Hero Banner',
+    desc: 'Headline, cover photo & booking button',
+    iconName: 'hero',
+    tone: 'slate',
+  },
+  {
+    id: 'cuzmify-gallery',
+    sectionKey: 'portfolio',
+    label: 'Portfolio Gallery',
+    desc: 'Client work, Reels & IG showcase',
+    iconName: 'gallery',
+    tone: 'sky',
+  },
+  {
+    id: 'cuzmify-services',
+    sectionKey: 'services',
+    label: 'Services & Rates',
+    desc: 'Bookable packages with pricing',
+    iconName: 'services',
+    tone: 'amber',
+  },
+  {
+    id: 'cuzmify-booking',
+    sectionKey: 'booking',
+    label: 'WhatsApp Booking',
+    desc: 'Direct enquiry form to WhatsApp',
+    iconName: 'booking',
+    tone: 'emerald',
+  },
+  {
+    id: 'cuzmify-testimonials',
+    sectionKey: 'testimonials',
+    label: 'Client Reviews',
+    desc: 'Quotes & client social proof',
+    iconName: 'testimonials',
+    tone: 'amber',
+  },
+  {
+    id: 'cuzmify-faq',
+    sectionKey: 'faq',
+    label: 'FAQ Accordion',
+    desc: 'Collapsible Q&A with arrows',
+    iconName: 'faq',
+    tone: 'emerald',
+  },
+  {
+    id: 'cuzmify-products',
+    sectionKey: 'products',
+    label: 'Products & Shop',
+    desc: 'Featured items + WhatsApp order',
+    iconName: 'products',
+    tone: 'indigo',
+  },
+  {
+    id: 'cuzmify-social-bar',
+    sectionKey: 'custom',
+    label: 'Social Links Bar',
+    desc: 'Official brand social buttons',
+    iconName: 'social',
+    tone: 'indigo',
+  },
+  {
+    id: 'cuzmify-stats-strip',
+    sectionKey: 'custom',
+    label: 'Stats & Trust Bar',
+    desc: 'Key numbers & achievements',
+    iconName: 'stats',
+    tone: 'teal',
+  },
+  {
+    id: 'cuzmify-tabs',
+    sectionKey: 'custom',
+    label: 'Interactive Tabs',
+    desc: 'Switchable info & policy tabs',
+    iconName: 'tabs',
+    tone: 'sky',
+  },
+  {
+    id: 'cuzmify-before-after',
+    sectionKey: 'custom',
+    label: 'Before & After',
+    desc: 'Draggable photo comparison slider',
+    iconName: 'compare',
+    tone: 'rose',
+  },
+  {
+    id: 'cuzmify-countdown',
+    sectionKey: 'custom',
+    label: 'Countdown Banner',
+    desc: 'Live ticking promo / booking timer',
+    iconName: 'countdown',
+    tone: 'amber',
+  },
+  {
+    id: 'cuzmify-cta',
+    sectionKey: 'custom',
+    label: 'Closing CTA',
+    desc: 'Bottom action & booking banner',
+    iconName: 'cta',
+    tone: 'teal',
+  },
+  {
+    id: 'cuzmify-footer',
+    sectionKey: 'footer',
+    label: 'Footer',
+    desc: 'Brand details, email & social icons',
+    iconName: 'footer',
+    tone: 'slate',
+  },
+];
+
+const BUILTIN_META: Record<string, { label: string; badge: string; domId: string }> = {
+  hero: { label: 'Hero Banner', badge: 'Hero', domId: 'hero' },
+  services: { label: 'Services & Rates', badge: 'Booking', domId: 'services' },
+  products: { label: 'Products & Shop', badge: 'Store', domId: 'products' },
+  portfolio: { label: 'Portfolio Gallery', badge: 'Media', domId: 'portfolio' },
+  testimonials: { label: 'Client Reviews', badge: 'Proof', domId: 'testimonials' },
+  faq: { label: 'FAQ Accordion', badge: 'Help', domId: 'faq' },
+  booking: { label: 'WhatsApp Booking', badge: 'Lead', domId: 'booking' },
+};
+
+/**
+ * Mirrors `renderTemplateEngine()` visibility & ordering rules 1-to-1 so Desktop
+ * and Mobile Page Sections always show the exact same sections and titles.
+ */
+export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefined): CanonicalSectionItem[] {
+  if (!bp) return [];
+  const tplId = resolveTemplateEngineId(bp.templateId);
+  const vis = bp.sectionVisibility || {};
+  const result: CanonicalSectionItem[] = [];
+
+  // 1. Top pinned Navbar
+  if (vis.navbar !== false) {
+    result.push({
+      key: 'navbar',
+      sectionKey: 'navbar',
+      domId: 'navbar',
+      label: 'Navigation Bar',
+      badge: 'Top',
+      reorderable: false,
+    });
+  }
+
+  // 2. Ordered body sections
+  const rawOrder =
+    bp.templateDesignOverrides?.[tplId]?.sectionOrder ||
+    bp.designOverrides?.sectionOrder ||
+    [...CANONICAL_BODY_ORDER];
+
+  const seen = new Set<string>();
+  const normalizedOrder: string[] = [];
+  for (const key of [...rawOrder, ...CANONICAL_BODY_ORDER]) {
+    const k = String(key || '').trim().toLowerCase();
+    if (!k || seen.has(k) || !(CANONICAL_BODY_ORDER as readonly string[]).includes(k)) continue;
+    seen.add(k);
+    normalizedOrder.push(k);
+  }
+
+  for (const key of normalizedOrder) {
+    if (vis[key] === false) continue;
+
+    if (key === 'custom') {
+      const customList = (bp.customSections || []).filter((s) => Boolean(s?.title?.trim() || s?.html?.trim()));
+      for (const sec of customList.slice(0, 8)) {
+        result.push({
+          key: `custom:${sec.id}`,
+          sectionKey: 'custom',
+          customSectionId: sec.id,
+          domId: sec.id,
+          label: sec.title?.trim() || 'Custom Section',
+          badge: sec.layout === 'social_bar' ? 'Socials' : sec.layout === 'before_after' ? 'Compare' : 'Custom',
+          reorderable: true,
+        });
+      }
+      continue;
+    }
+
+    if (key === 'services' && (bp.modules?.services?.items?.length || 0) === 0) continue;
+    if (key === 'products' && (bp.modules?.products?.items?.length || 0) === 0) continue;
+    if (key === 'portfolio' && (bp.mediaVault?.length || 0) === 0) continue;
+    if (key === 'testimonials' && (bp.testimonials?.length || 0) === 0) continue;
+    if (key === 'faq' && (bp.faqs?.length || 0) === 0) continue;
+
+    const meta = BUILTIN_META[key];
+    if (meta) {
+      result.push({
+        key,
+        sectionKey: key,
+        domId: meta.domId,
+        label: meta.label,
+        badge: meta.badge,
+        reorderable: true,
+      });
+    }
+  }
+
+  // 3. Bottom pinned Footer (matches applyTemplateSlotInjections footer visibility)
+  if (vis.footer !== false) {
+    const activeInj = getActiveSlotInjections(tplId, bp);
+    const hasCustomFooter = Boolean(activeInj?.footer?.trim());
+    const hasSocials = Object.keys(resolveBlueprintSocialMap(bp)).length > 0;
+    const hasEmail = Boolean(bp.profile?.email?.trim());
+    const hasLoc = Boolean(bp.profile?.city?.trim() || bp.profile?.country?.trim());
+    const hasLogo = Boolean(resolveBlueprintLogoUrl(bp));
+    if (hasCustomFooter || hasSocials || hasEmail || hasLoc || hasLogo) {
+      result.push({
+        key: 'footer',
+        sectionKey: 'footer',
+        domId: 'footer',
+        label: 'Footer',
+        badge: 'Bottom',
+        reorderable: false,
+      });
+    }
+  }
+
+  return result;
+}

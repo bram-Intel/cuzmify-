@@ -29,7 +29,11 @@ import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
 import type { PanelTab } from './engine/EditorContext';
 import { AIPanel } from './ai/AIPanel';
-import { BLOCK_HTML_MAP } from './engine/BlockRegistry';
+import {
+  buildCanonicalPageSections,
+  CANONICAL_INSERT_BLOCKS,
+  type CanonicalSectionItem,
+} from './sections-catalog';
 
 const TABS: { id: PanelTab; label: string; icon: React.ReactNode }[] = [
   { id: 'add', label: 'AI', icon: <CuzmifyAiIcon className="w-3.5 h-3.5" /> },
@@ -37,182 +41,88 @@ const TABS: { id: PanelTab; label: string; icon: React.ReactNode }[] = [
   { id: 'modules', label: 'Business', icon: <Puzzle className="w-3.5 h-3.5" /> },
 ];
 
-const SECTION_BLOCKS = [
-  {
-    id: 'cuzmify-hero',
-    label: 'Hero Banner',
-    desc: 'Headline, cover photo & booking button',
-    icon: <LayoutTemplate className="w-4 h-4 text-[#0D5771]" />,
-    bg: 'bg-slate-100',
-  },
-  {
-    id: 'cuzmify-gallery',
-    label: 'Portfolio Grid',
-    desc: 'Responsive client work & Instagram photo showcase',
-    icon: <ImageIcon className="w-4 h-4 text-sky-600" />,
-    bg: 'bg-sky-50',
-  },
-  {
-    id: 'cuzmify-services',
-    label: 'Services & Packages',
-    desc: 'Bookable service list with rates & durations',
-    icon: <Scissors className="w-4 h-4 text-amber-600" />,
-    bg: 'bg-amber-50',
-  },
-  {
-    id: 'cuzmify-booking',
-    label: 'WhatsApp Booking Section',
-    desc: 'Direct booking block connected to your WhatsApp',
-    icon: <PhoneCall className="w-4 h-4 text-emerald-600" />,
-    bg: 'bg-emerald-50',
-  },
-  {
-    id: 'cuzmify-testimonials',
-    label: 'Client Testimonials',
-    desc: 'Social proof cards for real client feedback',
-    icon: <Star className="w-4 h-4 text-amber-500" />,
-    bg: 'bg-amber-50',
-  },
-  {
-    id: 'cuzmify-cta',
-    label: 'Closing Call-to-Action',
-    desc: 'Final booking prompt at the bottom of your site',
-    icon: <Zap className="w-4 h-4 text-[#0D5771]" />,
-    bg: 'bg-teal-50',
-  },
-  {
-    id: 'cuzmify-products',
-    label: 'Products & Shop',
-    desc: 'Featured products with stock badge & WhatsApp order',
-    icon: <Store className="w-4 h-4 text-indigo-600" />,
-    bg: 'bg-indigo-50',
-  },
-  {
-    id: 'cuzmify-faq',
-    label: 'FAQ Accordion',
-    desc: 'Collapsible answers to common client questions',
-    icon: <HelpCircle className="w-4 h-4 text-emerald-600" />,
-    bg: 'bg-emerald-50',
-  },
-];
-
 function SectionReorderManager({ service }: { service: ReturnType<typeof useEditor>['service'] }) {
-  const [sections, setSections] = useState<{ id: string; type: string; name: string; index: number }[]>([]);
-  const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const { blueprint } = useEditor();
+  const [draggedKey, setDraggedKey] = useState<string | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<'above' | 'below'>('below');
   const [lastAction, setLastAction] = useState<string | null>(null);
 
-  const refreshSections = React.useCallback(() => {
-    if (!service) return;
-    try {
-      const list = service.getSectionsList() || [];
-      setSections([...list]);
-    } catch {
-      // service not ready
-    }
-  }, [service]);
+  const sections = buildCanonicalPageSections(blueprint);
+  const reorderableSections = sections.filter((s) => s.reorderable);
 
-  React.useEffect(() => {
-    refreshSections();
-    const handleAITransformed = () => setTimeout(refreshSections, 80);
-    window.addEventListener('cuzmify:ai-transformed', handleAITransformed);
+  const flash = React.useCallback((msg: string) => {
+    setLastAction(msg);
+    setTimeout(() => setLastAction(null), 2000);
+  }, []);
 
-    if (service) {
-      const unsub = service.onChanged(refreshSections);
-      return () => {
-        unsub();
-        window.removeEventListener('cuzmify:ai-transformed', handleAITransformed);
-      };
-    }
-    return () => window.removeEventListener('cuzmify:ai-transformed', handleAITransformed);
-  }, [service, refreshSections]);
-
-  const handleMoveUp = React.useCallback(
-    (idx: number, e: React.MouseEvent) => {
+  const handleMove = React.useCallback(
+    (sec: CanonicalSectionItem, dir: -1 | 1, e: React.MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
-      if (!service || idx === 0) return;
-      const secName = sections[idx]?.name || 'Section';
-      service.moveSectionUp(idx);
-      setSections([...(service.getSectionsList() || [])]);
-      setLastAction(`Moved "${secName}" up`);
-      setTimeout(() => setLastAction(null), 2000);
+      if (!service || !sec.reorderable) return;
+      const rIdx = reorderableSections.findIndex((s) => s.key === sec.key);
+      const target = reorderableSections[rIdx + dir];
+      if (!target) return;
+      service.moveCanonicalSection(sec.key, target.key);
+      flash(`Moved "${sec.label}" ${dir < 0 ? 'up' : 'down'}`);
     },
-    [service, sections]
-  );
-
-  const handleMoveDown = React.useCallback(
-    (idx: number, e: React.MouseEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (!service || idx >= sections.length - 1) return;
-      const secName = sections[idx]?.name || 'Section';
-      service.moveSectionDown(idx);
-      setSections([...(service.getSectionsList() || [])]);
-      setLastAction(`Moved "${secName}" down`);
-      setTimeout(() => setLastAction(null), 2000);
-    },
-    [service, sections]
+    [service, reorderableSections, flash]
   );
 
   const handleRemove = React.useCallback(
-    (idx: number, e: React.MouseEvent) => {
+    (sec: CanonicalSectionItem, e: React.MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
       if (!service) return;
-      const secName = sections[idx]?.name || 'Section';
-      service.removeSection(idx);
-      setSections([...(service.getSectionsList() || [])]);
-      setLastAction(`Removed "${secName}"`);
-      setTimeout(() => setLastAction(null), 2000);
+      service.removeSectionByDescriptor({
+        sectionKey: sec.sectionKey,
+        customSectionId: sec.customSectionId,
+      });
+      flash(`Removed "${sec.label}"`);
     },
-    [service, sections]
+    [service, flash]
   );
 
   const handleSelectSection = React.useCallback(
-    (idx: number) => {
-      service?.selectSectionByIndex(idx);
+    (sec: CanonicalSectionItem) => {
+      service?.selectSectionByDomId(sec.domId, sec.sectionKey);
     },
     [service]
   );
 
-  const handleListDragStart = React.useCallback((idx: number, e: React.DragEvent) => {
-    setDraggedIdx(idx);
-    e.dataTransfer.setData('text/plain', String(idx));
+  const handleListDragStart = React.useCallback((sec: CanonicalSectionItem, e: React.DragEvent) => {
+    if (!sec.reorderable) return;
+    setDraggedKey(sec.key);
+    e.dataTransfer.setData('text/plain', sec.key);
     e.dataTransfer.effectAllowed = 'move';
   }, []);
 
-  const handleListDragOver = React.useCallback((idx: number, e: React.DragEvent) => {
+  const handleListDragOver = React.useCallback((sec: CanonicalSectionItem, e: React.DragEvent) => {
+    if (!sec.reorderable) return;
     e.preventDefault();
     const rect = e.currentTarget.getBoundingClientRect();
-    setDragOverIdx(idx);
+    setDragOverKey(sec.key);
     setDragPos(e.clientY < rect.top + rect.height / 2 ? 'above' : 'below');
   }, []);
 
   const handleListDrop = React.useCallback(
-    (targetIdx: number, e: React.DragEvent) => {
+    (targetSec: CanonicalSectionItem, e: React.DragEvent) => {
       e.preventDefault();
-      if (draggedIdx === null || draggedIdx === targetIdx || !service) {
-        setDraggedIdx(null);
-        setDragOverIdx(null);
+      if (!draggedKey || draggedKey === targetSec.key || !targetSec.reorderable || !service) {
+        setDraggedKey(null);
+        setDragOverKey(null);
         return;
       }
-      let finalIdx = dragPos === 'above' ? targetIdx : targetIdx + 1;
-      if (draggedIdx < finalIdx) finalIdx -= 1;
-      finalIdx = Math.max(0, Math.min(finalIdx, sections.length - 1));
-
-      if (finalIdx !== draggedIdx) {
-        const secName = sections[draggedIdx]?.name || 'Section';
-        service.moveSectionTo(draggedIdx, finalIdx);
-        setSections([...(service.getSectionsList() || [])]);
-        setLastAction(`Reordered "${secName}"`);
-        setTimeout(() => setLastAction(null), 2000);
+      const draggedSec = reorderableSections.find((s) => s.key === draggedKey);
+      if (draggedSec) {
+        service.moveCanonicalSection(draggedSec.key, targetSec.key);
+        flash(`Reordered "${draggedSec.label}"`);
       }
-      setDraggedIdx(null);
-      setDragOverIdx(null);
+      setDraggedKey(null);
+      setDragOverKey(null);
     },
-    [draggedIdx, dragPos, service, sections]
+    [draggedKey, service, reorderableSections, flash]
   );
 
   if (sections.length === 0) return null;
@@ -236,22 +146,25 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
       <div
         className="space-y-1.5"
         onDragEnd={() => {
-          setDraggedIdx(null);
-          setDragOverIdx(null);
+          setDraggedKey(null);
+          setDragOverKey(null);
         }}
       >
         {sections.map((sec, idx) => {
-          const isDragging = draggedIdx === idx;
-          const isDragOver = dragOverIdx === idx;
+          const isDragging = draggedKey === sec.key;
+          const isDragOver = dragOverKey === sec.key;
+          const rIdx = sec.reorderable ? reorderableSections.findIndex((s) => s.key === sec.key) : -1;
+          const canMoveUp = sec.reorderable && rIdx > 0;
+          const canMoveDown = sec.reorderable && rIdx >= 0 && rIdx < reorderableSections.length - 1;
 
           return (
             <div
-              key={sec.id}
-              draggable
-              onDragStart={(e) => handleListDragStart(idx, e)}
-              onDragOver={(e) => handleListDragOver(idx, e)}
-              onDragLeave={() => setDragOverIdx(null)}
-              onDrop={(e) => handleListDrop(idx, e)}
+              key={sec.key}
+              draggable={sec.reorderable}
+              onDragStart={(e) => handleListDragStart(sec, e)}
+              onDragOver={(e) => handleListDragOver(sec, e)}
+              onDragLeave={() => setDragOverKey(null)}
+              onDrop={(e) => handleListDrop(sec, e)}
               className={`group flex items-center justify-between p-2.5 rounded-xl bg-white border transition-all ${
                 isDragging ? 'opacity-40 border-dashed border-[#0D5771]' : 'border-slate-200 hover:border-[#0D5771]/50'
               } ${isDragOver && dragPos === 'above' ? 'border-t-2 border-t-[#0D5771]' : ''} ${
@@ -259,41 +172,45 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
               }`}
             >
               <div
-                onClick={() => handleSelectSection(idx)}
+                onClick={() => handleSelectSection(sec)}
                 className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer select-none"
                 title="Select section on canvas"
               >
-                <GripVertical className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D5771] shrink-0 cursor-grab" />
+                <GripVertical
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    sec.reorderable ? 'text-slate-400 group-hover:text-[#0D5771] cursor-grab' : 'text-slate-200'
+                  }`}
+                />
                 <span className="w-5 h-5 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-center text-[10px] font-bold font-mono text-[#0D5771] shrink-0">
                   {idx + 1}
                 </span>
                 <span className="text-xs font-semibold text-[#0F172A] truncate group-hover:text-[#0D5771]">
-                  {sec.name}
+                  {sec.label}
                 </span>
               </div>
 
               <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  disabled={idx === 0}
-                  onClick={(e) => handleMoveUp(idx, e)}
-                  title="Move Up"
+                  disabled={!canMoveUp}
+                  onClick={(e) => handleMove(sec, -1, e)}
+                  title={sec.reorderable ? 'Move Up' : 'Pinned position'}
                   className="p-1 rounded-md hover:bg-slate-100 text-slate-500 hover:text-[#0D5771] disabled:opacity-25 cursor-pointer"
                 >
                   <ChevronUp className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  disabled={idx === sections.length - 1}
-                  onClick={(e) => handleMoveDown(idx, e)}
-                  title="Move Down"
+                  disabled={!canMoveDown}
+                  onClick={(e) => handleMove(sec, 1, e)}
+                  title={sec.reorderable ? 'Move Down' : 'Pinned position'}
                   className="p-1 rounded-md hover:bg-slate-100 text-slate-500 hover:text-[#0D5771] disabled:opacity-25 cursor-pointer"
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={(e) => handleRemove(idx, e)}
+                  onClick={(e) => handleRemove(sec, e)}
                   title="Remove Section"
                   className="p-1 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
                 >
@@ -317,6 +234,9 @@ function AddTab() {
 }
 
 function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['service'] }) {
+  const { blueprint } = useEditor();
+  const activeKeySet = new Set(buildCanonicalPageSections(blueprint).map((s) => s.sectionKey));
+
   return (
     <div className="space-y-4 w-full max-w-full overflow-hidden">
       <SectionReorderManager service={service} />
@@ -328,17 +248,27 @@ function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['servi
           + Insert Section
         </span>
         <div className="grid grid-cols-2 gap-1.5">
-          {SECTION_BLOCKS.map((block) => (
-            <button
-              key={block.id}
-              type="button"
-              onClick={() => service?.addBlock(block.id)}
-              className="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#0D5771] text-[11px] font-semibold text-[#0F172A] transition-all text-left truncate cursor-pointer"
-            >
-              <Plus className="w-3 h-3 text-[#0D5771] shrink-0" />
-              <span className="truncate">{block.label}</span>
-            </button>
-          ))}
+          {CANONICAL_INSERT_BLOCKS.map((block) => {
+            const isActiveBuiltin = block.sectionKey !== 'custom' && activeKeySet.has(block.sectionKey);
+            return (
+              <button
+                key={block.id}
+                type="button"
+                onClick={() => service?.addBlock(block.id)}
+                title={block.desc}
+                className={`flex items-center justify-between gap-1 p-2 rounded-xl border text-[11px] font-semibold transition-all text-left cursor-pointer ${
+                  isActiveBuiltin
+                    ? 'bg-emerald-50/50 border-emerald-200/80 text-emerald-900 hover:bg-emerald-50'
+                    : 'bg-slate-50 hover:bg-white border-slate-200 hover:border-[#0D5771] text-[#0F172A]'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Plus className="w-3 h-3 text-[#0D5771] shrink-0" />
+                  <span className="truncate">{block.label}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
