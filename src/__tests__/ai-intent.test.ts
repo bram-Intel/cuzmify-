@@ -1,5 +1,11 @@
 ﻿import { describe, it, expect } from 'vitest';
 import { AIEngine } from '@/studio/ai/AIEngine';
+import { createDefaultBlueprint } from '@/core/blueprint-schema';
+import {
+  buildBlueprintEntitiesSummary,
+  buildTargetedFocusPromptBlock,
+  classifyAiCopilotMode,
+} from '@/lib/ai-copilot-context';
 
 describe('AI Architecture & Intent Processing', () => {
   it('correctly detects Bridal niche from wedding prompts', () => {
@@ -37,5 +43,45 @@ describe('AI Architecture & Intent Processing', () => {
     const res = AIEngine.rewriteInlineText('Flawless 24-Hour HD Makeup', 'variations');
     expect(res.variations).toBeDefined();
     expect(res.variations?.length).toBe(3);
+  });
+
+  it('routes targeted, add-section, full-redesign, and standard prompts cleanly onto Blueprint-first MCP modes', () => {
+    expect(
+      classifyAiCopilotMode('make this heading gold', { id: 'sec-ba', tagName: 'section' })
+    ).toBe('targeted-mcp');
+    expect(classifyAiCopilotMode('add a before and after section')).toBe('add-section-mcp');
+    expect(classifyAiCopilotMode('add faq section for bridal deposits')).toBe('add-section-mcp');
+    expect(classifyAiCopilotMode('full redesign with a dark luxury vibe')).toBe('full-redesign-mcp');
+    expect(classifyAiCopilotMode('update my hero headline to feel more editorial')).toBe(
+      'standard-mcp'
+    );
+  });
+
+  it('builds surgical targeted focus prompt blocks and Blueprint entity summaries for MCP Copilot', () => {
+    const bp = createDefaultBlueprint({ name: 'Maison Zuri', city: 'Lagos' });
+    bp.customSections = [
+      {
+        id: 'sec-ba-1',
+        title: 'Glam Transformation',
+        layout: 'before_after',
+        beforeImageUrl: 'https://example.com/b.jpg',
+        afterImageUrl: 'https://example.com/a.jpg',
+      },
+    ];
+    bp.faqs = [{ id: 'faq-1', question: 'Do you travel?', answer: 'Yes.' }];
+    bp.testimonials = [{ id: 't-1', clientName: 'Amara', quote: 'Stunning!' }];
+
+    const entities = buildBlueprintEntitiesSummary(bp);
+    expect(entities).toContain('id="sec-ba-1"');
+    expect(entities).toContain('layout="before_after"');
+    expect(entities).toContain('id="faq-1"');
+    expect(entities).toContain('id="t-1"');
+
+    const focus = buildTargetedFocusPromptBlock(
+      { id: 'sec-ba-1', tagName: 'section', text: 'Glam Transformation' },
+      bp
+    );
+    expect(focus).toContain('TARGETED ELEMENT / SECTION FOCUS');
+    expect(focus).toContain('upsert_custom_section(id="sec-ba-1"');
   });
 });

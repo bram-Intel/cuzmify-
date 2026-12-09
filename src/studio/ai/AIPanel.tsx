@@ -447,6 +447,9 @@ export function AIPanel({
 
       // Seamless mobile auto-reveal: if AI actually updated the site, briefly confirm then reveal the live canvas!
       if (didMutateSite) {
+        if (activeTarget) {
+          setTargetElement(null);
+        }
         const primarySummary =
           appliedList[0] || (data?.published ? 'Website published live!' : 'Website updated by AI');
         if (isMobileVariant) {
