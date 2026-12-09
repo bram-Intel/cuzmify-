@@ -1,0 +1,138 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { createDefaultBlueprint } from '@/core/blueprint-schema';
+import {
+  BlueprintSiteRenderer,
+  resolveOrderedBodyKeys,
+} from '@/components/site-renderer/BlueprintSiteRenderer';
+
+describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
+  it('resolves ordered body section keys cleanly in O(N) without duplicates', () => {
+    expect(resolveOrderedBodyKeys('noir-showcase')).toEqual([
+      'hero',
+      'portfolio',
+      'services',
+      'products',
+      'custom',
+      'testimonials',
+      'faq',
+      'booking',
+    ]);
+    expect(resolveOrderedBodyKeys('editorial-atelier', ['booking', 'hero', 'hero', 'unknown'])).toEqual([
+      'booking',
+      'hero',
+      'services',
+      'products',
+      'portfolio',
+      'custom',
+      'testimonials',
+      'faq',
+    ]);
+  });
+
+  it('renders all 3 templates, brand logo, socials, FAQs, rich custom blocks, and slot injections cleanly via SSR', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Maison Zuri',
+      city: 'Lagos',
+      country: 'Nigeria',
+      instagramHandle: 'maisonzuri',
+      whatsapp: '2348012345678',
+      services: [
+        {
+          id: 'srv-1',
+          name: 'Bridal Signature Glam',
+          price: 150000,
+          priceMode: 'fixed',
+          locationType: 'on_location',
+          description: 'Full bridal styling and skin prep.',
+          enabled: true,
+        },
+      ],
+      mediaVault: [
+        { id: 'm-1', url: 'https://example.com/hero.jpg', name: 'Hero', type: 'hero', source: 'upload', addedAt: new Date().toISOString() },
+        { id: 'm-2', url: 'https://example.com/gal1.jpg', name: 'Bride 1', type: 'gallery', source: 'upload', addedAt: new Date().toISOString() },
+      ],
+    });
+    bp.profile.logoUrl = 'https://example.com/logo.png';
+    bp.profile.socialLinks = [
+      { platform: 'tiktok', url: 'https://tiktok.com/@maisonzuri', handle: '@maisonzuri' },
+    ];
+    bp.faqs = [
+      { id: 'f1', question: 'Do you travel?', answer: 'Yes, nationwide.' },
+    ];
+    bp.testimonials = [
+      { id: 't1', clientName: 'Chidinma', quote: 'Absolutely flawless!', roleOrEvent: 'Bride' },
+    ];
+    bp.customSections = [
+      {
+        id: 'sec-ba',
+        title: 'Glam Transformation',
+        layout: 'before_after',
+        beforeImageUrl: 'https://example.com/before.jpg',
+        afterImageUrl: 'https://example.com/after.jpg',
+      },
+      {
+        id: 'sec-tabs',
+        title: 'Studio Policies',
+        layout: 'tabs',
+        items: [{ label: 'Deposits', detail: '50% secures your slot.', icon: 'shield-check' }],
+      },
+      {
+        id: 'sec-stats',
+        title: 'By The Numbers',
+        layout: 'stats_strip',
+        items: [{ label: '300+', detail: 'Brides Styled', icon: 'award' }],
+      },
+    ];
+    bp.templateInjections = {
+      'editorial-atelier': {
+        top_bar: '<div>{{icon:sparkles:14}} December slots open! <a href="{{social_url:tiktok}}">TikTok</a></div>',
+      },
+    };
+
+    for (const tpl of ['editorial-atelier', 'noir-showcase', 'modern-studio'] as const) {
+      const markup = renderToStaticMarkup(
+        <BlueprintSiteRenderer
+          blueprint={bp}
+          templateId={tpl}
+          siteId="site_123"
+          unavailableDates={['2026-12-25']}
+          enableTelemetry={false}
+        />
+      );
+
+      expect(markup).toContain(`data-cuzmify-template="${tpl}"`);
+      expect(markup).toContain('data-cuzmify-renderer="react-v2"');
+      expect(markup).toContain('Maison Zuri');
+      expect(markup).toContain('https://example.com/logo.png');
+      expect(markup).toContain('Bridal Signature Glam');
+      expect(markup).toContain('Glam Transformation');
+      expect(markup).toContain('data-cz-compare');
+      expect(markup).toContain('Studio Policies');
+      expect(markup).toContain('By The Numbers');
+      expect(markup).toContain('Do you travel?');
+      expect(markup).toContain('Absolutely flawless!');
+      expect(markup).toContain('https://tiktok.com/@maisonzuri');
+    }
+
+    const eaMarkup = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="editorial-atelier" enableTelemetry={false} />
+    );
+    expect(eaMarkup).toContain('data-cuzmify-slot="top_bar"');
+    expect(eaMarkup).toContain('data-cz-rendered-icon="sparkles"');
+    expect(eaMarkup).toContain('href="https://tiktok.com/@maisonzuri"');
+  });
+
+  it('respects sectionVisibility flags including hidden navbar and footer', () => {
+    const bp = createDefaultBlueprint({ name: 'Minimal Studio', city: 'Abuja' });
+    bp.sectionVisibility = { navbar: false, footer: false, booking: false };
+
+    const markup = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="modern-studio" enableTelemetry={false} />
+    );
+    expect(markup).not.toContain('data-cuzmify-type="navbar"');
+    expect(markup).not.toContain('data-cuzmify-type="footer"');
+    expect(markup).not.toContain('id="booking"');
+  });
+});

@@ -2,9 +2,12 @@ import React from 'react';
 import { prisma } from '@/lib/prisma';
 import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
-import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
+import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
+import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import { buildPublicSiteJsonLd, buildPublicSiteMetadata } from '@/lib/seo-metadata';
+import { parseEventDateToKey } from '@/lib/calendar-utils';
+import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
@@ -73,26 +76,28 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
   const { domain } = await params;
   const site = await getSiteByDomain(domain);
 
-  // Canonical projection: render directly from blueprintData whenever present (unless custom GrapesJS blocks exist),
-  // guaranteeing 100% parity with Mobile & Desktop Studio and avoiding stale CSSOM-serialized htmlContent.
+  // Canonical Phase 2 React Renderer: render modern blueprintData sites directly via
+  // React Server Components + lightweight Client Islands (legacy grapesData sites fall back cleanly to HTML).
+  let parsedBlueprint: BusinessBlueprint | null = null;
   let finalHtml = '';
   let resolvedTplId = resolveTemplateEngineId((site as any)?.templateId || site?.template);
 
   if (site && (site as any).blueprintData && !(site as any).grapesData) {
     try {
-      const bp = JSON.parse((site as any).blueprintData);
-      const rendered = renderTemplateEngine(bp.templateId || resolvedTplId, bp, { siteId: site.id });
-      finalHtml = rendered.fullHtml;
-      resolvedTplId = rendered.templateId;
+      const bp = JSON.parse((site as any).blueprintData) as BusinessBlueprint;
+      if (bp && bp.profile) {
+        parsedBlueprint = bp;
+        resolvedTplId = resolveTemplateEngineId(bp.templateId || resolvedTplId);
+      }
     } catch {}
   }
 
-  if (!finalHtml && site?.htmlContent) {
+  if (!parsedBlueprint && site?.htmlContent) {
     finalHtml = site.htmlContent;
   }
 
   // If site not published yet or not found, show elegant placeholder
-  if (!site || !finalHtml) {
+  if (!site || (!parsedBlueprint && !finalHtml)) {
     const displayDomain = decodeURIComponent(domain);
     return (
       <div className="min-h-screen bg-[#071318] text-white flex flex-col items-center justify-center p-6 text-center select-none font-sans">
@@ -132,6 +137,23 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
   const isProSite = (site as any).plan === 'pro';
   const jsonLd = buildPublicSiteJsonLd(site as any);
 
+  // Sync creator's blocked off-days from Dashboard Booking Calendar into live Booking Form
+  let unavailableDates: string[] = [];
+  if (parsedBlueprint) {
+    try {
+      const blockedRows = await prisma.enquiry.findMany({
+        where: { siteId: site.id, status: 'blocked' },
+        select: { eventDate: true },
+        take: 120,
+      });
+      unavailableDates = blockedRows
+        .map((r: { eventDate: string | null }) => parseEventDateToKey(r.eventDate))
+        .filter((k: string | null): k is string => Boolean(k));
+    } catch {
+      // Non-critical calendar sync fallback
+    }
+  }
+
   return (
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -147,24 +169,42 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Live Site Canvas */}
-      <main
-        suppressHydrationWarning
-        className={
-          resolvedTplId === 'noir-showcase'
-            ? 'min-h-screen w-full bg-[#09090B] text-[#FAFAFA] antialiased'
-            : 'min-h-screen w-full bg-white text-[#1A202C] antialiased'
-        }
-        dangerouslySetInnerHTML={{ __html: finalHtml }}
-      />
-
-      {/* Interactive Visitor Enquiry & WhatsApp Booking Runtime */}
-      <PublicEnquiryRuntime
-        siteId={site.id}
-        domain={domain}
-        businessName={site.name}
-        whatsappPhone={(site as any).whatsappPhone}
-      />
+      {/* Live Site Canvas (Phase 2 Native React Renderer for modern sites, HTML fallback for legacy grapesData) */}
+      {parsedBlueprint ? (
+        <main
+          className={
+            resolvedTplId === 'noir-showcase'
+              ? 'min-h-screen w-full bg-[#09090B] text-[#FAFAFA] antialiased'
+              : 'min-h-screen w-full bg-white text-[#1A202C] antialiased'
+          }
+        >
+          <BlueprintSiteRenderer
+            blueprint={parsedBlueprint}
+            templateId={resolvedTplId}
+            siteId={site.id}
+            domain={domain}
+            unavailableDates={unavailableDates}
+          />
+        </main>
+      ) : (
+        <>
+          <main
+            suppressHydrationWarning
+            className={
+              resolvedTplId === 'noir-showcase'
+                ? 'min-h-screen w-full bg-[#09090B] text-[#FAFAFA] antialiased'
+                : 'min-h-screen w-full bg-white text-[#1A202C] antialiased'
+            }
+            dangerouslySetInnerHTML={{ __html: finalHtml }}
+          />
+          <PublicEnquiryRuntime
+            siteId={site.id}
+            domain={domain}
+            businessName={site.name}
+            whatsappPhone={(site as any).whatsappPhone}
+          />
+        </>
+      )}
 
       {/* Viral Growth Badge on Free Plan Sites (Removed automatically on Pro) */}
       {!isProSite && (

@@ -3,9 +3,12 @@ import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
-import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
+import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
+import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import { buildPublicSiteJsonLd, buildPublicSiteMetadata } from '@/lib/seo-metadata';
+import { parseEventDateToKey } from '@/lib/calendar-utils';
+import type { BusinessBlueprint } from '@/core/blueprint-schema';
 
 interface SitePageProps {
   params: Promise<{ id: string }>;
@@ -36,22 +39,42 @@ export default async function PublicSitePage({ params }: SitePageProps) {
 
   if (!site) notFound();
 
-  let finalHtml = site.htmlContent || '';
+  let parsedBlueprint: BusinessBlueprint | null = null;
+  let finalHtml = '';
   let tplId = resolveTemplateEngineId((site as any).templateId || site.template);
 
-  if (!finalHtml && site.blueprintData) {
+  if (site.blueprintData && !(site as any).grapesData) {
     try {
-      const bp = JSON.parse(site.blueprintData);
-      const rendered = renderTemplateEngine(bp.templateId || tplId, bp, { siteId: site.id });
-      finalHtml = rendered.fullHtml;
-      tplId = rendered.templateId;
+      const bp = JSON.parse(site.blueprintData) as BusinessBlueprint;
+      if (bp && bp.profile) {
+        parsedBlueprint = bp;
+        tplId = resolveTemplateEngineId(bp.templateId || tplId);
+      }
     } catch {}
   }
 
-  if (!finalHtml) notFound();
+  if (!parsedBlueprint && site.htmlContent) {
+    finalHtml = site.htmlContent;
+  }
+
+  if (!parsedBlueprint && !finalHtml) notFound();
 
   const fontUrl = TEMPLATE_ENGINES[tplId]?.googleFontsUrl || TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
   const jsonLd = buildPublicSiteJsonLd(site);
+
+  let unavailableDates: string[] = [];
+  if (parsedBlueprint) {
+    try {
+      const blockedRows = await prisma.enquiry.findMany({
+        where: { siteId: site.id, status: 'blocked' },
+        select: { eventDate: true },
+        take: 120,
+      });
+      unavailableDates = blockedRows
+        .map((r: { eventDate: string | null }) => parseEventDateToKey(r.eventDate))
+        .filter((k: string | null): k is string => Boolean(k));
+    } catch {}
+  }
 
   return (
     <>
@@ -63,15 +86,34 @@ export default async function PublicSitePage({ params }: SitePageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <main
-        className="min-h-screen w-full bg-white text-[#1A202C] antialiased"
-        dangerouslySetInnerHTML={{ __html: finalHtml }}
-      />
-      <PublicEnquiryRuntime
-        siteId={site.id}
-        businessName={site.name}
-        whatsappPhone={site.whatsappPhone}
-      />
+      {parsedBlueprint ? (
+        <main
+          className={
+            tplId === 'noir-showcase'
+              ? 'min-h-screen w-full bg-[#09090B] text-[#FAFAFA] antialiased'
+              : 'min-h-screen w-full bg-white text-[#1A202C] antialiased'
+          }
+        >
+          <BlueprintSiteRenderer
+            blueprint={parsedBlueprint}
+            templateId={tplId}
+            siteId={site.id}
+            unavailableDates={unavailableDates}
+          />
+        </main>
+      ) : (
+        <>
+          <main
+            className="min-h-screen w-full bg-white text-[#1A202C] antialiased"
+            dangerouslySetInnerHTML={{ __html: finalHtml }}
+          />
+          <PublicEnquiryRuntime
+            siteId={site.id}
+            businessName={site.name}
+            whatsappPhone={site.whatsappPhone}
+          />
+        </>
+      )}
 
       {site.plan !== 'pro' && (
         <div className="fixed bottom-3 right-3 z-[9999] pointer-events-auto">

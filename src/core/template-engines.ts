@@ -170,7 +170,7 @@ function getSafeHexColor(val?: string | null): string | null {
   return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed) ? trimmed : null;
 }
 
-function getActiveDesignOverrides(templateId: TemplateEngineId, bp: BusinessBlueprint): TemplateDesignOverrides | undefined {
+export function getActiveDesignOverrides(templateId: TemplateEngineId, bp: BusinessBlueprint): TemplateDesignOverrides | undefined {
   return bp.templateDesignOverrides ? bp.templateDesignOverrides[templateId] : bp.designOverrides;
 }
 
@@ -249,7 +249,7 @@ function compileDeviceDesignRules(dev?: DeviceDesignOverrides): string {
   return rules.join('');
 }
 
-function buildDesignOverrideCss(templateId: TemplateEngineId, bp: BusinessBlueprint): string {
+export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: BusinessBlueprint): string {
   const ov = getActiveDesignOverrides(templateId, bp);
   if (!ov) return '';
 
@@ -531,7 +531,7 @@ function expandSocialUrlTokens(html: string, bp?: BusinessBlueprint): string {
   return out;
 }
 
-function sanitizeInjectableHtml(raw: string, maxLen = 12000, bp?: BusinessBlueprint): string {
+export function sanitizeInjectableHtml(raw: string, maxLen = 12000, bp?: BusinessBlueprint): string {
   const cleaned = raw
     .trim()
     .slice(0, maxLen)
@@ -930,7 +930,7 @@ const WHATSAPP_BRAND_SVG = renderCzIcon('whatsapp', { size: 18 });
 const SPARKLES_BTN_SVG = renderCzIcon('sparkles', { size: 16, strokeWidth: 2.2 });
 const CALENDAR_BTN_SVG = renderCzIcon('calendar', { size: 16, strokeWidth: 2.2 });
 
-function resolveProfileSocialLinks(bp: BusinessBlueprint): Array<{ platform: string; label: string; href: string }> {
+export function resolveProfileSocialLinks(bp: BusinessBlueprint): Array<{ platform: string; label: string; href: string }> {
   const seen = new Set<string>();
   const out: Array<{ platform: string; label: string; href: string }> = [];
 
