@@ -32,6 +32,7 @@ import {
   expandCzIconTokens,
   getSocialPlatformLabel,
   renderCzIcon,
+  resolveCzIconName,
 } from './icon-registry';
 
 export type TemplateEngineId = 'editorial-atelier' | 'noir-showcase' | 'modern-studio';
@@ -456,7 +457,58 @@ export function scopeCssToTemplate(rawCss: string, scopeSelector: string): strin
   return scopeBlock(clean);
 }
 
-function sanitizeInjectableHtml(raw: string, maxLen = 12000): string {
+export function resolveBlueprintSocialMap(bp: BusinessBlueprint): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const link of bp.profile?.socialLinks || []) {
+    if (!link?.platform) continue;
+    const key = resolveCzIconName(link.platform) || link.platform.toLowerCase();
+    const href = buildSocialPlatformUrl(link.platform, link.url || link.handle || '');
+    if (key && href && !map[key]) {
+      map[key] = href;
+    }
+  }
+  const igHandle = (bp.profile?.instagramHandle || bp.profile?.instagram || '').replace(/^@/, '').trim();
+  if (igHandle && !map.instagram) {
+    map.instagram = buildSocialPlatformUrl('instagram', igHandle);
+  }
+  const waPhone = (bp.modules?.whatsapp?.phoneNumber || bp.profile?.whatsapp || '').replace(/[^\d]/g, '');
+  if (waPhone && !map.whatsapp) {
+    map.whatsapp = `https://wa.me/${waPhone}`;
+  }
+  return map;
+}
+
+export function resolveBlueprintSocialUrl(
+  bp: BusinessBlueprint,
+  platform: string,
+  explicitUrlOrHandle?: string
+): { href: string; isConfigured: boolean; platformKey: string } {
+  const platformKey = resolveCzIconName(platform) || String(platform || '').trim().toLowerCase();
+  const explicit = String(explicitUrlOrHandle || '').trim();
+  if (explicit && explicit !== '#') {
+    const normalized = buildSocialPlatformUrl(platformKey || platform, explicit);
+    if (normalized) {
+      return { href: normalized, isConfigured: true, platformKey };
+    }
+  }
+  const savedMap = resolveBlueprintSocialMap(bp);
+  const savedHref = savedMap[platformKey];
+  if (savedHref) {
+    return { href: savedHref, isConfigured: true, platformKey };
+  }
+  return { href: '#', isConfigured: false, platformKey };
+}
+
+function expandSocialUrlTokens(html: string, bp?: BusinessBlueprint): string {
+  if (!html || !bp) return html;
+  const savedMap = resolveBlueprintSocialMap(bp);
+  return html.replace(/\{\{\s*social_url:([a-z0-9_-]+)\s*\}\}/gi, (_match, rawPlatform: string) => {
+    const key = resolveCzIconName(rawPlatform) || rawPlatform.toLowerCase();
+    return escapeHtml(savedMap[key] || '#');
+  });
+}
+
+function sanitizeInjectableHtml(raw: string, maxLen = 12000, bp?: BusinessBlueprint): string {
   const cleaned = raw
     .trim()
     .slice(0, maxLen)
@@ -464,7 +516,7 @@ function sanitizeInjectableHtml(raw: string, maxLen = 12000): string {
     .replace(/<\/?(?:script|iframe|object|embed|link|meta|style)\b[^>]*>/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/(?:javascript|vbscript):/gi, '');
-  return expandCzIconTokens(cleaned);
+  return expandCzIconTokens(expandSocialUrlTokens(cleaned, bp));
 }
 
 export function getActiveSlotInjections(
@@ -489,7 +541,7 @@ function renderSlotHtml(
   const inj = getActiveSlotInjections(activeTpl, bp);
   const raw = inj?.[slot];
   if (typeof raw !== 'string' || !raw.trim()) return '';
-  return sanitizeInjectableHtml(raw, maxLen);
+  return sanitizeInjectableHtml(raw, maxLen, bp);
 }
 
 function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateEngineId): string {
@@ -513,20 +565,21 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
       let bodyHtml = '';
 
       if (sec.layout === 'custom_html' && sec.html?.trim()) {
-        bodyHtml = sanitizeInjectableHtml(sec.html);
+        bodyHtml = sanitizeInjectableHtml(sec.html, 12000, bp);
       } else if (sec.layout === 'social_bar') {
         const resolvedSocials =
           indexedItems.length > 0
             ? indexedItems.map(({ item }) => {
                 const platform = item.icon || item.label || 'website';
-                const href = buildSocialPlatformUrl(platform, item.url || item.detail || item.label || '');
+                const resolved = resolveBlueprintSocialUrl(bp, platform, item.url || item.detail);
                 return {
-                  platform,
+                  platform: resolved.platformKey || platform,
                   label: item.label || getSocialPlatformLabel(platform),
-                  href,
+                  href: resolved.href,
+                  isConfigured: resolved.isConfigured,
                 };
               })
-            : resolveProfileSocialLinks(bp);
+            : resolveProfileSocialLinks(bp).map((s) => ({ ...s, isConfigured: true }));
         bodyHtml = `<div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start;">
           <div>
             ${sec.eyebrow ? `<span data-cuzmify-field="custom-eyebrow" style="font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${accent};font-weight:700;display:block;margin-bottom:6px;">${escapeHtml(sec.eyebrow)}</span>` : ''}
@@ -538,7 +591,12 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
               .filter((s) => Boolean(s.href))
               .map((s) => {
                 const iconSvg = renderCzIcon(s.platform, { size: 17 }) || renderCzIcon('globe', { size: 17 });
-                return `<a href="${escapeHtml(s.href)}" target="_blank" rel="noopener noreferrer" class="cz-social-btn" style="background:${surface};border-color:${border};">
+                const isExternal = s.isConfigured && s.href !== '#';
+                const targetAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+                const unsetAttr = !isExternal
+                  ? ` data-cz-unset-social="${escapeHtml(s.platform)}" title="Set your ${escapeHtml(getSocialPlatformLabel(s.platform))} link in Business Setup → Social Links"`
+                  : '';
+                return `<a href="${escapeHtml(s.href)}"${targetAttrs}${unsetAttr} class="cz-social-btn" style="background:${surface};border-color:${border};">
                   ${iconSvg}
                   <span>${escapeHtml(s.label)}</span>
                 </a>`;

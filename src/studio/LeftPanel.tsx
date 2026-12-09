@@ -21,6 +21,7 @@ import {
   Sliders,
   Instagram,
   Scissors,
+  Share2,
   Store,
   HelpCircle,
 } from 'lucide-react';
@@ -348,6 +349,12 @@ function BusinessSetupTab() {
   const { setActiveModuleModal, blueprint } = useEditor();
   const mediaCount = blueprint?.mediaVault?.length || 0;
   const serviceCount = blueprint?.modules?.services?.items?.length || 0;
+  const socialPlatformSet = new Set<string>(
+    (blueprint?.profile?.socialLinks || []).map((l) => l.platform.toLowerCase())
+  );
+  if (blueprint?.profile?.instagramHandle || blueprint?.profile?.instagram) socialPlatformSet.add('instagram');
+  if (blueprint?.modules?.whatsapp?.phoneNumber || blueprint?.profile?.whatsapp) socialPlatformSet.add('whatsapp');
+  const socialCount = socialPlatformSet.size;
 
   const ITEMS = [
     {
@@ -370,6 +377,13 @@ function BusinessSetupTab() {
       desc: 'Set your booking WhatsApp number & pre-filled message format',
       icon: <PhoneCall className="w-4 h-4 text-emerald-600" />,
       bg: 'bg-emerald-50 border-emerald-100',
+    },
+    {
+      id: 'socials' as const,
+      title: `Social Links (${socialCount})`,
+      desc: 'Add TikTok, YouTube, X, Facebook & more — AI links icons automatically',
+      icon: <Share2 className="w-4 h-4 text-indigo-600" />,
+      bg: 'bg-indigo-50 border-indigo-100',
     },
     {
       id: 'profile' as const,

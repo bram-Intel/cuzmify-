@@ -13,7 +13,7 @@ import { readStudioLocalSnapshot } from './blueprint-persistence';
 export type Breakpoint = 'desktop' | 'tablet' | 'mobile';
 export type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 export type PanelTab = 'add' | 'pages' | 'modules' | 'assets' | 'media' | 'ai';
-export type ModuleModalType = 'whatsapp' | 'services' | 'products' | 'media' | 'profile' | 'cart' | 'payments' | null;
+export type ModuleModalType = 'whatsapp' | 'services' | 'products' | 'media' | 'socials' | 'profile' | 'cart' | 'payments' | null;
 
 export interface SelectedComponent {
   type: string | null;

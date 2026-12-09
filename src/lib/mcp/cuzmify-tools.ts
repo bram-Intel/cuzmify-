@@ -20,7 +20,12 @@ import {
   type SocialPlatform,
 } from '@/core/icon-registry';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
-import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
+import {
+  resolveBlueprintSocialMap,
+  resolveBlueprintSocialUrl,
+  resolveTemplateEngineId,
+  TEMPLATE_ENGINES,
+} from '@/core/template-engines';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
 import {
   getAssetPosterUrl,
@@ -895,6 +900,7 @@ export function executeBlueprintMcpTool(
           country: bp.profile.country,
           instagramHandle: bp.profile.instagramHandle || '',
           socialLinks: bp.profile.socialLinks || [],
+          resolvedSocialUrls: resolveBlueprintSocialMap(bp),
           whatsappConfigured: Boolean(bp.modules.whatsapp.phoneNumber),
           whatsapp: isExplicitSiteLookup ? bp.modules.whatsapp.phoneNumber : maskDigits(bp.modules.whatsapp.phoneNumber),
           customCopy: bp.customCopy || {},
@@ -1460,11 +1466,32 @@ export function executeBlueprintMcpTool(
       }
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
       bp.updatedAt = new Date().toISOString();
+
+      // Detect any social platforms in social_bar that have no configured link yet (defaulting safely to "#")
+      const unsetPlatforms: string[] = [];
+      if (layout === 'social_bar' && parsedItems.length > 0) {
+        for (const item of parsedItems) {
+          const platform = item.icon || item.label || 'website';
+          const resolved = resolveBlueprintSocialUrl(bp, platform, item.url || item.detail);
+          if (!resolved.isConfigured && resolved.platformKey && !unsetPlatforms.includes(resolved.platformKey)) {
+            unsetPlatforms.push(resolved.platformKey);
+          }
+        }
+      }
+
+      const unsetSuffix =
+        unsetPlatforms.length > 0
+          ? ` (Unset social links defaulted to "#": ${unsetPlatforms.join(', ')} — remind the owner to add them in Business Setup → Social Links)`
+          : '';
+
       return {
         ok: true,
         blueprint: bp,
-        changeSummary: `${idx >= 0 ? 'Updated' : 'Added'} custom section "${title}" (${layout})`,
-        data: { section: entry },
+        changeSummary: `${idx >= 0 ? 'Updated' : 'Added'} custom section "${title}" (${layout})${unsetSuffix}`,
+        data: {
+          section: entry,
+          ...(unsetPlatforms.length > 0 ? { unsetPlatforms } : {}),
+        },
       };
     }
 
@@ -1531,15 +1558,33 @@ export function executeBlueprintMcpTool(
       }
 
       bp.updatedAt = new Date().toISOString();
+
+      // Detect any {{social_url:platform}} placeholders whose platform is not configured yet
+      const savedSocialMap = resolveBlueprintSocialMap(bp);
+      const unsetPlatforms: string[] = [];
+      const tokenRe = /\{\{\s*social_url:([a-z0-9_-]+)\s*\}\}/gi;
+      let tokenMatch: RegExpExecArray | null;
+      while ((tokenMatch = tokenRe.exec(rawHtml)) !== null) {
+        const key = resolveCzIconName(tokenMatch[1]) || tokenMatch[1].toLowerCase();
+        if (key && !savedSocialMap[key] && !unsetPlatforms.includes(key)) {
+          unsetPlatforms.push(key);
+        }
+      }
+      const unsetNote =
+        unsetPlatforms.length > 0
+          ? ` (Unset social links defaulted to "#": ${unsetPlatforms.join(', ')} — remind the owner to add them in Business Setup → Social Links)`
+          : '';
+
       return {
         ok: true,
         blueprint: bp,
-        changeSummary: `Injected content into "${typedSlot}" for ${TEMPLATE_ENGINES[activeTpl].name}`,
+        changeSummary: `Injected content into "${typedSlot}" for ${TEMPLATE_ENGINES[activeTpl].name}${unsetNote}`,
         data: {
           templateId: activeTpl,
           slot: typedSlot,
           activeInjections: Object.keys(nextInjections),
           cssApplied: Boolean(rawCss),
+          ...(unsetPlatforms.length > 0 ? { unsetPlatforms } : {}),
         },
       };
     }

@@ -182,7 +182,72 @@ describe('Cuzmify Engine Primitives (Path 1)', () => {
     const infoRes = executeBlueprintMcpTool('get_site_blueprint', {}, bp);
     expect(infoRes.ok).toBe(true);
     expect((infoRes.data as any).socialLinks).toHaveLength(2);
+    expect((infoRes.data as any).resolvedSocialUrls.tiktok).toBe('https://tiktok.com/@glowatelier');
     expect((infoRes.data as any).enginePrimitives.socialIcons).toContain('tiktok');
     expect((infoRes.data as any).enginePrimitives.customSectionLayouts).toContain('before_after');
+  });
+
+  it('auto-links configured socials, defaults unset socials to "#", and reconnects automatically when saved later', () => {
+    let bp = createDefaultBlueprint({
+      name: 'Velvet Studio',
+      instagramHandle: 'velvetstudio',
+      templateId: 'editorial-atelier',
+    });
+
+    // 1. AI injects social icons using {{social_url:...}} when TikTok is NOT configured yet
+    const slotRes = executeBlueprintMcpTool(
+      'inject_slot',
+      {
+        slot: 'nav_actions',
+        html: '<a href="{{social_url:instagram}}">{{icon:instagram:16}}</a><a href="{{social_url:tiktok}}">{{icon:tiktok:16}}</a>',
+      },
+      bp
+    );
+    expect(slotRes.ok).toBe(true);
+    expect((slotRes.data as any).unsetPlatforms).toEqual(['tiktok']);
+    expect(slotRes.changeSummary).toContain('tiktok');
+    bp = slotRes.blueprint;
+
+    const beforeRender = renderTemplateEngine('editorial-atelier', bp);
+    expect(beforeRender.html).toContain('href="https://instagram.com/velvetstudio"');
+    expect(beforeRender.html).toContain('href="#"');
+    expect(beforeRender.html).toContain('data-cz-rendered-icon="tiktok"');
+
+    // 2. AI adds a social_bar with Instagram (configured) + YouTube (unset)
+    const barRes = executeBlueprintMcpTool(
+      'upsert_custom_section',
+      {
+        title: 'Connect With Us',
+        layout: 'social_bar',
+        items: [
+          { label: 'Instagram', icon: 'instagram', detail: '' },
+          { label: 'YouTube', icon: 'youtube', detail: '' },
+        ],
+      },
+      bp
+    );
+    expect(barRes.ok).toBe(true);
+    expect((barRes.data as any).unsetPlatforms).toEqual(['youtube']);
+    bp = barRes.blueprint;
+
+    const barRender = renderTemplateEngine('editorial-atelier', bp);
+    expect(barRender.html).toContain('data-cz-unset-social="youtube"');
+
+    // 3. Creator later adds TikTok & YouTube in Social Links module -> existing icons auto-connect with zero AI re-edit!
+    const saveSocials = executeBlueprintMcpTool(
+      'update_business_profile',
+      {
+        socialLinks: [
+          { platform: 'tiktok', handle: '@velvetstudio' },
+          { platform: 'youtube', handle: '@velvettv' },
+        ],
+      },
+      bp
+    );
+    expect(saveSocials.ok).toBe(true);
+    const afterRender = renderTemplateEngine('editorial-atelier', saveSocials.blueprint);
+    expect(afterRender.html).toContain('href="https://tiktok.com/@velvetstudio"');
+    expect(afterRender.html).toContain('href="https://youtube.com/@velvettv"');
+    expect(afterRender.html).not.toContain('data-cz-unset-social="youtube"');
   });
 });

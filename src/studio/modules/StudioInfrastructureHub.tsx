@@ -29,6 +29,7 @@ import {
   Loader2,
   Play,
   Pencil,
+  Share2,
 } from 'lucide-react';
 import { useEditor } from '../engine/EditorContext';
 import { SUPPORTED_CURRENCIES, type CurrencyCode, type ServiceItem, type ServicePriceMode, type ProductItem, type MediaVaultAsset } from '@/core/blueprint-schema';
@@ -36,6 +37,7 @@ import { NICHE_LIST, resolveNicheBlueprint } from '@/core/niche-blueprints';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { DomainAndProPanel } from './DomainAndProPanel';
 import { ServiceImagePicker } from './ServiceImagePicker';
+import { SocialLinksPanel } from './SocialLinksPanel';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
 import { mergeInstagramMediaIntoVault } from '@/lib/media-vault-merge';
 import {
@@ -50,7 +52,7 @@ export function StudioInfrastructureHub({
   initialTab = 'whatsapp',
 }: {
   onClose: () => void;
-  initialTab?: 'whatsapp' | 'services' | 'products' | 'media' | 'profile' | 'payments';
+  initialTab?: 'whatsapp' | 'services' | 'products' | 'media' | 'socials' | 'profile' | 'payments';
 }) {
   const { service, setSaveToast, handleSave, projectId, blueprint, nicheId, handleNicheSwitch } = useEditor();
   const [mounted, setMounted] = useState(false);
@@ -58,7 +60,7 @@ export function StudioInfrastructureHub({
     setMounted(true);
   }, []);
 
-  const [activeTab, setActiveTab] = useState<'whatsapp' | 'services' | 'products' | 'media' | 'profile' | 'payments'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'whatsapp' | 'services' | 'products' | 'media' | 'socials' | 'profile' | 'payments'>(initialTab);
   const [sitePlan, setSitePlan] = useState<'free' | 'pro'>('free');
   const [isSyncingIg, setIsSyncingIg] = useState(false);
   const [igHandleInput, setIgHandleInput] = useState(blueprint?.profile?.instagram || '');
@@ -445,12 +447,20 @@ export function StudioInfrastructureHub({
     requestAnimationFrame(() => void handleSave(true));
   };
 
+  const socialPlatformSet = new Set<string>(
+    (profile.socialLinks || []).map((l) => l.platform.toLowerCase())
+  );
+  if (profile.instagramHandle || profile.instagram) socialPlatformSet.add('instagram');
+  if (whatsapp.phoneNumber || profile.whatsapp) socialPlatformSet.add('whatsapp');
+  const socialCount = socialPlatformSet.size;
+
   const MODULE_TABS = [
-    { id: 'media' as const, shortLabel: `📷 IG & Photos (${mediaVault.length})`, label: `Portfolio & IG (${mediaVault.length})`, desc: 'Instagram sync, uploads & 1-tap services', icon: <ImageIcon className="w-4 h-4" /> },
+    { id: 'media' as const, shortLabel: `IG & Photos (${mediaVault.length})`, label: `Portfolio & IG (${mediaVault.length})`, desc: 'Instagram sync, uploads & 1-tap services', icon: <ImageIcon className="w-4 h-4" /> },
     { id: 'services' as const, shortLabel: `Services (${services.length})`, label: `Services & Rates (${services.length})`, desc: 'Packages, starting rates & custom quotes', icon: <Scissors className="w-4 h-4" /> },
-    { id: 'whatsapp' as const, shortLabel: '💬 WhatsApp', label: 'WhatsApp Enquiries', desc: 'Phone routing & booking message format', icon: <Phone className="w-4 h-4" /> },
-    { id: 'profile' as const, shortLabel: `🏪 Brand & Niche`, label: 'Brand, Niche & Bio', desc: 'Business name, niche, city & currency', icon: <Store className="w-4 h-4" /> },
-    { id: 'payments' as const, shortLabel: '🌐 Domain & Pro', label: 'Custom Domain & Pro', desc: 'Connect .com / .com.ng & remove badge', icon: <Globe className="w-4 h-4" /> },
+    { id: 'whatsapp' as const, shortLabel: 'WhatsApp', label: 'WhatsApp Enquiries', desc: 'Phone routing & booking message format', icon: <Phone className="w-4 h-4" /> },
+    { id: 'socials' as const, shortLabel: `Socials (${socialCount})`, label: `Social Links (${socialCount})`, desc: 'TikTok, IG, YouTube, X & AI auto-linking', icon: <Share2 className="w-4 h-4" /> },
+    { id: 'profile' as const, shortLabel: 'Brand & Niche', label: 'Brand, Niche & Bio', desc: 'Business name, niche, city & currency', icon: <Store className="w-4 h-4" /> },
+    { id: 'payments' as const, shortLabel: 'Domain & Pro', label: 'Custom Domain & Pro', desc: 'Connect .com / .com.ng & remove badge', icon: <Globe className="w-4 h-4" /> },
   ];
 
   return createPortal(
@@ -1706,6 +1716,9 @@ export function StudioInfrastructureHub({
             </div>
           )}
 
+          {/* ── 4b. SOCIAL LINKS TAB ── */}
+          {activeTab === 'socials' && <SocialLinksPanel />}
+
           {/* ── 5. PROFILE TAB ── */}
           {activeTab === 'profile' && (
             <div className="space-y-6">
@@ -1801,6 +1814,24 @@ export function StudioInfrastructureHub({
                       className="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
                     />
                   </div>
+                </div>
+
+                {/* Quick shortcut to Social Links module */}
+                <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">Social Media Links ({socialCount} connected)</p>
+                    <p className="text-[11px] text-slate-500">
+                      Add TikTok, YouTube, X, Facebook, LinkedIn &amp; more so footer &amp; AI icons auto-link.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('socials')}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-all"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Manage Social Links</span>
+                  </button>
                 </div>
               </div>
             </div>

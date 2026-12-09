@@ -8,6 +8,7 @@ import { createDefaultBlueprint, type BusinessBlueprint } from '@/core/blueprint
 import {
   TEMPLATE_ENGINES,
   getActiveSlotInjections,
+  resolveBlueprintSocialMap,
   resolveTemplateEngineId,
   renderTemplateEngine,
 } from '@/core/template-engines';
@@ -316,8 +317,11 @@ ACTIVE TEMPLATE AWARENESS:
   * Colors/fonts/buttons/CSS: accentColor, backgroundColor, surfaceColor, textColor, buttonRadius ("pill"|"rounded"|"sharp"), submitButtonIcon ("auto"|"whatsapp"|"sparkles"|"calendar"|"none"), submitButtonColor (#hex), customCss (safe scoped CSS rules), fontMood ("editorial_serif"|"modern_sans"|"bold_display").
   * Structural layouts & responsive tokens: heroLayout ("split"|"centered"|"full_bleed"|"minimal_card"), servicesLayout ("editorial_list"|"card_grid"|"compact_menu"), heroTextAlign ("left"|"center"), hideHeroImage (boolean), fontScale ("compact"|"normal"|"large"), pagePaddingX ("compact"|"normal"|"spacious"), sectionSpacing ("compact"|"normal"|"airy"), heroImageAspect, heroImageMaxHeight (140..680), heroImageShape, heroImageFit ("cover"|"contain"), galleryColumns (1..4), servicesColumns (1..3).
 - Section Ordering & Rich Structured Blocks: reorder_sections(order) arranges sections (hero, services, portfolio, custom, testimonials, faq, booking); upsert_custom_section builds 10 theme-aware structured layouts ("cards", "checklist", "hours_info", "banner_cta", "social_bar", "before_after", "stats_strip", "tabs", "countdown_banner", or "custom_html"). Prefer structured layouts over raw custom_html whenever they fit!
-- Official Social Icons & Engine Primitives (Zero Raw SVGs / Zero <script> Tags):
-  * Social links: Pass socialLinks ([{ platform, url, handle }]) to update_business_profile to render official brand SVG icons (instagram, tiktok, whatsapp, x, youtube, facebook, snapchat, threads, pinterest, linkedin, telegram, behance, dribbble, spotify, googlemaps, linktree, website) in the footer automatically — or use upsert_custom_section(layout="social_bar").
+- Official Social Icons & Auto-Linking (Zero Raw SVGs / Zero Fake Handles / Zero <script> Tags):
+  * Social Links Business Module: Check "Configured Social Links" below FIRST before adding any social icon. NEVER invent fake handles or fake URLs!
+  * Adding/updating links: If the vendor gives you their handle/URL, save it via update_business_profile(socialLinks: [...]).
+  * Rendering social icons anywhere: Prefer upsert_custom_section(layout="social_bar") OR in inject_slot/custom_html use href="{{social_url:<platform>}}" paired with {{icon:<platform>:18}} (e.g. <a href="{{social_url:tiktok}}">{{icon:tiktok:18}}</a>).
+  * Unset social link fallback: If a requested platform is NOT in "Configured Social Links", {{social_url:<platform>}} (and social_bar items without a url) automatically resolve to "#" — NEVER invent a link! Instead, explicitly tell the vendor in your reply which platform(s) are currently linked to "#" and let them know they can paste their real handle/URL in Business Setup → Social Links and the icon will link automatically.
   * Inline icons inside inject_slot or custom_html: NEVER hand-write raw <svg> paths! Use {{icon:instagram}}, {{icon:tiktok:18:brand}}, {{icon:chevron-down:16}}, or <span data-cz-icon="map-pin" data-size="16"></span> (all 18 social icons + 44 UI icons auto-expand to crisp inline SVG).
   * Interactive behaviors inside inject_slot or custom_html: NEVER write <script> tags! Use Cuzmify's built-in declarative runtime attributes: data-cz-tabs / data-cz-tab / data-cz-tab-panel, data-cz-filter-group / data-cz-filter-btn / data-cz-filter-item, data-cz-compare, data-cz-countdown="<ISO>", data-cz-copy="<text>", data-cz-carousel / data-cz-carousel-track / data-cz-carousel-prev / data-cz-carousel-next, data-cz-accordion="single", data-cz-drawer-toggle.
 - Immutable Injection Slots & SEO: inject_slot injects sanitized HTML (with {{icon:...}} and data-cz-* support) into any named template slot (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer); configure_seo configures search title, description, keywords, canonical URL, OpenGraph & LocalBusiness/Service JSON-LD schema.
@@ -360,6 +364,7 @@ STRICT AUTONOMY & SAFETY RULES:
 - Auto Visual & Launch QA Findings: ${JSON.stringify(siteInspection.qaFindings)}
 - SEO Audit: ${JSON.stringify(siteInspection.seoAudit)}
 - Active Injection Slots: ${JSON.stringify(siteInspection.activeInjections)} (available: ${siteInspection.availableSlots.join(', ')})
+- Configured Social Links: ${JSON.stringify(resolveBlueprintSocialMap(workingBlueprint))}
 ${Object.keys(activeSlotMap).length > 0 ? `- Current Active Slot HTML: ${JSON.stringify(activeSlotMap).slice(0, 2400)}` : ''}
 ${activeCustomCss ? `- Active Custom CSS: ${activeCustomCss}` : ''}
 - Active Niche: "${workingBlueprint.nicheId}"
