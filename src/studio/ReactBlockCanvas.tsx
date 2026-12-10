@@ -729,14 +729,15 @@ export function ReactBlockCanvas() {
         </div>
       )}
 
-      {/* Responsive Viewport Frame */}
+      {/* Responsive Viewport Frame (transform traps any fixed-position injected elements inside canvas) */}
       <div
         ref={stageRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onClick={handleCanvasClick}
         onDoubleClick={handleCanvasDoubleClick}
-        className={`relative min-h-full transition-[width] duration-200 bg-white ${viewportWidthClass}`}
+        style={{ transform: 'translateZ(0)', contain: 'layout' }}
+        className={`relative min-h-full transition-[width] duration-200 bg-white overflow-x-clip ${viewportWidthClass}`}
       >
         <BlueprintSiteRenderer
           blueprint={blueprint}

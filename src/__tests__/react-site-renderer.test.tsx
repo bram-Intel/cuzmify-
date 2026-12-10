@@ -506,4 +506,100 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(delRes.ok).toBe(true);
     expect(delRes.blueprint.pages).toHaveLength(0);
   });
+
+  it('supports universal sub-page image swap, opt-in floating WhatsApp, and 3 responsive Navbar variants', () => {
+    // 1. Default blueprint does NOT show floating WhatsApp unless explicitly enabled
+    const freshBp = createDefaultBlueprint({ name: 'Nivea', whatsapp: '2348012345678' });
+    expect(freshBp.modules.whatsapp.floatingWidgetEnabled).toBe(false);
+    // Even legacy blueprints with floatingWidgetEnabled=true but floatingWidgetConfigured unset stay clean
+    freshBp.modules.whatsapp.floatingWidgetEnabled = true;
+    const legacyHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={freshBp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+    expect(legacyHtml).not.toContain('data-cuzmify-action="whatsapp:floating"');
+
+    // 2. Universal image swapping on About sub-page (split_feature + card + subpage_hero)
+    freshBp.pages = [
+      {
+        id: 'pg-about',
+        slug: 'about',
+        title: 'about',
+        navLabel: 'about',
+        showInNav: true,
+        heroImageUrl: 'https://example.com/old-header.jpg',
+        sections: [
+          {
+            id: 'sec-about-story',
+            title: 'Our Story',
+            layout: 'split_feature',
+            imageUrl: 'https://example.com/old-story.jpg',
+          },
+          {
+            id: 'sec-about-team',
+            title: 'Crew',
+            layout: 'cards',
+            items: [{ label: 'Lead', detail: 'Director', imageUrl: 'https://example.com/old-card.jpg' }],
+          },
+        ],
+      },
+    ];
+
+    const newAsset = {
+      id: 'mv-swap-1',
+      url: 'https://example.com/new-photo.jpg',
+      name: 'New Photo',
+      type: 'gallery' as const,
+      source: 'upload' as const,
+      addedAt: new Date().toISOString(),
+    };
+
+    const swappedHero = applyMobileImageReplacement(
+      freshBp,
+      { role: 'subpage_hero', pageSlug: 'about', label: 'About Header', currentSrc: 'https://example.com/old-header.jpg' },
+      newAsset
+    ).blueprint;
+    expect(swappedHero.pages?.[0].heroImageUrl).toBe('https://example.com/new-photo.jpg');
+
+    const swappedSplit = applyMobileImageReplacement(
+      swappedHero,
+      {
+        role: 'custom_section_media',
+        pageSlug: 'about',
+        customSectionId: 'sec-about-story',
+        label: 'Story Media',
+        currentSrc: 'https://example.com/old-story.jpg',
+      },
+      newAsset
+    ).blueprint;
+    expect(swappedSplit.pages?.[0].sections[0].imageUrl).toBe('https://example.com/new-photo.jpg');
+
+    const swappedCard = applyMobileImageReplacement(
+      swappedSplit,
+      {
+        role: 'custom_card_image',
+        pageSlug: 'about',
+        customSectionId: 'sec-about-team',
+        itemIndex: 0,
+        label: 'Lead Photo',
+        currentSrc: 'https://example.com/old-card.jpg',
+      },
+      newAsset
+    ).blueprint;
+    expect(swappedCard.pages?.[0].sections[1].items?.[0].imageUrl).toBe('https://example.com/new-photo.jpg');
+
+    // 3. All 3 responsive Navbar styles render cleanly with Title Case nav labels & mobile drawer button
+    for (const style of ['classic', 'centered', 'floating_pill'] as const) {
+      const styledBp = executeBlueprintMcpTool(
+        'customize_template_design',
+        { navStyle: style },
+        { ...swappedCard, templateId: 'noir-showcase' }
+      ).blueprint;
+      const html = renderToStaticMarkup(
+        <BlueprintSiteRenderer blueprint={styledBp} templateId="noir-showcase" enableTelemetry={false} />
+      );
+      expect(html).toContain(`data-cuzmify-nav-style="${style}"`);
+      expect(html).toContain('>About<');
+      expect(html).toContain('cz-nav-menu-btn');
+    }
+  });
 });

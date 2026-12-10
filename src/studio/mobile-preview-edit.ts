@@ -14,13 +14,42 @@ import {
 export type BlueprintCopyKey = Extract<keyof NonNullable<BusinessBlueprint['customCopy']>, string>;
 
 export interface MobileImageTarget {
-  role: 'hero' | 'service' | 'gallery' | 'before_after_before' | 'before_after_after';
+  role:
+    | 'hero'
+    | 'service'
+    | 'gallery'
+    | 'before_after_before'
+    | 'before_after_after'
+    | 'subpage_hero'
+    | 'custom_section_media'
+    | 'custom_card_image';
   label: string;
   currentSrc: string;
   mediaKind?: MediaKind;
   serviceId?: string;
   assetId?: string;
   customSectionId?: string;
+  pageSlug?: string;
+  itemIndex?: number;
+}
+
+function findCustomSectionInBlueprint(
+  bp: BusinessBlueprint,
+  sectionId: string,
+  pageSlug?: string
+) {
+  if (pageSlug) {
+    const pg = (bp.pages || []).find((p) => p.slug === pageSlug);
+    const inPage = (pg?.sections || []).find((s) => s.id === sectionId);
+    if (inPage) return inPage;
+  }
+  const onHome = (bp.customSections || []).find((s) => s.id === sectionId);
+  if (onHome) return onHome;
+  for (const pg of bp.pages || []) {
+    const found = (pg.sections || []).find((s) => s.id === sectionId);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /**
@@ -29,15 +58,17 @@ export interface MobileImageTarget {
 export function resolveBeforeAfterImageTarget(
   bp: BusinessBlueprint,
   sectionId: string,
-  side: 'before' | 'after'
+  side: 'before' | 'after',
+  pageSlug?: string
 ): MobileImageTarget | null {
-  const sec = (bp.customSections || []).find((s) => s.id === sectionId);
+  const sec = findCustomSectionInBlueprint(bp, sectionId, pageSlug);
   if (!sec) return null;
   const sideLabel = side === 'before' ? sec.beforeLabel?.trim() || 'Before' : sec.afterLabel?.trim() || 'After';
   const currentSrc = side === 'before' ? (sec.beforeImageUrl || '').trim() : (sec.afterImageUrl || '').trim();
   return {
     role: side === 'before' ? 'before_after_before' : 'before_after_after',
     customSectionId: sec.id,
+    pageSlug,
     label: `${sideLabel} Photo`,
     currentSrc,
     mediaKind: 'image',
@@ -148,14 +179,63 @@ export function resolveMobileImageTarget(
     mediaEl.getAttribute('data-cuzmify-section-id') ||
     mediaEl.closest('[data-cuzmify-section-id]')?.getAttribute('data-cuzmify-section-id') ||
     undefined;
+  const pageSlugAttr =
+    mediaEl.getAttribute('data-cuzmify-page-slug') ||
+    mediaEl.closest('[data-cuzmify-page-slug]')?.getAttribute('data-cuzmify-page-slug') ||
+    undefined;
 
   if ((roleAttr === 'before_after_before' || roleAttr === 'before_after_after') && customSectionAttr) {
     const resolved = resolveBeforeAfterImageTarget(
       bp,
       customSectionAttr,
-      roleAttr === 'before_after_before' ? 'before' : 'after'
+      roleAttr === 'before_after_before' ? 'before' : 'after',
+      pageSlugAttr || undefined
     );
     if (resolved) return resolved;
+  }
+
+  if (roleAttr === 'subpage_hero' && pageSlugAttr) {
+    const pg = (bp.pages || []).find((p) => p.slug === pageSlugAttr);
+    return {
+      role: 'subpage_hero',
+      pageSlug: pageSlugAttr,
+      label: pg ? `${pg.title} Header Photo` : 'Page Header Photo',
+      currentSrc: pg?.heroImageUrl || mediaEl.getAttribute('src') || '',
+      mediaKind: 'image',
+    };
+  }
+
+  if (roleAttr === 'custom_section_media' && customSectionAttr) {
+    const sec = findCustomSectionInBlueprint(bp, customSectionAttr, pageSlugAttr || undefined);
+    const currentSrc = sec?.imageUrl || mediaEl.getAttribute('src') || '';
+    const isVid =
+      mediaEl.tagName?.toLowerCase() === 'video' ||
+      mediaEl.getAttribute('data-cuzmify-media-kind') === 'video' ||
+      isVideoMediaUrl(currentSrc);
+    return {
+      role: 'custom_section_media',
+      customSectionId: customSectionAttr,
+      pageSlug: pageSlugAttr || undefined,
+      label: sec?.title ? `${sec.title} Media` : 'Section Media',
+      currentSrc,
+      mediaKind: isVid ? 'video' : 'image',
+    };
+  }
+
+  if (roleAttr === 'custom_card_image' && customSectionAttr) {
+    const idxRaw = mediaEl.getAttribute('data-cuzmify-item-index');
+    const itemIndex = idxRaw !== null ? parseInt(idxRaw, 10) : -1;
+    const sec = findCustomSectionInBlueprint(bp, customSectionAttr, pageSlugAttr || undefined);
+    const item = itemIndex >= 0 ? sec?.items?.[itemIndex] : undefined;
+    return {
+      role: 'custom_card_image',
+      customSectionId: customSectionAttr,
+      pageSlug: pageSlugAttr || undefined,
+      itemIndex: itemIndex >= 0 ? itemIndex : 0,
+      label: item?.label ? `${item.label} Photo` : 'Card Photo',
+      currentSrc: item?.imageUrl || mediaEl.getAttribute('src') || '',
+      mediaKind: 'image',
+    };
   }
 
   const targetAttr =
@@ -236,17 +316,73 @@ export function applyMobileImageReplacement(
     vault.unshift({ ...pickedAsset, mediaKind: pickedKind });
   }
 
+  const mapMatchingSection = (
+    updater: (sec: NonNullable<BusinessBlueprint['customSections']>[number]) => NonNullable<BusinessBlueprint['customSections']>[number]
+  ) => {
+    let matchedInPage = false;
+    if (Array.isArray(bp.pages) && bp.pages.length > 0) {
+      bp.pages = bp.pages.map((pg) => {
+        if (target.pageSlug && pg.slug !== target.pageSlug) return pg;
+        const hasMatch = (pg.sections || []).some((s) => s.id === target.customSectionId);
+        if (!hasMatch) return pg;
+        matchedInPage = true;
+        return {
+          ...pg,
+          sections: (pg.sections || []).map((sec) =>
+            sec.id === target.customSectionId ? updater(sec) : sec
+          ),
+        };
+      });
+    }
+    if (!matchedInPage) {
+      bp.customSections = (bp.customSections || []).map((sec) =>
+        sec.id === target.customSectionId ? updater(sec) : sec
+      );
+    }
+  };
+
+  if (target.role === 'subpage_hero' && target.pageSlug) {
+    bp.mediaVault = vault;
+    bp.pages = (bp.pages || []).map((pg) =>
+      pg.slug === target.pageSlug ? { ...pg, heroImageUrl: nextUrl } : pg
+    );
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated page header ${kindNoun}` };
+  }
+
+  if (target.role === 'custom_section_media' && target.customSectionId) {
+    bp.mediaVault = vault;
+    mapMatchingSection((sec) => ({ ...sec, imageUrl: nextUrl }));
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated section ${kindNoun}` };
+  }
+
+  if (
+    target.role === 'custom_card_image' &&
+    target.customSectionId &&
+    typeof target.itemIndex === 'number'
+  ) {
+    bp.mediaVault = vault;
+    mapMatchingSection((sec) => ({
+      ...sec,
+      items: (sec.items || []).map((it, i) =>
+        i === target.itemIndex ? { ...it, imageUrl: nextUrl } : it
+      ),
+    }));
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated card ${kindNoun}` };
+  }
+
   if (
     (target.role === 'before_after_before' || target.role === 'before_after_after') &&
     target.customSectionId
   ) {
     bp.mediaVault = vault;
-    bp.customSections = (bp.customSections || []).map((sec) => {
-      if (sec.id !== target.customSectionId) return sec;
-      return target.role === 'before_after_before'
+    mapMatchingSection((sec) =>
+      target.role === 'before_after_before'
         ? { ...sec, beforeImageUrl: nextUrl }
-        : { ...sec, afterImageUrl: nextUrl };
-    });
+        : { ...sec, afterImageUrl: nextUrl }
+    );
     bp.updatedAt = new Date().toISOString();
     return {
       blueprint: bp,

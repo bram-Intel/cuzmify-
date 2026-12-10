@@ -185,6 +185,9 @@ export function BlueprintSiteRenderer({
                     <img
                       src={matchedSubPage.heroImageUrl}
                       alt={matchedSubPage.title}
+                      data-cuzmify-img-role="subpage_hero"
+                      data-cuzmify-page-slug={matchedSubPage.slug}
+                      data-cuzmify-media-kind="image"
                       style={{
                         width: '100%',
                         maxHeight: 460,
@@ -192,6 +195,7 @@ export function BlueprintSiteRenderer({
                         borderRadius: 20,
                         border: `1px solid ${tokens.borderVar}`,
                         display: 'block',
+                        cursor: studioEditable ? 'pointer' : undefined,
                       }}
                     />
                   </div>
@@ -239,7 +243,10 @@ export function BlueprintSiteRenderer({
         <FooterBlock ctx={ctx} />
       </div>
 
-      {!studioEditable && blueprint.modules?.whatsapp?.floatingWidgetEnabled && ctx.waPhone ? (
+      {!studioEditable &&
+      blueprint.modules?.whatsapp?.floatingWidgetEnabled &&
+      blueprint.modules?.whatsapp?.floatingWidgetConfigured === true &&
+      ctx.waPhone ? (
         <FloatingWhatsAppIsland
           phone={ctx.waPhone}
           label={blueprint.customCopy?.primaryCta?.trim() || 'Book on WhatsApp'}

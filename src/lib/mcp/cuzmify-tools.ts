@@ -315,6 +315,12 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
           type: 'number',
           description: 'Services grid columns (1 to 3).',
         },
+        navStyle: {
+          type: 'string',
+          description:
+            'Responsive Navbar layout style (all 3 auto-collapse to a mobile drawer on small screens): "classic" (brand left, links center, CTA right), "centered" (editorial centered logo), or "floating_pill" (glassmorphic floating pill bar).',
+          enum: ['classic', 'centered', 'floating_pill'],
+        },
         atmosphere: {
           type: 'string',
           description:
@@ -1475,6 +1481,10 @@ export function executeBlueprintMcpTool(
         targetSlice.servicesColumns = cols;
         changed.push(`${scope}:servicesCols=${cols}`);
       }
+      if (args.navStyle === 'classic' || args.navStyle === 'centered' || args.navStyle === 'floating_pill') {
+        nextDesign.navStyle = args.navStyle;
+        changed.push(`navStyle=${args.navStyle}`);
+      }
       if (
         args.atmosphere === 'none' ||
         args.atmosphere === 'cinematic_glow' ||
@@ -2461,6 +2471,7 @@ export function executeBlueprintMcpTool(
       }
       if (typeof args.floatingWidgetEnabled === 'boolean') {
         bp.modules.whatsapp.floatingWidgetEnabled = args.floatingWidgetEnabled;
+        bp.modules.whatsapp.floatingWidgetConfigured = true;
         changed.push(`floating widget ${args.floatingWidgetEnabled ? 'on' : 'off'}`);
       }
       if (args.floatingWidgetPosition === 'bottom-right' || args.floatingWidgetPosition === 'bottom-left') {

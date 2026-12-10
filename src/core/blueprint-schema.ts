@@ -108,6 +108,7 @@ export interface WhatsAppModuleConfig {
   defaultProductOrderTemplate: string;
   generalInquiryTemplate: string;
   floatingWidgetEnabled: boolean;
+  floatingWidgetConfigured?: boolean;
   floatingWidgetPosition: 'bottom-right' | 'bottom-left';
   floatingWidgetGreeting: string;
 }
@@ -211,6 +212,7 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   submitButtonIcon?: 'auto' | 'whatsapp' | 'sparkles' | 'calendar' | 'none';
   submitButtonColor?: string;
   galleryLimit?: number;
+  navStyle?: 'classic' | 'centered' | 'floating_pill';
   atmosphere?: 'none' | 'cinematic_glow' | 'film_grain' | 'spotlight';
   headlineStyle?: 'solid' | 'gradient';
   imageHoverZoom?: boolean;
@@ -487,7 +489,8 @@ export function createDefaultBlueprint(optionsOrName?: string | BlueprintInitOpt
         defaultBookingTemplate: `Hello ${businessName}, I would like to enquire about {serviceName} ({price}).`,
         defaultProductOrderTemplate: `Hello ${businessName}, I would like to enquire about {productName} ({price}).`,
         generalInquiryTemplate: `Hello ${businessName}, I found your website and would love to make an enquiry.`,
-        floatingWidgetEnabled: true,
+        floatingWidgetEnabled: false,
+        floatingWidgetConfigured: false,
         floatingWidgetPosition: 'bottom-right',
         floatingWidgetGreeting: `Chat with ${businessName} on WhatsApp`,
       },

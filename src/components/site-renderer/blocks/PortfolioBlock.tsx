@@ -93,6 +93,7 @@ export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           cardRadius={templateId === 'modern-studio' ? 14 : 12}
           aspectRatio={templateId === 'modern-studio' ? '1/1' : '3/4'}
           placeholderBg={tokens.isDark ? '#18181B' : '#E2E8F0'}
+          studioEditable={ctx.studioEditable}
         />
       </div>
     </section>

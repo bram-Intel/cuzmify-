@@ -17,12 +17,14 @@ export function PortfolioLightboxIsland({
   cardRadius,
   aspectRatio,
   placeholderBg,
+  studioEditable = false,
 }: {
   items: GalleryMediaEntry[];
   gridClassName: string;
   cardRadius: number;
   aspectRatio: string;
   placeholderBg: string;
+  studioEditable?: boolean;
 }) {
   const [openIdx, setOpenIdx] = useState<number | null>(null);
 
@@ -49,8 +51,10 @@ export function PortfolioLightboxIsland({
           <button
             key={item.id || `gal-${idx}`}
             type="button"
-            onClick={() => setOpenIdx(idx)}
-            aria-label={`View ${item.alt}`}
+            onClick={() => {
+              if (!studioEditable) setOpenIdx(idx);
+            }}
+            aria-label={studioEditable ? `Swap ${item.alt}` : `View ${item.alt}`}
             style={{
               border: 'none',
               padding: 0,
@@ -91,7 +95,7 @@ export function PortfolioLightboxIsland({
         ))}
       </div>
 
-      {active && openIdx !== null && (
+      {!studioEditable && active && openIdx !== null && (
         <div
           role="dialog"
           aria-modal="true"

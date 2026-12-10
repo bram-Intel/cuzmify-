@@ -555,14 +555,19 @@ export function ModuleConfigModal() {
                     <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={whatsapp.floatingWidgetEnabled}
-                        onChange={(e) => service.updateWhatsAppConfig({ floatingWidgetEnabled: e.target.checked })}
+                        checked={Boolean(whatsapp.floatingWidgetEnabled && whatsapp.floatingWidgetConfigured === true)}
+                        onChange={(e) =>
+                          service.updateWhatsAppConfig({
+                            floatingWidgetEnabled: e.target.checked,
+                            floatingWidgetConfigured: true,
+                          })
+                        }
                         className="w-4 h-4 rounded text-[#0D5771] accent-[#0D5771]"
                       />
                       <span>Enable Floating Quick-Book Button on Live Site</span>
                     </label>
                   </div>
-                  {whatsapp.floatingWidgetEnabled && (
+                  {whatsapp.floatingWidgetEnabled && whatsapp.floatingWidgetConfigured === true && (
                     <div className="mt-2.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold text-emerald-900 uppercase font-mono">Corner:</span>

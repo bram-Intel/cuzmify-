@@ -431,17 +431,17 @@ export function MobilePreviewPane() {
       return;
     }
 
-    // Tapping "Change Before" / "Change After" pill opens the Vault photo swapper immediately
-    const beforeAfterTrigger = rawTarget.closest<HTMLElement>(
-      '[data-cuzmify-img-role="before_after_before"], [data-cuzmify-img-role="before_after_after"]'
+    // Tapping explicit media swap buttons ("Change Before", "Change After", or empty split media CTA) opens the swapper
+    const mediaButtonTrigger = rawTarget.closest<HTMLElement>(
+      'button[data-cuzmify-img-role]'
     );
-    if (beforeAfterTrigger) {
+    if (mediaButtonTrigger) {
       e.preventDefault();
       e.stopPropagation();
-      const target = resolveMobileImageTarget(beforeAfterTrigger, activeBp);
+      const target = resolveMobileImageTarget(mediaButtonTrigger, activeBp);
       setActiveTextTarget(null);
       setActiveTextEl(null);
-      setActiveImageEl(beforeAfterTrigger);
+      setActiveImageEl(mediaButtonTrigger);
       setActiveImageTarget(target);
       return;
     }

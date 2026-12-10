@@ -400,16 +400,14 @@ export const ENGINE_PRIMITIVES_CSS = `
     display: block;
   }
 
-  /* ── Multi-Page Navbar Links ──────────────────────────────────────────── */
+  /* ── Responsive Multi-Page Navbar (Container + Viewport Aware) ────────── */
+  .cz-navbar {
+    container-type: inline-size;
+  }
   .cz-nav-pages {
     display: flex;
     align-items: center;
-    gap: 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .cz-nav-pages::-webkit-scrollbar {
-    display: none;
+    gap: 18px;
   }
   .cz-nav-page-link {
     font-size: 13px;
@@ -417,11 +415,44 @@ export const ENGINE_PRIMITIVES_CSS = `
     text-decoration: none;
     white-space: nowrap;
     opacity: 0.78;
-    transition: opacity 0.16s ease;
+    transition: opacity 0.16s ease, color 0.16s ease;
   }
   .cz-nav-page-link:hover,
   .cz-nav-page-link.is-active {
     opacity: 1;
+  }
+  .cz-nav-mobile-only {
+    display: none;
+  }
+  .cz-nav-inner--centered {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+  @media (max-width: 767px) {
+    .cz-nav-desktop-only {
+      display: none !important;
+    }
+    .cz-nav-mobile-only {
+      display: inline-flex !important;
+    }
+    .cz-nav-inner--centered {
+      display: flex !important;
+      justify-content: space-between;
+    }
+  }
+  @container (max-width: 640px) {
+    .cz-nav-desktop-only {
+      display: none !important;
+    }
+    .cz-nav-mobile-only {
+      display: inline-flex !important;
+    }
+    .cz-nav-inner--centered {
+      display: flex !important;
+      justify-content: space-between;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

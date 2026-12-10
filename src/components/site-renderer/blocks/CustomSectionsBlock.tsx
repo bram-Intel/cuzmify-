@@ -597,7 +597,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
   },
 
   split_feature: (sec, ctx) => {
-    const { tokens } = ctx;
+    const { tokens, studioEditable, activePageSlug } = ctx;
     const mediaUrl = (sec.imageUrl || '').trim();
     const isVideo = mediaUrl ? isVideoMediaUrl(mediaUrl) : false;
     const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
@@ -606,7 +606,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
     return (
       <div className={`cz-split-grid ${mediaRight ? 'cz-split-grid--media-right' : ''}`}>
         {mediaUrl ? (
-          <div className="cz-split-media">
+          <div className="cz-split-media" style={{ position: 'relative' }}>
             {isVideo ? (
               <video
                 src={mediaUrl}
@@ -614,18 +614,49 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                 loop
                 autoPlay
                 playsInline
-                controls
-                style={{ border: `1px solid ${tokens.borderVar}` }}
+                controls={!studioEditable}
+                data-cuzmify-img-role="custom_section_media"
+                data-cuzmify-section-id={sec.id}
+                data-cuzmify-page-slug={activePageSlug || ''}
+                data-cuzmify-media-kind="video"
+                style={{ border: `1px solid ${tokens.borderVar}`, cursor: studioEditable ? 'pointer' : undefined }}
               />
             ) : (
               <img
                 src={mediaUrl}
                 alt={sec.title}
                 loading="lazy"
-                style={{ border: `1px solid ${tokens.borderVar}` }}
+                data-cuzmify-img-role="custom_section_media"
+                data-cuzmify-section-id={sec.id}
+                data-cuzmify-page-slug={activePageSlug || ''}
+                data-cuzmify-media-kind="image"
+                style={{ border: `1px solid ${tokens.borderVar}`, cursor: studioEditable ? 'pointer' : undefined }}
               />
             )}
           </div>
+        ) : studioEditable ? (
+          <button
+            type="button"
+            data-cuzmify-img-role="custom_section_media"
+            data-cuzmify-section-id={sec.id}
+            data-cuzmify-page-slug={activePageSlug || ''}
+            style={{
+              minHeight: 240,
+              borderRadius: 18,
+              border: `1.5px dashed ${tokens.borderVar}`,
+              background: tokens.surfaceVar,
+              color: tokens.mutedVar,
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 20,
+            }}
+          >
+            + Click to Choose Photo or Video
+          </button>
         ) : null}
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
@@ -747,9 +778,26 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
             />
           ) : directMedia ? (
             isVideo ? (
-              <video src={directMedia} controls playsInline preload="metadata" />
+              <video
+                src={directMedia}
+                controls={!ctx.studioEditable}
+                playsInline
+                preload="metadata"
+                data-cuzmify-img-role="custom_section_media"
+                data-cuzmify-section-id={sec.id}
+                data-cuzmify-page-slug={ctx.activePageSlug || ''}
+                data-cuzmify-media-kind="video"
+              />
             ) : (
-              <img src={directMedia} alt={sec.title} loading="lazy" />
+              <img
+                src={directMedia}
+                alt={sec.title}
+                loading="lazy"
+                data-cuzmify-img-role="custom_section_media"
+                data-cuzmify-section-id={sec.id}
+                data-cuzmify-page-slug={ctx.activePageSlug || ''}
+                data-cuzmify-media-kind="image"
+              />
             )
           ) : (
             <div
@@ -805,7 +853,18 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                     src={it.imageUrl}
                     alt={it.label}
                     loading="lazy"
-                    style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', display: 'block' }}
+                    data-cuzmify-img-role="custom_card_image"
+                    data-cuzmify-section-id={sec.id}
+                    data-cuzmify-item-index={idx}
+                    data-cuzmify-page-slug={ctx.activePageSlug || ''}
+                    data-cuzmify-media-kind="image"
+                    style={{
+                      width: '100%',
+                      aspectRatio: '4 / 3',
+                      objectFit: 'cover',
+                      display: 'block',
+                      cursor: ctx.studioEditable ? 'pointer' : undefined,
+                    }}
                   />
                 ) : null}
                 <div style={{ padding: it.imageUrl ? 18 : 0, display: 'flex', flexDirection: 'column', flex: 1 }}>
