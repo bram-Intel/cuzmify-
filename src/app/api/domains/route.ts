@@ -130,6 +130,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const siteId = searchParams.get('siteId') || '';
+    const skipDnsLookup = searchParams.get('skipDnsLookup') === '1';
 
     const site =
       siteId && siteId !== 'proj_default'
@@ -178,6 +179,24 @@ export async function GET(req: Request) {
         plan: effectivePlan,
         customDomain: null,
         verified: false,
+        nameservers: [...VERCEL_NAMESERVERS],
+        orders: recentOrders,
+        ownerDefaults,
+      });
+    }
+
+    // Fast path for instant initial Studio tab hydration (skips slow external DNS/Vercel probes until Verify DNS is clicked)
+    if (skipDnsLookup) {
+      return NextResponse.json({
+        siteId: site.id,
+        plan: effectivePlan,
+        customDomain: site.customDomain,
+        verified: site.domainVerified,
+        vercelAutomationEnabled: Boolean(token && projectId),
+        dnsRecords: [
+          { type: 'A', host: '@', value: VERCEL_FALLBACK_APEX_IP, note: 'Root domain (keeps your email safe)' },
+          { type: 'CNAME', host: 'www', value: 'cname.vercel-dns.com', note: 'www subdomain' },
+        ],
         nameservers: [...VERCEL_NAMESERVERS],
         orders: recentOrders,
         ownerDefaults,

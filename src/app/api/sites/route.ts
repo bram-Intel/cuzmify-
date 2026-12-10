@@ -59,13 +59,20 @@ export async function GET(req: Request) {
     // Fast path for Studio hydration: fetch only the active site without heavy htmlContent/grapesData blobs
     if (mode === 'studio') {
       const targetId = siteId && siteId !== 'proj_default' ? siteId : undefined;
-      let site: any = targetId
-        ? await prisma.site.findFirst({
-            where: { id: targetId, userId },
-            select: STUDIO_SITE_SELECT,
-          })
-        : null;
+      const [owner, matchedSite] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: { plan: true },
+        }),
+        targetId
+          ? prisma.site.findFirst({
+              where: { id: targetId, userId },
+              select: STUDIO_SITE_SELECT,
+            })
+          : Promise.resolve(null),
+      ]);
 
+      let site: any = matchedSite;
       if (!site) {
         site = await prisma.site.findFirst({
           where: { userId },
@@ -84,8 +91,15 @@ export async function GET(req: Request) {
         }
       }
 
+      if (site) {
+        site = {
+          ...site,
+          plan: site.plan === 'pro' || owner?.plan === 'pro' ? 'pro' : 'free',
+        };
+      }
+
       return NextResponse.json(
-        { sites: site ? [site] : [] },
+        { site: site || null, sites: site ? [site] : [] },
         { headers: { 'Cache-Control': 'no-store, max-age=0' } }
       );
     }

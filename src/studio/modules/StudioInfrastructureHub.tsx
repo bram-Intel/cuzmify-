@@ -35,7 +35,7 @@ import { useEditor } from '../engine/EditorContext';
 import { SUPPORTED_CURRENCIES, type CurrencyCode, type ServiceItem, type ServicePriceMode, type ProductItem, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { NICHE_LIST, resolveNicheBlueprint } from '@/core/niche-blueprints';
 import { uploadMediaFile } from '@/lib/media-upload';
-import { DomainAndProPanel } from './DomainAndProPanel';
+import { DomainAndProPanel, getCachedDomainPlan, primeDomainPanelCache } from './DomainAndProPanel';
 import { ServiceImagePicker } from './ServiceImagePicker';
 import { SocialLinksPanel } from './SocialLinksPanel';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
@@ -50,9 +50,13 @@ import {
 export function StudioInfrastructureHub({
   onClose,
   initialTab = 'whatsapp',
+  initialPlan,
+  onPlanChange,
 }: {
   onClose: () => void;
   initialTab?: 'whatsapp' | 'services' | 'products' | 'media' | 'socials' | 'profile' | 'payments';
+  initialPlan?: 'free' | 'pro';
+  onPlanChange?: (plan: 'free' | 'pro') => void;
 }) {
   const { service, setSaveToast, handleSave, projectId, blueprint, nicheId, handleNicheSwitch } = useEditor();
   const [mounted, setMounted] = useState(false);
@@ -61,10 +65,14 @@ export function StudioInfrastructureHub({
   }, []);
 
   const [activeTab, setActiveTab] = useState<'whatsapp' | 'services' | 'products' | 'media' | 'socials' | 'profile' | 'payments'>(initialTab);
-  const [sitePlan, setSitePlan] = useState<'free' | 'pro'>('free');
+  const [sitePlan, setSitePlan] = useState<'free' | 'pro' | undefined>(() => initialPlan ?? getCachedDomainPlan(projectId));
   const [isSyncingIg, setIsSyncingIg] = useState(false);
   const [igHandleInput, setIgHandleInput] = useState(blueprint?.profile?.instagram || '');
   const [showIgConnect, setShowIgConnect] = useState(false);
+
+  useEffect(() => {
+    if (initialPlan !== undefined) setSitePlan(initialPlan);
+  }, [initialPlan]);
 
   useEffect(() => {
     if (initialTab) {
@@ -72,15 +80,28 @@ export function StudioInfrastructureHub({
     }
   }, [initialTab]);
 
+  // Pre-warm domain & Pro cache when Business hub opens on another tab (avoid duplicate fetch if already on payments tab)
   useEffect(() => {
-    if (!projectId) return;
-    fetch(`/api/domains?siteId=${encodeURIComponent(projectId)}`)
+    if (!projectId || initialTab === 'payments') return;
+    fetch(`/api/domains?siteId=${encodeURIComponent(projectId)}&skipDnsLookup=1`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.plan === 'pro') setSitePlan('pro');
+        if (!d) return;
+        const resolvedPlan: 'free' | 'pro' = d.plan === 'pro' ? 'pro' : 'free';
+        setSitePlan(resolvedPlan);
+        onPlanChange?.(resolvedPlan);
+        primeDomainPanelCache(projectId, {
+          plan: resolvedPlan,
+          siteId: d.siteId || projectId,
+          customDomain: d.customDomain || null,
+          verified: Boolean(d.verified),
+          dnsRecords: Array.isArray(d.dnsRecords) ? d.dnsRecords : undefined,
+          nameservers: Array.isArray(d.nameservers) ? d.nameservers : undefined,
+          orders: Array.isArray(d.orders) ? d.orders : undefined,
+        });
       })
       .catch(() => {});
-  }, [projectId]);
+  }, [projectId, initialTab, onPlanChange]);
 
   // New Service Form State (Zero invented prices)
   const [newServiceName, setNewServiceName] = useState('');
@@ -1844,7 +1865,11 @@ export function StudioInfrastructureHub({
             <DomainAndProPanel
               siteId={projectId}
               businessName={profile.name || 'My Studio'}
-              onPlanChange={(nextPlan) => setSitePlan(nextPlan)}
+              initialPlan={sitePlan}
+              onPlanChange={(nextPlan) => {
+                setSitePlan(nextPlan);
+                onPlanChange?.(nextPlan);
+              }}
               onToast={(msg) => {
                 setSaveToast(msg);
                 setTimeout(() => setSaveToast(null), 3000);

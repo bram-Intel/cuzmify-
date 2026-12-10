@@ -21,6 +21,7 @@ import { MobileSectionsSheet } from './MobileSectionsSheet';
 import { StudioSpotlightTour } from './StudioSpotlightTour';
 import { PublishModal } from './publish/PublishModal';
 import { StudioInfrastructureHub } from './modules/StudioInfrastructureHub';
+import { getCachedDomainPlan, primeDomainPanelCache } from './modules/DomainAndProPanel';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
 
@@ -48,6 +49,7 @@ function EditorShellInner() {
   } = useEditor();
 
   const [liveSiteUrl, setLiveSiteUrl] = useState<string | null>(null);
+  const [sitePlan, setSitePlan] = useState<'free' | 'pro' | undefined>(() => getCachedDomainPlan(projectId));
   const [showMobileSections, setShowMobileSections] = useState(false);
 
   const resolveLiveSiteHref = (opts: {
@@ -68,21 +70,34 @@ function EditorShellInner() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!projectId || projectId === 'proj_default') {
+    if (!projectId) {
       setLiveSiteUrl(null);
       return;
     }
-    fetch(`/api/sites?mode=studio&siteId=${encodeURIComponent(projectId)}`)
+    fetch(`/api/sites?mode=studio&siteId=${encodeURIComponent(projectId)}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled || !data?.site) return;
-        if (data.site.status === 'live') {
+        if (cancelled) return;
+        const site = data?.site || (Array.isArray(data?.sites) ? data.sites[0] : null);
+        if (!site) {
+          setLiveSiteUrl(null);
+          return;
+        }
+        const resolvedPlan: 'free' | 'pro' = site.plan === 'pro' ? 'pro' : 'free';
+        setSitePlan(resolvedPlan);
+        primeDomainPanelCache(projectId, {
+          plan: resolvedPlan,
+          siteId: site.id || projectId,
+          customDomain: site.customDomain || null,
+          verified: Boolean(site.domainVerified),
+        });
+        if (site.status === 'live') {
           setLiveSiteUrl(
             resolveLiveSiteHref({
-              subdomain: data.site.subdomain,
-              customDomain: data.site.customDomain,
-              domainVerified: data.site.domainVerified,
-              liveUrl: data.site.liveUrl,
+              subdomain: site.subdomain,
+              customDomain: site.customDomain,
+              domainVerified: site.domainVerified,
+              liveUrl: site.liveUrl,
             })
           );
         } else {
@@ -363,6 +378,8 @@ function EditorShellInner() {
       {activeModuleModal && (
         <StudioInfrastructureHub
           initialTab={activeModuleModal as any}
+          initialPlan={sitePlan}
+          onPlanChange={(nextPlan) => setSitePlan(nextPlan)}
           onClose={() => setActiveModuleModal(null)}
         />
       )}

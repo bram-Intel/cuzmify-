@@ -61,19 +61,65 @@ interface DomainOrderRow {
   createdAt: string;
 }
 
+interface DomainPanelCacheEntry {
+  plan: 'free' | 'pro';
+  siteId: string;
+  customDomain: string | null;
+  verified: boolean;
+  dnsRecords?: DnsRecordItem[];
+  nameservers?: string[];
+  orders?: DomainOrderRow[];
+}
+
+const domainPanelCache = new Map<string, DomainPanelCacheEntry>();
+
+export function getCachedDomainPlan(siteId: string): 'free' | 'pro' | undefined {
+  return domainPanelCache.get(siteId)?.plan;
+}
+
+export function primeDomainPanelCache(
+  siteId: string,
+  patch: Partial<DomainPanelCacheEntry> & { plan?: 'free' | 'pro' }
+): void {
+  if (!siteId) return;
+  const prev = domainPanelCache.get(siteId);
+  const next: DomainPanelCacheEntry = {
+    plan: patch.plan ?? prev?.plan ?? 'free',
+    siteId: patch.siteId ?? prev?.siteId ?? siteId,
+    customDomain: patch.customDomain !== undefined ? patch.customDomain : prev?.customDomain ?? null,
+    verified: patch.verified !== undefined ? patch.verified : prev?.verified ?? false,
+    dnsRecords: patch.dnsRecords ?? prev?.dnsRecords,
+    nameservers: patch.nameservers ?? prev?.nameservers,
+    orders: patch.orders ?? prev?.orders,
+  };
+  domainPanelCache.set(siteId, next);
+  if (next.siteId && next.siteId !== siteId) {
+    domainPanelCache.set(next.siteId, next);
+  }
+}
+
 export function DomainAndProPanel({
   siteId,
   businessName,
+  initialPlan,
   onToast,
   onPlanChange,
 }: {
   siteId: string;
   businessName: string;
+  initialPlan?: 'free' | 'pro';
   onToast: (msg: string) => void;
   onPlanChange?: (plan: 'free' | 'pro') => void;
 }) {
-  const [plan, setPlan] = useState<'free' | 'pro'>('free');
-  const [resolvedSiteId, setResolvedSiteId] = useState<string>(siteId);
+  const cached = domainPanelCache.get(siteId);
+  const initialResolvedPlan: 'free' | 'pro' =
+    initialPlan === 'pro' || cached?.plan === 'pro' ? 'pro' : 'free';
+
+  const [plan, setPlan] = useState<'free' | 'pro'>(initialResolvedPlan);
+  const [planHydrated, setPlanHydrated] = useState<boolean>(
+    initialPlan !== undefined || Boolean(cached)
+  );
+  const [resolvedSiteId, setResolvedSiteId] = useState<string>(cached?.siteId || siteId);
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -88,20 +134,28 @@ export function DomainAndProPanel({
   } | null>(null);
 
   // Domain mode tabs: Buy new domain vs Connect existing (BYOD)
-  const [domainTab, setDomainTab] = useState<'buy' | 'connect'>('buy');
+  const [domainTab, setDomainTab] = useState<'buy' | 'connect'>(cached?.customDomain ? 'connect' : 'buy');
   const [byodMethod, setByodMethod] = useState<'dns' | 'nameservers'>('dns');
 
   // Connected BYOD state
-  const [domainInput, setDomainInput] = useState('');
-  const [connectedDomain, setConnectedDomain] = useState<string | null>(null);
-  const [domainVerified, setDomainVerified] = useState(false);
-  const [dnsRecords, setDnsRecords] = useState<DnsRecordItem[]>([
-    { type: 'A', host: '@', value: '76.76.21.21', note: 'Root domain' },
-    { type: 'CNAME', host: 'www', value: 'cname.vercel-dns.com', note: 'www subdomain' },
-  ]);
-  const [nameservers, setNameservers] = useState<string[]>(['ns1.vercel-dns.com', 'ns2.vercel-dns.com']);
+  const [domainInput, setDomainInput] = useState(cached?.customDomain || '');
+  const [connectedDomain, setConnectedDomain] = useState<string | null>(cached?.customDomain || null);
+  const [domainVerified, setDomainVerified] = useState(Boolean(cached?.verified));
+  const [dnsRecords, setDnsRecords] = useState<DnsRecordItem[]>(
+    cached?.dnsRecords && cached.dnsRecords.length > 0
+      ? cached.dnsRecords
+      : [
+          { type: 'A', host: '@', value: '76.76.21.21', note: 'Root domain' },
+          { type: 'CNAME', host: 'www', value: 'cname.vercel-dns.com', note: 'www subdomain' },
+        ]
+  );
+  const [nameservers, setNameservers] = useState<string[]>(
+    cached?.nameservers && cached.nameservers.length > 0
+      ? cached.nameservers
+      : ['ns1.vercel-dns.com', 'ns2.vercel-dns.com']
+  );
   const [dnsCheck, setDnsCheck] = useState<DnsCheckDiagnostics | null>(null);
-  const [recentOrders, setRecentOrders] = useState<DomainOrderRow[]>([]);
+  const [recentOrders, setRecentOrders] = useState<DomainOrderRow[]>(cached?.orders || []);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [isConnectingDomain, setIsConnectingDomain] = useState(false);
   const [isDisconnectingDomain, setIsDisconnectingDomain] = useState(false);
@@ -129,24 +183,36 @@ export function DomainAndProPanel({
   const [regState, setRegState] = useState('Lagos');
   const [regCountry, setRegCountry] = useState('NG');
 
+  useEffect(() => {
+    if (initialPlan !== undefined) {
+      setPlan(initialPlan);
+      setPlanHydrated(true);
+    }
+  }, [initialPlan]);
+
   const fetchDomainAndPlan = async (showUserFeedback = false) => {
     setIsCheckingDns(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/domains?siteId=${encodeURIComponent(siteId)}`, {
+      const qs = showUserFeedback
+        ? `siteId=${encodeURIComponent(siteId)}`
+        : `siteId=${encodeURIComponent(siteId)}&skipDnsLookup=1`;
+      const res = await fetch(`/api/domains?${qs}`, {
         cache: 'no-store',
       });
       if (res.ok) {
         const data = await res.json();
-        if (data.plan === 'pro') {
-          setPlan('pro');
+        const nextPlan: 'free' | 'pro' = data.plan === 'pro' ? 'pro' : 'free';
+        setPlan(nextPlan);
+        setPlanHydrated(true);
+        if (nextPlan === 'pro') {
           onPlanChange?.('pro');
         }
         if (data.siteId) setResolvedSiteId(data.siteId);
         if (data.customDomain) {
           setConnectedDomain(data.customDomain);
           setDomainInput(data.customDomain);
-          if (!showUserFeedback) setDomainTab('connect');
+          if (!showUserFeedback && !cached?.customDomain) setDomainTab('connect');
         } else {
           setConnectedDomain(null);
         }
@@ -159,6 +225,15 @@ export function DomainAndProPanel({
         if (Array.isArray(data.orders)) {
           setRecentOrders(data.orders);
         }
+        primeDomainPanelCache(siteId, {
+          plan: nextPlan,
+          siteId: data.siteId || siteId,
+          customDomain: data.customDomain || null,
+          verified: Boolean(data.verified),
+          dnsRecords: Array.isArray(data.dnsRecords) ? data.dnsRecords : undefined,
+          nameservers: Array.isArray(data.nameservers) ? data.nameservers : undefined,
+          orders: Array.isArray(data.orders) ? data.orders : undefined,
+        });
         if (data.ownerDefaults) {
           const fullName = String(data.ownerDefaults.name || '').trim();
           const parts = fullName.split(/\s+/);
@@ -190,6 +265,7 @@ export function DomainAndProPanel({
       }
     } finally {
       setIsCheckingDns(false);
+      setPlanHydrated(true);
     }
   };
 
@@ -660,7 +736,15 @@ export function DomainAndProPanel({
       )}
 
       {/* 1. PLAN STATUS / PRO UPGRADE CARD */}
-      {plan === 'pro' ? (
+      {!planHydrated ? (
+        <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3 animate-pulse">
+          <div className="w-10 h-10 rounded-xl bg-slate-200 shrink-0" />
+          <div className="space-y-2 flex-1">
+            <div className="h-3.5 w-36 rounded bg-slate-200" />
+            <div className="h-3 w-64 max-w-full rounded bg-slate-200/80" />
+          </div>
+        </div>
+      ) : plan === 'pro' ? (
         <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
