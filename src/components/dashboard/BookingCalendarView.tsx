@@ -10,6 +10,7 @@ import {
   MessageCircle,
   CheckCircle2,
   MapPin,
+  Mail,
   Phone,
   AlertTriangle,
   Ban,
@@ -618,6 +619,15 @@ export function BookingCalendarView({
                             <Phone className="w-3 h-3 text-[#0D5771]" />
                             {enq.clientPhone}
                           </span>
+                        )}
+                        {enq.clientEmail && (
+                          <a
+                            href={`mailto:${enq.clientEmail}`}
+                            className="flex items-center gap-1 hover:text-[#0D5771] underline-offset-2 hover:underline"
+                          >
+                            <Mail className="w-3 h-3 text-[#0D5771]" />
+                            {enq.clientEmail}
+                          </a>
                         )}
                       </div>
                     )}

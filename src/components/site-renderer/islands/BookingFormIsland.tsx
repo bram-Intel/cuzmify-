@@ -47,6 +47,7 @@ export function BookingFormIsland({
 }) {
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
   const [serviceName, setServiceName] = useState(
     serviceOptions[0]?.value || 'General Booking / Custom Quote'
   );
@@ -163,6 +164,7 @@ export function BookingFormIsland({
       businessName,
       clientName: clientName.trim(),
       clientPhone: clientPhone.trim(),
+      clientEmail: clientEmail.trim(),
       serviceName,
       eventDate,
       location,
@@ -183,6 +185,7 @@ export function BookingFormIsland({
           fallbackWhatsapp: waPhone,
           clientName: clientName.trim(),
           clientPhone: clientPhone.trim(),
+          clientEmail: clientEmail.trim(),
           serviceName,
           eventDate,
           location,
@@ -207,6 +210,7 @@ export function BookingFormIsland({
       setFeedback(`✓ Thank you, ${clientName.trim()}! Your enquiry has been sent to ${businessName}.`);
       setClientName('');
       setClientPhone('');
+      setClientEmail('');
       setFieldValues({});
     }
   };
@@ -245,6 +249,18 @@ export function BookingFormIsland({
             style={inputStyle}
           />
         </div>
+      </div>
+
+      <div className="cz-field">
+        <label style={labelStyle}>Email Address (Optional)</label>
+        <input
+          type="email"
+          name="clientEmail"
+          value={clientEmail}
+          onChange={(e) => setClientEmail(e.target.value)}
+          placeholder="you@example.com"
+          style={inputStyle}
+        />
       </div>
 
       <div className="cz-field">

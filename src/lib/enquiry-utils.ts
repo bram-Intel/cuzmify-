@@ -2,6 +2,7 @@ export interface EnquiryPayload {
   businessName: string;
   clientName: string;
   clientPhone?: string;
+  clientEmail?: string;
   serviceName?: string;
   eventDate?: string;
   location?: string;
@@ -34,6 +35,9 @@ export function formatEnquiryWhatsAppMessage(payload: EnquiryPayload): string {
 
   if (payload.clientPhone?.trim()) {
     lines.push(`• Phone: ${payload.clientPhone.trim()}`);
+  }
+  if (payload.clientEmail?.trim()) {
+    lines.push(`• Email: ${payload.clientEmail.trim()}`);
   }
   if (payload.serviceName?.trim()) {
     lines.push(`• Service: ${payload.serviceName.trim()}`);

@@ -96,6 +96,7 @@ export async function POST(req: Request) {
       businessName,
       clientName,
       clientPhone,
+      clientEmail,
       serviceName,
       eventDate,
       location,

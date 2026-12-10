@@ -28,10 +28,12 @@ describe('Visitor Enquiry & WhatsApp Handoff Utilities', () => {
     const msg = formatEnquiryWhatsAppMessage({
       businessName: 'Tolu Artistry',
       clientName: 'Amaka Obi',
+      clientEmail: 'amaka@example.com',
       serviceName: 'Bridal Glam',
       eventDate: '2026-12-19',
     });
     expect(msg).toContain('Amaka Obi');
+    expect(msg).toContain('Email: amaka@example.com');
     expect(msg).toContain('Bridal Glam');
     expect(msg).toContain('2026-12-19');
   });
