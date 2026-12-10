@@ -303,24 +303,27 @@ model DomainOrder {
   id              String    @id @default(cuid())
   userId          String
   siteId          String
-  domain          String
-  years           Int       @default(1)
-  reference       String    @unique
-  provider        String    @default("korapay")
-  wholesaleUsd    Float
-  markupUsd       Float
-  fxRateNgn       Float
-  chargedNgnMajor Int
-  currency        String    @default("NGN")
-  renewalUsd      Float?
-  registrantJson  String
-  status          String    @default("pending_payment") // pending_payment | provisioning | active | provisioning_failed | payment_failed
-  vercelOrderId   String?
-  errorMessage    String?
-  provisionedAt   DateTime?
-  expiresAt       DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  domain             String
+  orderType          String    @default("purchase") // purchase | renewal
+  years              Int       @default(1)
+  reference          String    @unique
+  provider           String    @default("korapay")
+  wholesaleUsd       Float
+  markupUsd          Float
+  fxRateNgn          Float
+  chargedNgnMajor    Int
+  currency           String    @default("NGN")
+  renewalUsd         Float?
+  registrantJson     String
+  status             String    @default("pending_payment") // pending_payment | provisioning | active | provisioning_failed | payment_failed
+  vercelOrderId      String?
+  errorMessage       String?
+  provisionedAt      DateTime?
+  expiresAt          DateTime?
+  lastReminderStage  String? // 30d | 14d | 3d | expired
+  lastReminderSentAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
@@ -329,4 +332,5 @@ model DomainOrder {
   @@index([siteId])
   @@index([domain])
   @@index([status])
+  @@index([expiresAt])
 }

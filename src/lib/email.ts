@@ -361,3 +361,149 @@ export async function sendPromotionalCampaignEmail(
     text,
   });
 }
+
+export type DomainRenewalReminderStage = '30d' | '14d' | '3d' | 'expired';
+
+export interface DomainExpiryReminderPayload {
+  creatorName?: string | null;
+  domain: string;
+  siteName: string;
+  siteId: string;
+  daysLeft: number;
+  expiresAt: Date;
+  stage: DomainRenewalReminderStage;
+  renewalNgn: number | null;
+  views30d?: number;
+  leadsCount?: number;
+}
+
+export async function sendDomainExpiryReminderEmail(
+  to: string,
+  payload: DomainExpiryReminderPayload
+): Promise<boolean> {
+  const firstName = escapeHtml(payload.creatorName?.trim()?.split(' ')[0] || 'there');
+  const safeDomain = escapeHtml(payload.domain);
+  const safeSiteName = escapeHtml(payload.siteName || payload.domain);
+  const expiryLabel = payload.expiresAt.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const priceLabel = payload.renewalNgn
+    ? `₦${Math.round(payload.renewalNgn).toLocaleString('en-NG')}/yr`
+    : '1-year renewal';
+
+  const renewUrl = `${APP_ORIGIN}/studio?projectId=${encodeURIComponent(payload.siteId)}&tab=payments&renew=1`;
+
+  const subjectByStage: Record<DomainRenewalReminderStage, string> = {
+    '30d': `Heads up: ${payload.domain} renews on ${expiryLabel}`,
+    '14d': `Action needed: ${payload.domain} expires in ${Math.max(1, payload.daysLeft)} days`,
+    '3d': `Urgent: ${payload.domain} goes offline in ${Math.max(1, payload.daysLeft)} days`,
+    expired: `Expired: Renew ${payload.domain} now during grace period`,
+  };
+
+  const headingByStage: Record<DomainRenewalReminderStage, string> = {
+    '30d': `${safeDomain} renews in ${Math.max(1, payload.daysLeft)} days`,
+    '14d': `Keep ${safeDomain} live — ${Math.max(1, payload.daysLeft)} days left`,
+    '3d': `${safeDomain} expires in ${Math.max(1, payload.daysLeft)} days`,
+    expired: `${safeDomain} expired — grace renewal open`,
+  };
+
+  const introByStage: Record<DomainRenewalReminderStage, string> = {
+    '30d': `Your custom domain <strong>${safeDomain}</strong> for <strong>${safeSiteName}</strong> is scheduled to expire on <strong>${escapeHtml(expiryLabel)}</strong>. Renewing early adds a full extra year to your current expiry date—you never lose remaining days.`,
+    '14d': `Your custom domain <strong>${safeDomain}</strong> expires on <strong>${escapeHtml(expiryLabel)}</strong>. Renew in one tap (in Naira via Kora) so your Instagram bio link and website stay uninterrupted.`,
+    '3d': `Only <strong>${Math.max(1, payload.daysLeft)} day${payload.daysLeft === 1 ? '' : 's'}</strong> remain before <strong>${safeDomain}</strong> disconnects from <strong>${safeSiteName}</strong>. Renew now so clients clicking your link never hit an error page.`,
+    expired: `Your custom domain <strong>${safeDomain}</strong> passed its renewal date (${escapeHtml(expiryLabel)}). It is currently in its short grace window—renew immediately to reclaim it before it is released to the public.`,
+  };
+
+  const badgeBg =
+    payload.stage === '30d' ? '#FEF3C7' : payload.stage === '14d' ? '#FFEDD5' : '#FEE2E2';
+  const badgeColor =
+    payload.stage === '30d' ? '#92400E' : payload.stage === '14d' ? '#9A3412' : '#991B1B';
+
+  const hasStats = (payload.views30d || 0) > 0 || (payload.leadsCount || 0) > 0;
+  const statsBlock = hasStats
+    ? `<div style="margin:16px 0;padding:14px 16px;border-radius:14px;background-color:#F0F9FF;border:1px solid #BAE6FD;">
+         <p style="margin:0 0 6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#0D5771;">Your Live Momentum (Last 30 Days)</p>
+         <p style="margin:0;font-size:14px;color:#0F172A;">
+           <strong>${(payload.views30d || 0).toLocaleString()}</strong> site visits${(payload.leadsCount || 0) > 0 ? ` &bull; <strong>${(payload.leadsCount || 0).toLocaleString()}</strong> booking leads` : ''} — keep your link live so none of your audience bounces.
+         </p>
+       </div>`
+    : '';
+
+  const html = renderBrandedEmailLayout({
+    preheader: `${payload.domain} renewal (${priceLabel}) — keep your website & bio link live.`,
+    heading: headingByStage[payload.stage],
+    bodyHtml: `
+      <div style="display:inline-block;margin:0 0 14px;padding:5px 12px;border-radius:999px;background-color:${badgeBg};color:${badgeColor};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">
+        ${payload.stage === 'expired' ? 'Grace Period Alert' : `Expires ${escapeHtml(expiryLabel)}`}
+      </div>
+      <p style="margin:0 0 12px;">Hi ${firstName},</p>
+      <p style="margin:0 0 14px;">${introByStage[payload.stage]}</p>
+      ${statsBlock}
+      <div style="margin:16px 0 4px;padding:14px 16px;border-radius:14px;background-color:#F8FAFC;border:1px solid #E2E8F0;font-size:13px;color:#334155;">
+        <strong>Domain:</strong> ${safeDomain}<br />
+        <strong>1-Year Renewal:</strong> ${escapeHtml(priceLabel)} (Zero forms — instant HTTPS &amp; DNS stay intact)
+      </div>
+    `,
+    ctaLabel: `Renew ${payload.domain} Now →`,
+    ctaUrl: renewUrl,
+    footerNote: 'Cuzmify never auto-charges your card without permission. Renew anytime in 1 tap from your Studio.',
+  });
+
+  const text = `Hi ${payload.creatorName?.trim()?.split(' ')[0] || 'there'},\n\nYour custom domain ${payload.domain} for ${payload.siteName} ${payload.stage === 'expired' ? 'has expired and is in its grace period' : `expires on ${expiryLabel}`}.\n\nRenew for 1 year (${priceLabel}) in 1 tap: ${renewUrl}`;
+
+  return sendMail({
+    to,
+    subject: subjectByStage[payload.stage],
+    html,
+    text,
+  });
+}
+
+export async function sendDomainRenewedEmail(
+  to: string,
+  payload: {
+    creatorName?: string | null;
+    domain: string;
+    siteName: string;
+    expiresAt: Date;
+    chargedNgnMajor: number;
+  }
+): Promise<boolean> {
+  const firstName = escapeHtml(payload.creatorName?.trim()?.split(' ')[0] || 'there');
+  const safeDomain = escapeHtml(payload.domain);
+  const safeSiteName = escapeHtml(payload.siteName || payload.domain);
+  const nextExpiry = payload.expiresAt.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const paidStr = `₦${Math.round(payload.chargedNgnMajor).toLocaleString('en-NG')}`;
+
+  const html = renderBrandedEmailLayout({
+    preheader: `${payload.domain} is renewed through ${nextExpiry}.`,
+    heading: `${safeDomain} Renewed Until ${escapeHtml(nextExpiry)}`,
+    bodyHtml: `
+      <p style="margin:0 0 12px;">Hi ${firstName},</p>
+      <p style="margin:0 0 14px;">Your 1-year domain renewal for <strong>${safeDomain}</strong> (${safeSiteName}) is complete. Your website, DNS, and HTTPS SSL stayed online with zero downtime.</p>
+      <div style="margin:16px 0;padding:14px 16px;border-radius:14px;background-color:#ECFDF5;border:1px solid #A7F3D0;font-size:13px;color:#065F46;">
+        <strong>Domain:</strong> ${safeDomain}<br />
+        <strong>Amount Paid:</strong> ${escapeHtml(paidStr)}<br />
+        <strong>New Expiry Date:</strong> ${escapeHtml(nextExpiry)}
+      </div>
+    `,
+    ctaLabel: `Visit ${payload.domain} →`,
+    ctaUrl: `https://${payload.domain}`,
+    footerNote: 'Thank you for building your business with Cuzmify.',
+  });
+
+  const text = `Hi ${payload.creatorName?.trim()?.split(' ')[0] || 'there'},\n\n${payload.domain} has been renewed (${paidStr}) and is active through ${nextExpiry}.\n\nVisit your live site: https://${payload.domain}`;
+
+  return sendMail({
+    to,
+    subject: `Renewed: ${payload.domain} is active through ${nextExpiry}`,
+    html,
+    text,
+  });
+}

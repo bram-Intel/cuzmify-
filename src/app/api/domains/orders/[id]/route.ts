@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
-import { fulfillDomainOrderPayment } from '@/lib/domain-registrar';
+import { fulfillDomainOrderPayment, fulfillDomainRenewalPayment } from '@/lib/domain-registrar';
 
 const KORAPAY_API_BASE = 'https://api.korapay.com/merchant/api/v1';
 
@@ -97,13 +97,18 @@ export async function POST(
       });
     }
 
-    const result = await fulfillDomainOrderPayment(order.reference);
+    const isRenewal = order.orderType === 'renewal' || order.reference.startsWith('czren_');
+    const result = isRenewal
+      ? await fulfillDomainRenewalPayment(order.reference)
+      : await fulfillDomainOrderPayment(order.reference);
     if (result.status === 'active') {
       return NextResponse.json({
         success: true,
         status: 'active',
         domain: order.domain,
-        message: `✓ Payment verified! ${order.domain} is now registered and connected to your site.`,
+        message: isRenewal
+          ? `✓ Payment verified! ${order.domain} has been renewed for +1 year.`
+          : `✓ Payment verified! ${order.domain} is now registered and connected to your site.`,
       });
     }
 

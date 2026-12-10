@@ -4,7 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import {
   addDomainToVercelProject,
+  computeCuzmifyDomainPrice,
+  computeDaysUntilExpiry,
   fetchVercelDomainRecordsAndStatus,
+  getDomainPricingConfig,
   getVercelApiCredentials,
   normalizeDomainInput,
   removeDomainFromVercelProject,
@@ -146,8 +149,21 @@ export async function GET(req: Request) {
       });
     }
 
-    const recentOrders = await prisma.domainOrder
-      .findMany({
+    let recentOrders: Array<{
+      id: string;
+      reference: string;
+      domain: string;
+      orderType: string;
+      status: string;
+      chargedNgnMajor: number;
+      wholesaleUsd: number;
+      renewalUsd: number | null;
+      expiresAt: Date | null;
+      errorMessage: string | null;
+      createdAt: Date;
+    }> = [];
+    try {
+      recentOrders = await prisma.domainOrder.findMany({
         where: { userId: user.id, siteId: site.id },
         orderBy: { createdAt: 'desc' },
         take: 6,
@@ -155,14 +171,45 @@ export async function GET(req: Request) {
           id: true,
           reference: true,
           domain: true,
+          orderType: true,
           status: true,
           chargedNgnMajor: true,
+          wholesaleUsd: true,
+          renewalUsd: true,
           expiresAt: true,
           errorMessage: true,
           createdAt: true,
         },
-      })
-      .catch(() => []);
+      });
+    } catch {
+      recentOrders = [];
+    }
+
+    const activePurchasedOrder =
+      recentOrders
+        .filter((o) => o.status === 'active' && (!site.customDomain || o.domain === site.customDomain))
+        .sort((a, b) => (b.expiresAt?.getTime() || 0) - (a.expiresAt?.getTime() || 0))[0] || null;
+
+    const pricingCfg = getDomainPricingConfig();
+    const activeDomainRegistration = activePurchasedOrder
+      ? (() => {
+          const daysLeft = activePurchasedOrder.expiresAt
+            ? computeDaysUntilExpiry(activePurchasedOrder.expiresAt)
+            : null;
+          const baseUsd = activePurchasedOrder.renewalUsd || activePurchasedOrder.wholesaleUsd;
+          const est = baseUsd > 0 ? computeCuzmifyDomainPrice(baseUsd, baseUsd, pricingCfg) : null;
+          return {
+            orderId: activePurchasedOrder.id,
+            domain: activePurchasedOrder.domain,
+            expiresAt: activePurchasedOrder.expiresAt?.toISOString() || null,
+            daysLeft,
+            estimatedRenewalNgn: est?.retailNgn ?? activePurchasedOrder.chargedNgnMajor,
+            isExpiringSoon: daysLeft !== null && daysLeft <= 30,
+            isUrgent: daysLeft !== null && daysLeft <= 7,
+            isExpired: daysLeft !== null && daysLeft <= 0,
+          };
+        })()
+      : null;
 
     const ownerDefaults = {
       name: user.name || site.name || '',
@@ -181,6 +228,7 @@ export async function GET(req: Request) {
         verified: false,
         nameservers: [...VERCEL_NAMESERVERS],
         orders: recentOrders,
+        activeDomainRegistration,
         ownerDefaults,
       });
     }
@@ -199,6 +247,7 @@ export async function GET(req: Request) {
         ],
         nameservers: [...VERCEL_NAMESERVERS],
         orders: recentOrders,
+        activeDomainRegistration,
         ownerDefaults,
       });
     }
@@ -272,6 +321,7 @@ export async function GET(req: Request) {
         message: dnsDiagnosticMessage,
       },
       orders: recentOrders,
+      activeDomainRegistration,
       ownerDefaults,
     });
   } catch (err: any) {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { HeroCanvasBackground } from '@/components/ui/HeroCanvasBackground';
-import { ExternalLink, Zap, Plus } from 'lucide-react';
+import { ExternalLink, Zap, Plus, AlertTriangle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
@@ -13,6 +13,7 @@ import {
   type DailyMetricPoint,
 } from '@/components/dashboard/SiteAnalyticsSection';
 import { WebPushSoftPromptBanner } from '@/components/notifications/WebPushSoftPromptBanner';
+import { computeDaysUntilExpiry } from '@/lib/domain-registrar';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
 
 export interface SiteRecord {
@@ -100,6 +101,44 @@ export default async function DashboardPage() {
   }
 
   const primarySite = sites[0] ?? null;
+
+  // Check for active Cuzmify-managed domains expiring within 30 days (or in 7-day grace window)
+  const expiringDomains: Array<{
+    domain: string;
+    siteId: string;
+    siteName: string;
+    daysLeft: number;
+    expiresAt: Date;
+  }> = [];
+  if (userId) {
+    try {
+      const graceStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const alertEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const activeExpiring = await prisma.domainOrder.findMany({
+        where: {
+          userId,
+          status: 'active',
+          expiresAt: { gte: graceStart, lte: alertEnd },
+        },
+        include: { site: { select: { id: true, name: true } } },
+        orderBy: { expiresAt: 'desc' },
+      });
+      const seenDomains = new Set<string>();
+      for (const ord of activeExpiring) {
+        if (!ord.expiresAt || seenDomains.has(`${ord.siteId}:${ord.domain}`)) continue;
+        seenDomains.add(`${ord.siteId}:${ord.domain}`);
+        expiringDomains.push({
+          domain: ord.domain,
+          siteId: ord.siteId,
+          siteName: ord.site?.name || ord.domain,
+          daysLeft: computeDaysUntilExpiry(ord.expiresAt),
+          expiresAt: ord.expiresAt,
+        });
+      }
+    } catch {
+      // Non-fatal fallback
+    }
+  }
 
   // Build 7-day & 30-day Views + WhatsApp Click Analytics across user's sites
   const now = new Date();
@@ -197,6 +236,56 @@ export default async function DashboardPage() {
       <HeroCanvasBackground />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-8 relative z-10">
+        {/* Domain Expiry Retention Banner (shows only when a purchased domain is <= 30 days from expiry) */}
+        {expiringDomains.length > 0 && (
+          <div className="space-y-2.5">
+            {expiringDomains.map((dom) => {
+              const isUrgent = dom.daysLeft <= 7;
+              return (
+                <div
+                  key={`${dom.siteId}:${dom.domain}`}
+                  className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs ${
+                    isUrgent
+                      ? 'bg-rose-50 border-rose-200 text-rose-950'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        isUrgent ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'
+                      }`}
+                    >
+                      <AlertTriangle className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-extrabold font-display">
+                        {dom.daysLeft <= 0
+                          ? `${dom.domain} has expired (grace renewal open)`
+                          : `${dom.domain} expires in ${dom.daysLeft} day${dom.daysLeft === 1 ? '' : 's'}`}
+                      </p>
+                      <p className="text-xs opacity-85">
+                        Renew in 1 tap so your website ({dom.siteName}) and Instagram bio link never go offline.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href={`/studio?projectId=${encodeURIComponent(dom.siteId)}&tab=payments&renew=1`}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors ${
+                      isUrgent
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                        : 'bg-amber-600 hover:bg-amber-700 text-white'
+                    }`}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Renew {dom.domain} →</span>
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Top Action Card */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-[#F8FAFC] p-5 sm:p-6 rounded-3xl border border-[#E2E8F0] shadow-2xs">
           {primarySite ? (

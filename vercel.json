@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "domain-renewal-reminders": {
+      "schedule": "0 9 * * *",
+      "timezone": "Africa/Lagos",
+      "path": "/api/cron/domain-renewals",
+      "requestMethod": "GET"
+    }
+  }
+}

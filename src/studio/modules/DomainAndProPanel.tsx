@@ -54,11 +54,23 @@ interface DomainOrderRow {
   id: string;
   reference: string;
   domain: string;
+  orderType?: string;
   status: string;
   chargedNgnMajor: number;
   expiresAt?: string | null;
   errorMessage?: string | null;
   createdAt: string;
+}
+
+interface ActiveDomainRegistrationInfo {
+  orderId: string;
+  domain: string;
+  expiresAt: string | null;
+  daysLeft: number | null;
+  estimatedRenewalNgn: number;
+  isExpiringSoon: boolean;
+  isUrgent: boolean;
+  isExpired: boolean;
 }
 
 interface DomainPanelCacheEntry {
@@ -69,6 +81,7 @@ interface DomainPanelCacheEntry {
   dnsRecords?: DnsRecordItem[];
   nameservers?: string[];
   orders?: DomainOrderRow[];
+  activeRegistration?: ActiveDomainRegistrationInfo | null;
 }
 
 const domainPanelCache = new Map<string, DomainPanelCacheEntry>();
@@ -91,6 +104,8 @@ export function primeDomainPanelCache(
     dnsRecords: patch.dnsRecords ?? prev?.dnsRecords,
     nameservers: patch.nameservers ?? prev?.nameservers,
     orders: patch.orders ?? prev?.orders,
+    activeRegistration:
+      patch.activeRegistration !== undefined ? patch.activeRegistration : prev?.activeRegistration,
   };
   domainPanelCache.set(siteId, next);
   if (next.siteId && next.siteId !== siteId) {
@@ -156,6 +171,10 @@ export function DomainAndProPanel({
   );
   const [dnsCheck, setDnsCheck] = useState<DnsCheckDiagnostics | null>(null);
   const [recentOrders, setRecentOrders] = useState<DomainOrderRow[]>(cached?.orders || []);
+  const [activeRegistration, setActiveRegistration] = useState<ActiveDomainRegistrationInfo | null>(
+    cached?.activeRegistration || null
+  );
+  const [isRenewingDomain, setIsRenewingDomain] = useState(false);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [isConnectingDomain, setIsConnectingDomain] = useState(false);
   const [isDisconnectingDomain, setIsDisconnectingDomain] = useState(false);
@@ -225,6 +244,8 @@ export function DomainAndProPanel({
         if (Array.isArray(data.orders)) {
           setRecentOrders(data.orders);
         }
+        const nextActiveReg: ActiveDomainRegistrationInfo | null = data.activeDomainRegistration || null;
+        setActiveRegistration(nextActiveReg);
         primeDomainPanelCache(siteId, {
           plan: nextPlan,
           siteId: data.siteId || siteId,
@@ -233,6 +254,7 @@ export function DomainAndProPanel({
           dnsRecords: Array.isArray(data.dnsRecords) ? data.dnsRecords : undefined,
           nameservers: Array.isArray(data.nameservers) ? data.nameservers : undefined,
           orders: Array.isArray(data.orders) ? data.orders : undefined,
+          activeRegistration: nextActiveReg,
         });
         if (data.ownerDefaults) {
           const fullName = String(data.ownerDefaults.name || '').trim();
@@ -515,6 +537,35 @@ export function DomainAndProPanel({
       onToast('Network error cancelling order.');
     } finally {
       setBusyOrderId(null);
+    }
+  };
+
+  const handleRenewDomain = async (domainName?: string) => {
+    const targetDomain = domainName || activeRegistration?.domain;
+    if (!targetDomain || isRenewingDomain) return;
+    setIsRenewingDomain(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/domains/renew', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          siteId: resolvedSiteId || siteId,
+          domain: targetDomain,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Could not start domain renewal checkout.');
+        return;
+      }
+      if (data.authorizationUrl) {
+        window.location.href = data.authorizationUrl;
+      }
+    } catch {
+      setErrorMsg('Network error starting domain renewal. Please try again.');
+    } finally {
+      setIsRenewingDomain(false);
     }
   };
 
@@ -925,6 +976,82 @@ export function DomainAndProPanel({
           </div>
         </div>
 
+        {/* ── ACTIVE CUZMIFY-MANAGED DOMAIN RENEWAL & RETENTION CARD ── */}
+        {activeRegistration && (
+          <div
+            className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
+              activeRegistration.isExpired || activeRegistration.isUrgent
+                ? 'bg-rose-50 border-rose-200'
+                : activeRegistration.isExpiringSoon
+                  ? 'bg-amber-50 border-amber-200'
+                  : 'bg-emerald-50/70 border-emerald-200'
+            }`}
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                {activeRegistration.isExpired || activeRegistration.isUrgent ? (
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                ) : activeRegistration.isExpiringSoon ? (
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                )}
+                <span className="text-xs font-mono font-bold text-slate-900">
+                  {activeRegistration.domain}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    activeRegistration.isExpired || activeRegistration.isUrgent
+                      ? 'bg-rose-100 text-rose-800'
+                      : activeRegistration.isExpiringSoon
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {activeRegistration.isExpired
+                    ? 'EXPIRED — GRACE PERIOD'
+                    : activeRegistration.daysLeft !== null && activeRegistration.daysLeft <= 30
+                      ? `EXPIRES IN ${Math.max(1, activeRegistration.daysLeft)}D`
+                      : 'REGISTERED & LIVE'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                {activeRegistration.expiresAt
+                  ? activeRegistration.isExpired
+                    ? `Expired on ${new Date(activeRegistration.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. Renew immediately to keep your domain.`
+                    : `Active through ${new Date(activeRegistration.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}. Renewing adds +1 full year with zero downtime.`
+                  : 'Managed by Cuzmify with automatic DNS & HTTPS SSL.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={isRenewingDomain}
+              onClick={() => void handleRenewDomain(activeRegistration.domain)}
+              className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                activeRegistration.isExpired || activeRegistration.isUrgent
+                  ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs'
+                  : activeRegistration.isExpiringSoon
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs'
+                    : 'bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300'
+              }`}
+            >
+              {isRenewingDomain ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isRenewingDomain
+                  ? 'Starting Renewal…'
+                  : activeRegistration.isExpiringSoon || activeRegistration.isExpired
+                    ? `Renew 1 Year · ₦${activeRegistration.estimatedRenewalNgn.toLocaleString()}`
+                    : `Extend +1 Yr · ₦${activeRegistration.estimatedRenewalNgn.toLocaleString()}`}
+              </span>
+            </button>
+          </div>
+        )}
+
         {/* ── TAB A: BUY A NEW DOMAIN DIRECTLY VIA CUZMIFY ── */}
         {domainTab === 'buy' && (
           <div className="space-y-4">
@@ -1048,6 +1175,11 @@ export function DomainAndProPanel({
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono font-bold text-slate-900">{ord.domain}</span>
+                            {ord.orderType === 'renewal' && (
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[9px] font-mono font-bold uppercase">
+                                Renewal
+                              </span>
+                            )}
                             <span className="text-[11px] text-slate-500 font-semibold">
                               ₦{ord.chargedNgnMajor.toLocaleString()}
                             </span>

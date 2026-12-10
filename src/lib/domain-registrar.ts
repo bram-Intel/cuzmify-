@@ -1,5 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import { notifyCreatorEvent } from '@/lib/push-server';
+import {
+  sendDomainExpiryReminderEmail,
+  sendDomainRenewedEmail,
+  type DomainRenewalReminderStage,
+} from '@/lib/email';
 
 export const VERCEL_FALLBACK_APEX_IP = '76.76.21.21';
 export const VERCEL_FALLBACK_CNAME = 'cname.vercel-dns.com';
@@ -565,5 +570,463 @@ export async function fulfillDomainOrderPayment(reference: string): Promise<{
     status: 'active',
     domain: existing.domain,
     siteId: existing.siteId,
+  };
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const REMINDER_STAGE_RANK: Record<DomainRenewalReminderStage, number> = {
+  '30d': 1,
+  '14d': 2,
+  '3d': 3,
+  expired: 4,
+};
+
+/**
+ * Returns whole calendar days remaining until expiry (negative once past expiry).
+ */
+export function computeDaysUntilExpiry(expiresAt: Date, now: Date = new Date()): number {
+  return Math.ceil((expiresAt.getTime() - now.getTime()) / MS_PER_DAY);
+}
+
+/**
+ * Extends an existing expiry date by `years` without losing remaining paid time
+ * when a creator renews early.
+ */
+export function computeNextRenewalExpiry(
+  currentExpiresAt: Date | null | undefined,
+  years = 1,
+  now: Date = new Date()
+): Date {
+  const baseMs =
+    currentExpiresAt && currentExpiresAt.getTime() > now.getTime()
+      ? currentExpiresAt.getTime()
+      : now.getTime();
+  return new Date(baseMs + Math.max(1, years) * 365 * MS_PER_DAY);
+}
+
+/**
+ * Pure 4-stage retention ladder for expiring custom domains:
+ *  - 30d:     15..30 days left
+ *  - 14d:     4..14 days left
+ *  - 3d:      1..3 days left
+ *  - expired: -7..0 days left (grace rescue window)
+ * Never re-triggers a stage equal to or earlier than `lastReminderStage`.
+ */
+export function determineRenewalReminderStage(
+  expiresAt: Date | null | undefined,
+  lastReminderStage: string | null | undefined,
+  now: Date = new Date()
+): DomainRenewalReminderStage | null {
+  if (!expiresAt) return null;
+  const daysLeft = computeDaysUntilExpiry(expiresAt, now);
+
+  let candidate: DomainRenewalReminderStage | null = null;
+  if (daysLeft <= 0 && daysLeft >= -7) {
+    candidate = 'expired';
+  } else if (daysLeft >= 1 && daysLeft <= 3) {
+    candidate = '3d';
+  } else if (daysLeft >= 4 && daysLeft <= 14) {
+    candidate = '14d';
+  } else if (daysLeft >= 15 && daysLeft <= 30) {
+    candidate = '30d';
+  }
+
+  if (!candidate) return null;
+
+  const prevRank =
+    lastReminderStage && lastReminderStage in REMINDER_STAGE_RANK
+      ? REMINDER_STAGE_RANK[lastReminderStage as DomainRenewalReminderStage]
+      : 0;
+
+  return REMINDER_STAGE_RANK[candidate] > prevRank ? candidate : null;
+}
+
+/**
+ * Fetches live 1-year renewal wholesale price from Vercel Registrar API
+ * (`GET /v1/registrar/domains/{domain}/price?years=1`) and computes Cuzmify's NGN retail price.
+ */
+export async function fetchDomainRenewalQuote(
+  domain: string,
+  fallbackWholesaleUsd?: number | null
+): Promise<ComputedDomainPrice | null> {
+  const clean = normalizeDomainInput(domain);
+  if (!clean || !clean.includes('.')) return null;
+
+  const cfg = getDomainPricingConfig();
+  let wholesaleRenewalUsd: number | null = null;
+
+  try {
+    const res = await fetch(
+      `https://api.vercel.com/v1/registrar/domains/${encodeURIComponent(clean)}/price?years=1`,
+      {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      }
+    );
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      const rawRenewal = Number(data?.renewalPrice ?? data?.purchasePrice ?? data?.price);
+      if (Number.isFinite(rawRenewal) && rawRenewal > 0) {
+        wholesaleRenewalUsd = rawRenewal;
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  if (!wholesaleRenewalUsd && fallbackWholesaleUsd && fallbackWholesaleUsd > 0) {
+    wholesaleRenewalUsd = fallbackWholesaleUsd;
+  }
+
+  if (!wholesaleRenewalUsd) return null;
+  return computeCuzmifyDomainPrice(wholesaleRenewalUsd, wholesaleRenewalUsd, cfg);
+}
+
+/**
+ * Renews a Vercel-registered domain via Vercel Registrar API
+ * (`POST /v1/registrar/domains/{domain}/renew`) with strict `expectedPrice` lock.
+ */
+export async function renewDomainOnVercelRegistrar(params: {
+  domain: string;
+  expectedPriceUsd: number;
+  years?: number;
+}): Promise<{ ok: boolean; orderId?: string; error?: string }> {
+  const { token, teamId } = getVercelApiCredentials();
+  if (!token) {
+    return {
+      ok: false,
+      error: 'VERCEL_TOKEN is not configured on the server for automated domain renewal.',
+    };
+  }
+
+  const tq = teamQuerySuffix(teamId);
+  try {
+    const res = await fetch(
+      `https://api.vercel.com/v1/registrar/domains/${encodeURIComponent(params.domain)}/renew${tq}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          years: params.years || 1,
+          expectedPrice: params.expectedPriceUsd,
+        }),
+      }
+    );
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: data?.error?.message || data?.message || `Registrar renewal rejected (${res.status}).`,
+      };
+    }
+
+    const orderId = String(data?.orderId || data?.id || data?.order?.id || '');
+    return { ok: true, orderId: orderId || undefined };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'Network error while renewing domain on Vercel Registrar.' };
+  }
+}
+
+/**
+ * Idempotent fulfillment called once KoraPay confirms payment for a Domain Renewal (`czren_*`).
+ * Atomically transitions pending_payment -> provisioning so duplicate webhooks never double-renew.
+ */
+export async function fulfillDomainRenewalPayment(reference: string): Promise<{
+  handled: boolean;
+  status?: string;
+  domain?: string;
+  siteId?: string;
+  expiresAt?: string;
+  error?: string;
+}> {
+  const existing = await prisma.domainOrder.findUnique({ where: { reference } });
+  if (!existing) return { handled: false };
+
+  if (existing.status === 'active') {
+    return {
+      handled: true,
+      status: 'active',
+      domain: existing.domain,
+      siteId: existing.siteId,
+      expiresAt: existing.expiresAt?.toISOString(),
+    };
+  }
+
+  const lock = await prisma.domainOrder.updateMany({
+    where: { id: existing.id, status: 'pending_payment' },
+    data: { status: 'provisioning' },
+  });
+  if (lock.count === 0) {
+    return {
+      handled: true,
+      status: existing.status,
+      domain: existing.domain,
+      siteId: existing.siteId,
+    };
+  }
+
+  const renew = await renewDomainOnVercelRegistrar({
+    domain: existing.domain,
+    expectedPriceUsd: existing.wholesaleUsd,
+    years: existing.years,
+  });
+
+  if (!renew.ok) {
+    await prisma.domainOrder.update({
+      where: { id: existing.id },
+      data: {
+        status: 'provisioning_failed',
+        errorMessage: renew.error || 'Registrar renewal failed.',
+      },
+    });
+    await notifyCreatorEvent({
+      userId: existing.userId,
+      type: 'billing',
+      title: `Domain Renewal Needs Attention — ${existing.domain}`,
+      message: `Your renewal payment for ${existing.domain} was received, but registrar renewal paused (${renew.error || 'temporarily unavailable'}). Our team has been alerted to complete it immediately.`,
+      actionUrl: `/studio?projectId=${encodeURIComponent(existing.siteId)}&tab=payments`,
+      actionText: 'View Status',
+    }).catch(() => {});
+
+    return {
+      handled: true,
+      status: 'provisioning_failed',
+      domain: existing.domain,
+      siteId: existing.siteId,
+      error: renew.error,
+    };
+  }
+
+  // Find latest current expiry across prior active orders for this domain so early renewals add onto remaining days
+  const priorActive = await prisma.domainOrder.findFirst({
+    where: {
+      siteId: existing.siteId,
+      domain: existing.domain,
+      status: 'active',
+      id: { not: existing.id },
+    },
+    orderBy: { expiresAt: 'desc' },
+    select: { expiresAt: true },
+  });
+
+  const now = new Date();
+  const nextExpiresAt = computeNextRenewalExpiry(priorActive?.expiresAt ?? existing.expiresAt, existing.years, now);
+
+  await prisma.$transaction([
+    prisma.domainOrder.update({
+      where: { id: existing.id },
+      data: {
+        status: 'active',
+        vercelOrderId: renew.orderId || null,
+        provisionedAt: now,
+        expiresAt: nextExpiresAt,
+        lastReminderStage: null,
+        lastReminderSentAt: null,
+        errorMessage: null,
+      },
+    }),
+    // Keep prior active order rows for this domain synced so expiry lookups & cron never see stale dates
+    prisma.domainOrder.updateMany({
+      where: {
+        siteId: existing.siteId,
+        domain: existing.domain,
+        status: 'active',
+        id: { not: existing.id },
+      },
+      data: {
+        expiresAt: nextExpiresAt,
+        lastReminderStage: null,
+        lastReminderSentAt: null,
+      },
+    }),
+    prisma.site.update({
+      where: { id: existing.siteId },
+      data: {
+        customDomain: existing.domain,
+        domain: existing.domain,
+        domainVerified: true,
+        liveUrl: `https://${existing.domain}`,
+      },
+    }),
+  ]);
+
+  const [user, site] = await Promise.all([
+    prisma.user.findUnique({ where: { id: existing.userId }, select: { email: true, name: true } }),
+    prisma.site.findUnique({ where: { id: existing.siteId }, select: { name: true } }),
+  ]);
+
+  const formattedExpiry = nextExpiresAt.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+  await Promise.allSettled([
+    notifyCreatorEvent({
+      userId: existing.userId,
+      type: 'billing',
+      title: `${existing.domain} Renewed Until ${formattedExpiry}!`,
+      message: `Your custom domain ${existing.domain} has been extended for +${existing.years} year with zero downtime.`,
+      actionUrl: `https://${existing.domain}`,
+      actionText: 'Visit Live Site',
+    }),
+    user?.email
+      ? sendDomainRenewedEmail(user.email, {
+          creatorName: user.name,
+          domain: existing.domain,
+          siteName: site?.name || existing.domain,
+          expiresAt: nextExpiresAt,
+          chargedNgnMajor: existing.chargedNgnMajor,
+        })
+      : Promise.resolve(false),
+  ]);
+
+  return {
+    handled: true,
+    status: 'active',
+    domain: existing.domain,
+    siteId: existing.siteId,
+    expiresAt: nextExpiresAt.toISOString(),
+  };
+}
+
+/**
+ * Daily retention cron job: scans active purchased domains expiring within 30 days
+ * (or within 7-day grace window after expiry) and fires idempotent multi-channel reminders
+ * (branded Zoho email + Web Push + In-App Bell) with real site view/lead stats.
+ */
+export async function runDomainRenewalRemindersJob(now: Date = new Date()): Promise<{
+  scanned: number;
+  reminded: number;
+  skipped: number;
+  details: Array<{ domain: string; stage: DomainRenewalReminderStage; emailSent: boolean }>;
+}> {
+  const windowStart = new Date(now.getTime() - 7 * MS_PER_DAY);
+  const windowEnd = new Date(now.getTime() + 30 * MS_PER_DAY);
+
+  const candidates = await prisma.domainOrder.findMany({
+    where: {
+      status: 'active',
+      expiresAt: {
+        gte: windowStart,
+        lte: windowEnd,
+      },
+    },
+    include: {
+      user: { select: { id: true, email: true, name: true } },
+      site: { select: { id: true, name: true, customDomain: true } },
+    },
+    orderBy: { expiresAt: 'desc' },
+  });
+
+  // Deduplicate per (siteId, domain), keeping the latest active record
+  const latestBySiteDomain = new Map<string, (typeof candidates)[number]>();
+  for (const row of candidates) {
+    const key = `${row.siteId}:${row.domain}`;
+    if (!latestBySiteDomain.has(key)) {
+      latestBySiteDomain.set(key, row);
+    }
+  }
+
+  let reminded = 0;
+  let skipped = 0;
+  const details: Array<{ domain: string; stage: DomainRenewalReminderStage; emailSent: boolean }> = [];
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * MS_PER_DAY);
+
+  for (const order of latestBySiteDomain.values()) {
+    const stage = determineRenewalReminderStage(order.expiresAt, order.lastReminderStage, now);
+    if (!stage || !order.expiresAt) {
+      skipped++;
+      continue;
+    }
+
+    const daysLeft = computeDaysUntilExpiry(order.expiresAt, now);
+    const quote = await fetchDomainRenewalQuote(order.domain, order.renewalUsd || order.wholesaleUsd);
+    const renewalNgn = quote?.retailNgn ?? order.chargedNgnMajor;
+
+    // Fetch real 30-day momentum so the retention email shows what's at stake
+    const [views30d, leadsCount] = await Promise.all([
+      prisma.siteEvent
+        .count({
+          where: {
+            siteId: order.siteId,
+            eventType: 'page_view',
+            createdAt: { gte: thirtyDaysAgo },
+          },
+        })
+        .catch(() => 0),
+      prisma.enquiry
+        .count({
+          where: {
+            siteId: order.siteId,
+            createdAt: { gte: thirtyDaysAgo },
+          },
+        })
+        .catch(() => 0),
+    ]);
+
+    const emailSent = order.user?.email
+      ? await sendDomainExpiryReminderEmail(order.user.email, {
+          creatorName: order.user.name,
+          domain: order.domain,
+          siteName: order.site?.name || order.domain,
+          siteId: order.siteId,
+          daysLeft,
+          expiresAt: order.expiresAt,
+          stage,
+          renewalNgn,
+          views30d,
+          leadsCount,
+        }).catch(() => false)
+      : false;
+
+    const pushTitle =
+      stage === 'expired'
+        ? `Urgent: ${order.domain} Expired`
+        : stage === '3d'
+          ? `${order.domain} Expires in ${Math.max(1, daysLeft)}d`
+          : `Renew ${order.domain} (${Math.max(1, daysLeft)} days left)`;
+
+    const pushMessage =
+      stage === 'expired'
+        ? `Your custom domain ${order.domain} is in its grace period. Tap to renew in 1 click (₦${renewalNgn.toLocaleString('en-NG')}/yr).`
+        : `Keep ${order.domain} live with zero downtime. Renew 1 year in 1 tap (₦${renewalNgn.toLocaleString('en-NG')}).`;
+
+    await notifyCreatorEvent({
+      userId: order.userId,
+      type: 'billing',
+      title: pushTitle,
+      message: pushMessage,
+      actionUrl: `/studio?projectId=${encodeURIComponent(order.siteId)}&tab=payments&renew=1`,
+      actionText: 'Renew Now',
+    }).catch(() => {});
+
+    // Mark all active rows for this domain with this reminder stage so tomorrow's run stays idempotent
+    await prisma.domainOrder.updateMany({
+      where: {
+        siteId: order.siteId,
+        domain: order.domain,
+        status: 'active',
+      },
+      data: {
+        lastReminderStage: stage,
+        lastReminderSentAt: now,
+      },
+    });
+
+    reminded++;
+    details.push({ domain: order.domain, stage, emailSent });
+  }
+
+  return {
+    scanned: latestBySiteDomain.size,
+    reminded,
+    skipped,
+    details,
   };
 }

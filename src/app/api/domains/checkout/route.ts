@@ -214,7 +214,7 @@ export async function GET(req: Request) {
       const status = String(verifyData?.data?.status || '').toLowerCase();
       if (verifyRes.ok && status === 'success') {
         const result = await fulfillDomainOrderPayment(reference);
-        const dest = `${origin}/studio?siteId=${encodeURIComponent(result.siteId || siteId)}&domainStatus=${encodeURIComponent(result.status || 'active')}&domain=${encodeURIComponent(result.domain || '')}`;
+        const dest = `${origin}/studio?projectId=${encodeURIComponent(result.siteId || siteId)}&tab=payments&domainStatus=${encodeURIComponent(result.status || 'active')}&domain=${encodeURIComponent(result.domain || '')}`;
         return NextResponse.redirect(dest);
       }
     }

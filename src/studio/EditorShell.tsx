@@ -44,6 +44,7 @@ function EditorShellInner() {
     handleUndo,
     handleRedo,
     saveToast,
+    setSaveToast,
     activeModuleModal,
     setActiveModuleModal,
   } = useEditor();
@@ -115,6 +116,31 @@ function EditorShellInner() {
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
+
+  // Handle deep links from renewal emails, Dashboard alerts, & KoraPay domain callbacks (?tab=payments&domainStatus=...)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    const domainStatus = params.get('domainStatus');
+    const domainParam = params.get('domain');
+
+    const validTabs = new Set(['whatsapp', 'services', 'products', 'media', 'socials', 'profile', 'payments']);
+    if (tab && validTabs.has(tab)) {
+      setActiveModuleModal(tab as any);
+    }
+
+    if (domainStatus === 'renewed') {
+      setSaveToast(`✓ ${domainParam || 'Your domain'} renewed for +1 year with zero downtime!`);
+      setTimeout(() => setSaveToast(null), 5000);
+    } else if (domainStatus === 'active' && domainParam) {
+      setSaveToast(`✓ ${domainParam} is registered, SSL-secured, and live!`);
+      setTimeout(() => setSaveToast(null), 5000);
+    } else if (domainStatus === 'provisioning_failed') {
+      setSaveToast(`Payment confirmed for ${domainParam || 'your domain'} — open Domain Orders to retry setup.`);
+      setTimeout(() => setSaveToast(null), 6000);
+    }
+  }, [setActiveModuleModal, setSaveToast]);
 
   // Track <1024px vs >=1024px so mobile NEVER downloads or boots heavyweight desktop GrapesJS
   useEffect(() => {

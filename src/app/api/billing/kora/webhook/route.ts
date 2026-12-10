@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyKorapayWebhookSignature } from '@/lib/billing';
 import { fulfillProPayment } from '@/lib/billing-fulfillment';
-import { fulfillDomainOrderPayment } from '@/lib/domain-registrar';
+import { fulfillDomainOrderPayment, fulfillDomainRenewalPayment } from '@/lib/domain-registrar';
 
 /**
  * Signed KoraPay Webhook (`POST /api/billing/kora/webhook`)
@@ -41,7 +41,12 @@ export async function POST(req: Request) {
 
     if (event === 'charge.success' && reference) {
       const meta = (data.metadata && typeof data.metadata === 'object' ? data.metadata : {}) as Record<string, any>;
-      if (reference.startsWith('czdom_') || meta.orderType === 'domain_purchase') {
+      if (reference.startsWith('czren_') || meta.orderType === 'domain_renewal') {
+        const renewResult = await fulfillDomainRenewalPayment(reference);
+        console.info(
+          `[kora-webhook] Processed domain renewal charge.success ref=${reference} domain=${renewResult.domain || 'unknown'} status=${renewResult.status || 'none'}`
+        );
+      } else if (reference.startsWith('czdom_') || meta.orderType === 'domain_purchase') {
         const domResult = await fulfillDomainOrderPayment(reference);
         console.info(
           `[kora-webhook] Processed domain charge.success ref=${reference} domain=${domResult.domain || 'unknown'} status=${domResult.status || 'none'}`
@@ -56,7 +61,7 @@ export async function POST(req: Request) {
         console.info(`[kora-webhook] Processed charge.success for ref=${reference} site=${resolvedSiteId || 'none'}`);
       }
     } else if (event === 'charge.failed' && reference) {
-      if (reference.startsWith('czdom_')) {
+      if (reference.startsWith('czdom_') || reference.startsWith('czren_')) {
         await prisma.domainOrder.updateMany({
           where: { reference, status: 'pending_payment' },
           data: { status: 'payment_failed' },
