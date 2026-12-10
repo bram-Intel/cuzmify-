@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyKorapayWebhookSignature } from '@/lib/billing';
 import { fulfillProPayment } from '@/lib/billing-fulfillment';
+import { fulfillDomainOrderPayment } from '@/lib/domain-registrar';
 
 /**
  * Signed KoraPay Webhook (`POST /api/billing/kora/webhook`)
@@ -40,18 +41,32 @@ export async function POST(req: Request) {
 
     if (event === 'charge.success' && reference) {
       const meta = (data.metadata && typeof data.metadata === 'object' ? data.metadata : {}) as Record<string, any>;
-      const resolvedSiteId = await fulfillProPayment({
-        reference,
-        siteId: meta.siteId || null,
-        userId: meta.userId || null,
-        cycle: meta.cycle || null,
-      });
-      console.info(`[kora-webhook] Processed charge.success for ref=${reference} site=${resolvedSiteId || 'none'}`);
+      if (reference.startsWith('czdom_') || meta.orderType === 'domain_purchase') {
+        const domResult = await fulfillDomainOrderPayment(reference);
+        console.info(
+          `[kora-webhook] Processed domain charge.success ref=${reference} domain=${domResult.domain || 'unknown'} status=${domResult.status || 'none'}`
+        );
+      } else {
+        const resolvedSiteId = await fulfillProPayment({
+          reference,
+          siteId: meta.siteId || null,
+          userId: meta.userId || null,
+          cycle: meta.cycle || null,
+        });
+        console.info(`[kora-webhook] Processed charge.success for ref=${reference} site=${resolvedSiteId || 'none'}`);
+      }
     } else if (event === 'charge.failed' && reference) {
-      await prisma.paymentRecord.updateMany({
-        where: { reference, status: 'pending' },
-        data: { status: 'failed' },
-      });
+      if (reference.startsWith('czdom_')) {
+        await prisma.domainOrder.updateMany({
+          where: { reference, status: 'pending_payment' },
+          data: { status: 'payment_failed' },
+        });
+      } else {
+        await prisma.paymentRecord.updateMany({
+          where: { reference, status: 'pending' },
+          data: { status: 'failed' },
+        });
+      }
     }
 
     return NextResponse.json({ received: true });

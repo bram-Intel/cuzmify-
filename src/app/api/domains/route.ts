@@ -1,19 +1,16 @@
 import { NextResponse } from 'next/server';
-import { resolve4, resolveCname } from 'dns/promises';
+import { resolve4, resolveCname, resolveNs } from 'dns/promises';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
-
-const VERCEL_APEX_IP = '76.76.21.21';
-const VERCEL_CNAME = 'cname.vercel-dns.com';
-
-function normalizeCustomDomain(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/^www\./, '')
-    .replace(/\/.*$/, '');
-}
+import {
+  addDomainToVercelProject,
+  fetchVercelDomainRecordsAndStatus,
+  getVercelApiCredentials,
+  normalizeDomainInput,
+  removeDomainFromVercelProject,
+  VERCEL_FALLBACK_APEX_IP,
+  VERCEL_NAMESERVERS,
+} from '@/lib/domain-registrar';
 
 async function resolveSessionUser() {
   const session = await auth();
@@ -25,9 +22,8 @@ async function resolveSessionUser() {
 
 /**
  * POST /api/domains
- * Connects a Pro user's custom domain (e.g., `toluglam.com` or `toluglam.com.ng`),
- * registers it on the Vercel project via Vercel Domains API (automatic Let's Encrypt SSL),
- * and returns DNS records.
+ * Connects a Pro user's existing custom domain (BYOD), registers apex + www on Vercel,
+ * and returns authoritative DNS records (A, CNAME, TXT verification) + optional Nameservers.
  */
 export async function POST(req: Request) {
   try {
@@ -37,21 +33,30 @@ export async function POST(req: Request) {
     }
 
     const { siteId, customDomain: rawDomain } = await req.json();
-    const cleanDomain = normalizeCustomDomain(rawDomain || '');
+    const cleanDomain = normalizeDomainInput(rawDomain || '');
 
-    if (!cleanDomain || !cleanDomain.includes('.') || cleanDomain.endsWith('.cuzmify.com') || cleanDomain.endsWith('.vercel.app')) {
+    if (
+      !cleanDomain ||
+      !cleanDomain.includes('.') ||
+      cleanDomain.endsWith('.cuzmify.com') ||
+      cleanDomain.endsWith('.vercel.app')
+    ) {
       return NextResponse.json(
         { error: 'Enter a valid custom domain such as yourbrand.com or yourbrand.com.ng' },
         { status: 400 }
       );
     }
 
-    const site = siteId && siteId !== 'proj_default'
-      ? await prisma.site.findUnique({ where: { id: siteId } })
-      : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
+    const site =
+      siteId && siteId !== 'proj_default'
+        ? await prisma.site.findUnique({ where: { id: siteId } })
+        : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
 
     if (!site || site.userId !== user.id) {
-      return NextResponse.json({ error: 'Save your website first before connecting a domain.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Save your website first before connecting a domain.' },
+        { status: 400 }
+      );
     }
 
     if (site.plan !== 'pro' && user.plan !== 'pro') {
@@ -61,39 +66,27 @@ export async function POST(req: Request) {
       );
     }
 
-    // Check if another site already claimed this custom domain
     const conflict = await prisma.site.findUnique({ where: { customDomain: cleanDomain } });
     if (conflict && conflict.id !== site.id) {
-      return NextResponse.json({ error: 'This domain is already connected to another site.' }, { status: 409 });
+      return NextResponse.json(
+        { error: 'This domain is already connected to another site.' },
+        { status: 409 }
+      );
     }
 
-    // Register apex + www on Vercel Domains API when VERCEL_TOKEN (or VERCEL_AUTH_TOKEN) & VERCEL_PROJECT_ID are configured
-    const vercelToken = (process.env.VERCEL_TOKEN || process.env.VERCEL_AUTH_TOKEN || '').trim();
-    const vercelProjectId = (process.env.VERCEL_PROJECT_ID || '').trim();
-    const vercelTeamId = (process.env.VERCEL_TEAM_ID || '').trim();
-    let vercelProvisioned = false;
+    // If replacing an older custom domain on this site, clean it up on Vercel first
+    if (site.customDomain && site.customDomain !== cleanDomain) {
+      await removeDomainFromVercelProject(site.customDomain);
+    }
 
-    if (vercelToken && vercelProjectId) {
-      const teamQuery = vercelTeamId ? `?teamId=${encodeURIComponent(vercelTeamId)}` : '';
-      for (const dom of [cleanDomain, `www.${cleanDomain}`]) {
-        try {
-          const vRes = await fetch(
-            `https://api.vercel.com/v10/projects/${encodeURIComponent(vercelProjectId)}/domains${teamQuery}`,
-            {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${vercelToken}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ name: dom }),
-            }
-          );
-          if (vRes.ok || vRes.status === 409) {
-            vercelProvisioned = true;
-          }
-        } catch (vErr) {
-          console.warn('[Vercel Domains API Warning]:', vErr);
-        }
+    const added = await addDomainToVercelProject(cleanDomain);
+    const liveConfig = await fetchVercelDomainRecordsAndStatus(cleanDomain);
+
+    // Merge any verification TXT records returned immediately on add
+    const mergedRecords = [...liveConfig.dnsRecords];
+    for (const vRec of added.verificationRecords) {
+      if (!mergedRecords.some((r) => r.type === vRec.type && r.value === vRec.value)) {
+        mergedRecords.push(vRec);
       }
     }
 
@@ -102,28 +95,31 @@ export async function POST(req: Request) {
       data: {
         customDomain: cleanDomain,
         domain: cleanDomain,
-        domainVerified: false,
+        domainVerified: liveConfig.verifiedOnVercel,
       },
     });
 
     return NextResponse.json({
       success: true,
       customDomain: updated.customDomain,
-      vercelProvisioned,
-      dnsRecords: [
-        { type: 'A', host: '@', value: VERCEL_APEX_IP, note: 'Root domain' },
-        { type: 'CNAME', host: 'www', value: VERCEL_CNAME, note: 'www subdomain' },
-      ],
+      verified: updated.domainVerified,
+      vercelProvisioned: added.ok,
+      dnsRecords: mergedRecords,
+      nameservers: liveConfig.nameservers,
     });
   } catch (err: any) {
     console.error('[POST /api/domains Error]:', err);
-    return NextResponse.json({ error: err?.message || 'Failed to connect custom domain' }, { status: 500 });
+    return NextResponse.json(
+      { error: err?.message || 'Failed to connect custom domain' },
+      { status: 500 }
+    );
   }
 }
 
 /**
  * GET /api/domains?siteId=...
- * Checks live DNS propagation (`A` record -> `76.76.21.21` or `CNAME`) + Vercel verification status.
+ * Checks live DNS propagation (A, CNAME, or Vercel Nameservers) + Vercel SSL config
+ * and returns the user's recent domain purchase orders.
  */
 export async function GET(req: Request) {
   try {
@@ -135,64 +131,82 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const siteId = searchParams.get('siteId') || '';
 
-    const site = siteId && siteId !== 'proj_default'
-      ? await prisma.site.findUnique({ where: { id: siteId } })
-      : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
+    const site =
+      siteId && siteId !== 'proj_default'
+        ? await prisma.site.findUnique({ where: { id: siteId } })
+        : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
 
     if (!site || site.userId !== user.id) {
-      return NextResponse.json({ plan: user.plan || 'free', customDomain: null, verified: false });
+      return NextResponse.json({
+        plan: user.plan || 'free',
+        customDomain: null,
+        verified: false,
+        orders: [],
+      });
     }
+
+    const recentOrders = await prisma.domainOrder
+      .findMany({
+        where: { userId: user.id, siteId: site.id },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+        select: {
+          id: true,
+          domain: true,
+          status: true,
+          chargedNgnMajor: true,
+          expiresAt: true,
+          errorMessage: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => []);
 
     const effectivePlan = site.plan === 'pro' || user.plan === 'pro' ? 'pro' : 'free';
+    const { token, projectId, teamId } = getVercelApiCredentials();
+
     if (!site.customDomain) {
-      return NextResponse.json({ siteId: site.id, plan: effectivePlan, customDomain: null, verified: false });
+      return NextResponse.json({
+        siteId: site.id,
+        plan: effectivePlan,
+        customDomain: null,
+        verified: false,
+        nameservers: [...VERCEL_NAMESERVERS],
+        orders: recentOrders,
+      });
     }
 
-    let verified = site.domainVerified;
+    const liveConfig = await fetchVercelDomainRecordsAndStatus(site.customDomain);
+    let verified = site.domainVerified || liveConfig.verifiedOnVercel;
 
-    // Live DNS check (works with or without Vercel API token)
-    try {
-      const ips = await resolve4(site.customDomain).catch(() => [] as string[]);
-      const wwwCnames = await resolveCname(`www.${site.customDomain}`).catch(() => [] as string[]);
-      if (
-        ips.includes(VERCEL_APEX_IP) ||
-        wwwCnames.some((c) => c.toLowerCase().includes('vercel-dns.com'))
-      ) {
-        verified = true;
-      }
-    } catch {}
+    // Live DNS check (A record, CNAME, OR Vercel Nameservers)
+    if (!verified) {
+      try {
+        const expectedA =
+          liveConfig.dnsRecords.find((r) => r.type === 'A')?.value || VERCEL_FALLBACK_APEX_IP;
+        const [ips, wwwCnames, nsList] = await Promise.all([
+          resolve4(site.customDomain).catch(() => [] as string[]),
+          resolveCname(`www.${site.customDomain}`).catch(() => [] as string[]),
+          resolveNs(site.customDomain).catch(() => [] as string[]),
+        ]);
+        const hasVercelIp = ips.includes(expectedA) || ips.includes(VERCEL_FALLBACK_APEX_IP);
+        const hasVercelCname = wwwCnames.some((c) => c.toLowerCase().includes('vercel-dns.com'));
+        const hasVercelNs = nsList.some((ns) => ns.toLowerCase().includes('vercel-dns.com'));
+        if (hasVercelIp || hasVercelCname || hasVercelNs) {
+          verified = true;
+        }
+      } catch {}
+    }
 
-    // Also check Vercel Domain Config & trigger SSL verification API if configured
-    const vercelToken = (process.env.VERCEL_TOKEN || process.env.VERCEL_AUTH_TOKEN || '').trim();
-    const vercelProjectId = (process.env.VERCEL_PROJECT_ID || '').trim();
-    const vercelTeamId = (process.env.VERCEL_TEAM_ID || '').trim();
-    if (vercelToken) {
-      const teamQuery = vercelTeamId ? `?teamId=${encodeURIComponent(vercelTeamId)}` : '';
-      if (!verified) {
-        try {
-          const cfgRes = await fetch(
-            `https://api.vercel.com/v6/domains/${encodeURIComponent(site.customDomain)}/config${teamQuery}`,
-            { headers: { Authorization: `Bearer ${vercelToken}` } }
-          );
-          if (cfgRes.ok) {
-            const cfg = await cfgRes.json();
-            if (cfg && cfg.misconfigured === false) {
-              verified = true;
-            }
-          }
-        } catch {}
-      }
-      if (verified && vercelProjectId) {
-        try {
-          await fetch(
-            `https://api.vercel.com/v9/projects/${encodeURIComponent(vercelProjectId)}/domains/${encodeURIComponent(site.customDomain)}/verify${teamQuery}`,
-            {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${vercelToken}` },
-            }
-          );
-        } catch {}
-      }
+    // Trigger Vercel SSL verification endpoint once DNS looks good
+    if (verified && token && projectId) {
+      const teamQuery = teamId ? `?teamId=${encodeURIComponent(teamId)}` : '';
+      try {
+        await fetch(
+          `https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}/domains/${encodeURIComponent(site.customDomain)}/verify${teamQuery}`,
+          { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
+        );
+      } catch {}
     }
 
     if (verified && !site.domainVerified) {
@@ -207,13 +221,61 @@ export async function GET(req: Request) {
       plan: effectivePlan,
       customDomain: site.customDomain,
       verified,
-      vercelAutomationEnabled: Boolean(vercelToken && vercelProjectId),
-      dnsRecords: [
-        { type: 'A', host: '@', value: VERCEL_APEX_IP },
-        { type: 'CNAME', host: 'www', value: VERCEL_CNAME },
-      ],
+      vercelAutomationEnabled: Boolean(token && projectId),
+      dnsRecords: liveConfig.dnsRecords,
+      nameservers: liveConfig.nameservers,
+      orders: recentOrders,
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Domain verification error' }, { status: 500 });
+    return NextResponse.json(
+      { error: err?.message || 'Domain verification error' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE /api/domains?siteId=...
+ * Cleanly disconnects a custom domain from the site and removes it from Vercel.
+ */
+export async function DELETE(req: Request) {
+  try {
+    const user = await resolveSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const siteId = searchParams.get('siteId') || '';
+
+    const site =
+      siteId && siteId !== 'proj_default'
+        ? await prisma.site.findUnique({ where: { id: siteId } })
+        : await prisma.site.findFirst({ where: { userId: user.id }, orderBy: { updatedAt: 'desc' } });
+
+    if (!site || site.userId !== user.id) {
+      return NextResponse.json({ error: 'Site not found.' }, { status: 404 });
+    }
+
+    if (site.customDomain) {
+      await removeDomainFromVercelProject(site.customDomain);
+    }
+
+    const fallbackSubdomain = site.subdomain ? `${site.subdomain}.cuzmify.com` : null;
+    await prisma.site.update({
+      where: { id: site.id },
+      data: {
+        customDomain: null,
+        domain: fallbackSubdomain,
+        domainVerified: false,
+      },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || 'Failed to disconnect domain' },
+      { status: 500 }
+    );
   }
 }
