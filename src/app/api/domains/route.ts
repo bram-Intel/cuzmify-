@@ -149,9 +149,10 @@ export async function GET(req: Request) {
       .findMany({
         where: { userId: user.id, siteId: site.id },
         orderBy: { createdAt: 'desc' },
-        take: 5,
+        take: 6,
         select: {
           id: true,
+          reference: true,
           domain: true,
           status: true,
           chargedNgnMajor: true,
@@ -161,6 +162,12 @@ export async function GET(req: Request) {
         },
       })
       .catch(() => []);
+
+    const ownerDefaults = {
+      name: user.name || site.name || '',
+      email: user.email || '',
+      phone: site.whatsappPhone || '',
+    };
 
     const effectivePlan = site.plan === 'pro' || user.plan === 'pro' ? 'pro' : 'free';
     const { token, projectId, teamId } = getVercelApiCredentials();
@@ -173,30 +180,36 @@ export async function GET(req: Request) {
         verified: false,
         nameservers: [...VERCEL_NAMESERVERS],
         orders: recentOrders,
+        ownerDefaults,
       });
     }
 
     const liveConfig = await fetchVercelDomainRecordsAndStatus(site.customDomain);
     let verified = site.domainVerified || liveConfig.verifiedOnVercel;
+    let detectedIps: string[] = [];
+    let detectedCnames: string[] = [];
+    let detectedNs: string[] = [];
 
-    // Live DNS check (A record, CNAME, OR Vercel Nameservers)
-    if (!verified) {
-      try {
-        const expectedA =
-          liveConfig.dnsRecords.find((r) => r.type === 'A')?.value || VERCEL_FALLBACK_APEX_IP;
-        const [ips, wwwCnames, nsList] = await Promise.all([
-          resolve4(site.customDomain).catch(() => [] as string[]),
-          resolveCname(`www.${site.customDomain}`).catch(() => [] as string[]),
-          resolveNs(site.customDomain).catch(() => [] as string[]),
-        ]);
-        const hasVercelIp = ips.includes(expectedA) || ips.includes(VERCEL_FALLBACK_APEX_IP);
-        const hasVercelCname = wwwCnames.some((c) => c.toLowerCase().includes('vercel-dns.com'));
-        const hasVercelNs = nsList.some((ns) => ns.toLowerCase().includes('vercel-dns.com'));
-        if (hasVercelIp || hasVercelCname || hasVercelNs) {
-          verified = true;
-        }
-      } catch {}
-    }
+    // Live DNS check (A record, CNAME, OR Vercel Nameservers) with clear diagnostics
+    try {
+      const expectedA =
+        liveConfig.dnsRecords.find((r) => r.type === 'A')?.value || VERCEL_FALLBACK_APEX_IP;
+      const [ips, wwwCnames, nsList] = await Promise.all([
+        resolve4(site.customDomain).catch(() => [] as string[]),
+        resolveCname(`www.${site.customDomain}`).catch(() => [] as string[]),
+        resolveNs(site.customDomain).catch(() => [] as string[]),
+      ]);
+      detectedIps = ips;
+      detectedCnames = wwwCnames;
+      detectedNs = nsList;
+
+      const hasVercelIp = ips.includes(expectedA) || ips.includes(VERCEL_FALLBACK_APEX_IP);
+      const hasVercelCname = wwwCnames.some((c) => c.toLowerCase().includes('vercel-dns.com'));
+      const hasVercelNs = nsList.some((ns) => ns.toLowerCase().includes('vercel-dns.com'));
+      if (hasVercelIp || hasVercelCname || hasVercelNs) {
+        verified = true;
+      }
+    } catch {}
 
     // Trigger Vercel SSL verification endpoint once DNS looks good
     if (verified && token && projectId) {
@@ -216,6 +229,14 @@ export async function GET(req: Request) {
       });
     }
 
+    const expectedA =
+      liveConfig.dnsRecords.find((r) => r.type === 'A')?.value || VERCEL_FALLBACK_APEX_IP;
+    const dnsDiagnosticMessage = verified
+      ? `DNS verified and HTTPS SSL active for ${site.customDomain}.`
+      : detectedIps.length > 0
+        ? `Currently pointing to ${detectedIps[0]} instead of ${expectedA}. Update your A record (or wait 5–30 mins for propagation).`
+        : `No live A/CNAME records detected for ${site.customDomain} yet. Make sure the domain is registered and DNS records are saved (propagation takes 5–30 mins).`;
+
     return NextResponse.json({
       siteId: site.id,
       plan: effectivePlan,
@@ -224,7 +245,15 @@ export async function GET(req: Request) {
       vercelAutomationEnabled: Boolean(token && projectId),
       dnsRecords: liveConfig.dnsRecords,
       nameservers: liveConfig.nameservers,
+      dnsCheck: {
+        checkedAt: new Date().toISOString(),
+        detectedIps,
+        detectedCnames,
+        detectedNs,
+        message: dnsDiagnosticMessage,
+      },
       orders: recentOrders,
+      ownerDefaults,
     });
   } catch (err: any) {
     return NextResponse.json(

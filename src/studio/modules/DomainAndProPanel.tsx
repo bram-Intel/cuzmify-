@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Globe,
   ShieldCheck,
@@ -12,11 +13,13 @@ import {
   Tag,
   X,
   Search,
-  Sparkles,
-  Server,
+  ShoppingBag,
+  Link2,
   AlertTriangle,
   ExternalLink,
   Trash2,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { PRO_PRICING } from '@/lib/billing-constants';
 
@@ -25,6 +28,14 @@ interface DnsRecordItem {
   host: string;
   value: string;
   note?: string;
+}
+
+interface DnsCheckDiagnostics {
+  checkedAt: string;
+  detectedIps: string[];
+  detectedCnames: string[];
+  detectedNs: string[];
+  message: string;
 }
 
 interface SearchResultRow {
@@ -41,6 +52,7 @@ interface SearchResultRow {
 
 interface DomainOrderRow {
   id: string;
+  reference: string;
   domain: string;
   status: string;
   chargedNgnMajor: number;
@@ -88,12 +100,14 @@ export function DomainAndProPanel({
     { type: 'CNAME', host: 'www', value: 'cname.vercel-dns.com', note: 'www subdomain' },
   ]);
   const [nameservers, setNameservers] = useState<string[]>(['ns1.vercel-dns.com', 'ns2.vercel-dns.com']);
+  const [dnsCheck, setDnsCheck] = useState<DnsCheckDiagnostics | null>(null);
   const [recentOrders, setRecentOrders] = useState<DomainOrderRow[]>([]);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [isConnectingDomain, setIsConnectingDomain] = useState(false);
   const [isDisconnectingDomain, setIsDisconnectingDomain] = useState(false);
   const [isCheckingDns, setIsCheckingDns] = useState(false);
 
-  // Live Domain Store Search & Checkout state
+  // Live Domain Store Search & Focused Checkout Sheet state
   const defaultSlug = (businessName || '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
@@ -105,7 +119,7 @@ export function DomainAndProPanel({
   const [selectedBuyDomain, setSelectedBuyDomain] = useState<SearchResultRow | null>(null);
   const [isCheckingOutDomain, setIsCheckingOutDomain] = useState(false);
 
-  // ICANN Registrant form
+  // ICANN Registrant form (auto-prefilled from signed-in owner profile)
   const [regFirstName, setRegFirstName] = useState('');
   const [regLastName, setRegLastName] = useState('');
   const [regEmail, setRegEmail] = useState('');
@@ -115,10 +129,13 @@ export function DomainAndProPanel({
   const [regState, setRegState] = useState('Lagos');
   const [regCountry, setRegCountry] = useState('NG');
 
-  const fetchDomainAndPlan = async () => {
+  const fetchDomainAndPlan = async (showUserFeedback = false) => {
     setIsCheckingDns(true);
+    setErrorMsg(null);
     try {
-      const res = await fetch(`/api/domains?siteId=${encodeURIComponent(siteId)}`);
+      const res = await fetch(`/api/domains?siteId=${encodeURIComponent(siteId)}`, {
+        cache: 'no-store',
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.plan === 'pro') {
@@ -129,7 +146,7 @@ export function DomainAndProPanel({
         if (data.customDomain) {
           setConnectedDomain(data.customDomain);
           setDomainInput(data.customDomain);
-          setDomainTab('connect');
+          if (!showUserFeedback) setDomainTab('connect');
         } else {
           setConnectedDomain(null);
         }
@@ -142,17 +159,42 @@ export function DomainAndProPanel({
         if (Array.isArray(data.orders)) {
           setRecentOrders(data.orders);
         }
-        setDomainVerified(Boolean(data.verified));
+        if (data.ownerDefaults) {
+          const fullName = String(data.ownerDefaults.name || '').trim();
+          const parts = fullName.split(/\s+/);
+          setRegFirstName((prev) => prev || parts[0] || '');
+          setRegLastName((prev) => prev || parts.slice(1).join(' ') || '');
+          setRegEmail((prev) => prev || data.ownerDefaults.email || '');
+          setRegPhone((prev) =>
+            prev || (data.ownerDefaults.phone ? `+${String(data.ownerDefaults.phone).replace(/^\+/, '')}` : '')
+          );
+        }
+        const isNowVerified = Boolean(data.verified);
+        setDomainVerified(isNowVerified);
+        if (data.dnsCheck) {
+          setDnsCheck(data.dnsCheck);
+        }
+        if (showUserFeedback && data.customDomain) {
+          onToast(
+            isNowVerified
+              ? `✓ ${data.customDomain} DNS verified & SSL active!`
+              : `DNS checked: not live on ${data.customDomain} yet — see status below.`
+          );
+        }
+      } else if (showUserFeedback) {
+        onToast('Could not verify DNS right now. Try again in a moment.');
       }
     } catch {
-      // ignore offline
+      if (showUserFeedback) {
+        onToast('Network error while checking DNS.');
+      }
     } finally {
       setIsCheckingDns(false);
     }
   };
 
   useEffect(() => {
-    fetchDomainAndPlan();
+    void fetchDomainAndPlan(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteId]);
 
@@ -251,6 +293,7 @@ export function DomainAndProPanel({
       }
       setConnectedDomain(data.customDomain);
       setDomainVerified(Boolean(data.verified));
+      setDnsCheck(null);
       if (Array.isArray(data.dnsRecords) && data.dnsRecords.length > 0) {
         setDnsRecords(data.dnsRecords);
       }
@@ -282,6 +325,7 @@ export function DomainAndProPanel({
       setConnectedDomain(null);
       setDomainInput('');
       setDomainVerified(false);
+      setDnsCheck(null);
     } catch {
       setErrorMsg('Network error disconnecting domain.');
     } finally {
@@ -354,10 +398,252 @@ export function DomainAndProPanel({
     }
   };
 
+  const handleOrderAction = async (order: DomainOrderRow, action: 'verify' | 'retry') => {
+    setBusyOrderId(order.id);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/domains/orders/${encodeURIComponent(order.id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (data?.message) {
+        onToast(data.message);
+      } else if (!res.ok) {
+        setErrorMsg(data?.error || 'Could not verify order right now.');
+      }
+      await fetchDomainAndPlan(false);
+    } catch {
+      onToast('Network error checking order.');
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
+  const handleCancelOrder = async (order: DomainOrderRow) => {
+    setBusyOrderId(order.id);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/domains/orders/${encodeURIComponent(order.id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setErrorMsg(data?.error || 'Could not cancel order.');
+        return;
+      }
+      setRecentOrders((prev) => prev.filter((o) => o.id !== order.id));
+      onToast(`Removed order for ${order.domain}`);
+    } catch {
+      onToast('Network error cancelling order.');
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
   const activePrice = PRO_PRICING.NGN[billingCycle];
+
+  const checkoutModal =
+    selectedBuyDomain && selectedBuyDomain.retailNgn && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            className="fixed inset-0 z-[100020] bg-slate-950/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+            onClick={() => !isCheckingOutDomain && setSelectedBuyDomain(null)}
+          >
+            <form
+              onSubmit={handleBuyDomainCheckout}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-200"
+            >
+              {/* Modal Header */}
+              <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0D5771]">
+                    Domain Registration • 1 Year + Free SSL
+                  </p>
+                  <h3 className="text-base font-extrabold text-slate-900 font-display truncate mt-0.5">
+                    Register <span className="font-mono text-[#0D5771]">{selectedBuyDomain.domain}</span>
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  disabled={isCheckingOutDomain}
+                  onClick={() => setSelectedBuyDomain(null)}
+                  aria-label="Close registration sheet"
+                  className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Form Body */}
+              <div className="p-5 overflow-y-auto space-y-4">
+                <div className="p-3.5 rounded-2xl bg-[#0D5771]/5 border border-[#0D5771]/15 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Zero-Config Auto-Connect</p>
+                    <p className="text-[11px] text-slate-600">
+                      Paid in Naira via Kora · DNS &amp; HTTPS configured automatically
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-extrabold text-[#0D5771] font-display">
+                      ₦{selectedBuyDomain.retailNgn.toLocaleString()}
+                    </p>
+                    <p className="text-[10px] font-mono text-slate-400">1st year</p>
+                  </div>
+                </div>
+
+                {errorMsg && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
+                    {errorMsg}
+                  </div>
+                )}
+
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  ICANN requires real owner contact details to register your domain name legally in your name.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      First Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={regFirstName}
+                      onChange={(e) => setRegFirstName(e.target.value)}
+                      placeholder="First name"
+                      className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Last Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={regLastName}
+                      onChange={(e) => setRegLastName(e.target.value)}
+                      placeholder="Last name"
+                      className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Owner Email *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Phone Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                      placeholder="+2348031234567"
+                      className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Street Address *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={regAddress}
+                      onChange={(e) => setRegAddress(e.target.value)}
+                      placeholder="e.g. 14 Admiralty Way, Lekki Phase 1"
+                      className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      City *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={regCity}
+                      onChange={(e) => setRegCity(e.target.value)}
+                      placeholder="Lagos"
+                      className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        State *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={regState}
+                        onChange={(e) => setRegState(e.target.value)}
+                        placeholder="Lagos"
+                        className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Country *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={2}
+                        value={regCountry}
+                        onChange={(e) => setRegCountry(e.target.value.toUpperCase())}
+                        placeholder="NG"
+                        className="w-full px-3 py-2.5 text-xs font-mono uppercase bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771] focus:bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sticky Footer CTA */}
+              <div className="p-4 bg-white border-t border-slate-200 shrink-0">
+                <button
+                  type="submit"
+                  disabled={isCheckingOutDomain}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
+                >
+                  {isCheckingOutDomain ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                  )}
+                  <span>
+                    {isCheckingOutDomain
+                      ? 'Opening Secure Kora Checkout…'
+                      : `Pay ₦${selectedBuyDomain.retailNgn.toLocaleString()} & Register ${selectedBuyDomain.domain}`}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <div className="space-y-6">
+      {checkoutModal}
+
       <div>
         <h2 className="text-base font-extrabold text-slate-900 font-display">
           Custom Domain &amp; Cuzmify Pro
@@ -367,7 +653,7 @@ export function DomainAndProPanel({
         </p>
       </div>
 
-      {errorMsg && (
+      {errorMsg && !selectedBuyDomain && (
         <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
           {errorMsg}
         </div>
@@ -526,7 +812,7 @@ export function DomainAndProPanel({
             <div>
               <h3 className="text-sm font-bold text-slate-900 font-display">Custom Domain Center</h3>
               <p className="text-[11px] text-slate-500">
-                Buy a new domain with automatic SSL or bring an existing domain from any registrar
+                Register a new domain with instant SSL or connect one you already own
               </p>
             </div>
           </div>
@@ -539,7 +825,7 @@ export function DomainAndProPanel({
                 domainTab === 'buy' ? 'bg-white text-[#0D5771] shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <ShoppingBag className="w-3.5 h-3.5" />
               <span>Buy Domain</span>
             </button>
             <button
@@ -549,7 +835,7 @@ export function DomainAndProPanel({
                 domainTab === 'connect' ? 'bg-white text-[#0D5771] shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Server className="w-3.5 h-3.5" />
+              <Link2 className="w-3.5 h-3.5" />
               <span>Connect Existing</span>
             </button>
           </div>
@@ -582,7 +868,7 @@ export function DomainAndProPanel({
             {nigerianTldNotice && (
               <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-sky-950">
                 <span>
-                  Looking for <strong>{nigerianTldNotice}</strong>? Register `.com.ng`/`.ng` on QServers or Whogohost, then connect it here in 60 seconds with free SSL!
+                  Looking for <strong>{nigerianTldNotice}</strong>? Register `.com.ng`/`.ng` on QServers or Whogohost, then connect it here in 60 seconds with free SSL.
                 </span>
                 <button
                   type="button"
@@ -599,221 +885,186 @@ export function DomainAndProPanel({
 
             {searchResults.length > 0 && (
               <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
-                {searchResults.map((item) => {
-                  const isSelected = selectedBuyDomain?.domain === item.domain;
-                  return (
-                    <div
-                      key={item.domain}
-                      className={`p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
-                        isSelected ? 'bg-[#0D5771]/5' : 'bg-white'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-extrabold font-mono text-slate-900">{item.domain}</span>
-                          {item.available ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                              Available
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
-                              Taken
-                            </span>
-                          )}
-                          {item.premium && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
-                              Premium
-                            </span>
-                          )}
-                        </div>
-                        {item.available && item.retailNgn && (
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            1st year • Instant DNS + HTTPS SSL included
-                            {item.renewalNgn ? ` · Renews at ~₦${item.renewalNgn.toLocaleString()}/yr` : ''}
-                          </p>
+                {searchResults.map((item) => (
+                  <div
+                    key={item.domain}
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white hover:bg-slate-50/70 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-extrabold font-mono text-slate-900">{item.domain}</span>
+                        {item.available ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                            Available
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                            Taken
+                          </span>
+                        )}
+                        {item.premium && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                            Premium
+                          </span>
                         )}
                       </div>
+                      {item.available && item.retailNgn && (
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          1st year • Instant DNS + HTTPS SSL
+                          {item.renewalNgn ? ` · Renews ~₦${item.renewalNgn.toLocaleString()}/yr` : ''}
+                        </p>
+                      )}
+                    </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        {item.available && item.retailNgn ? (
-                          <>
-                            <div className="text-right">
-                              <p className="text-xs font-extrabold text-slate-900 font-display">
-                                ₦{item.retailNgn.toLocaleString()}/yr
-                              </p>
-                              {item.retailUsd && (
-                                <p className="text-[10px] font-mono text-slate-400">~${item.retailUsd.toFixed(2)} USD</p>
-                              )}
-                            </div>
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                      {item.available && item.retailNgn ? (
+                        <>
+                          <div className="text-left sm:text-right">
+                            <p className="text-xs font-extrabold text-slate-900 font-display">
+                              ₦{item.retailNgn.toLocaleString()}/yr
+                            </p>
+                            {item.retailUsd && (
+                              <p className="text-[10px] font-mono text-slate-400">~${item.retailUsd.toFixed(2)} USD</p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMsg(null);
+                              setSelectedBuyDomain(item);
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-[11px] font-bold cursor-pointer transition-colors"
+                          >
+                            Buy &amp; Connect
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 font-mono">Unavailable</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Actionable Domain Orders History (with Verify, Retry, Cancel, & Copy Support Ref) */}
+            {recentOrders.length > 0 && (
+              <div className="pt-2 space-y-2.5">
+                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                  Your Domain Orders
+                </p>
+                {recentOrders.map((ord) => {
+                  const isBusy = busyOrderId === ord.id;
+                  return (
+                    <div
+                      key={ord.id}
+                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-slate-900">{ord.domain}</span>
+                            <span className="text-[11px] text-slate-500 font-semibold">
+                              ₦{ord.chargedNgnMajor.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1 text-[10px] font-mono text-slate-500">
+                            <span>Ref: {ord.reference}</span>
                             <button
                               type="button"
-                              onClick={() => setSelectedBuyDomain(isSelected ? null : item)}
-                              className={`px-3.5 py-2 rounded-xl text-[11px] font-bold cursor-pointer transition-colors ${
-                                isSelected
-                                  ? 'bg-slate-900 text-white'
-                                  : 'bg-[#0D5771] hover:bg-[#083D50] text-white'
-                              }`}
+                              onClick={() => {
+                                navigator.clipboard.writeText(ord.reference);
+                                onToast(`Copied order ref ${ord.reference}`);
+                              }}
+                              title="Copy order reference for support"
+                              className="text-slate-400 hover:text-[#0D5771] cursor-pointer"
                             >
-                              {isSelected ? 'Selected' : 'Buy & Connect'}
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </div>
+                          {ord.errorMessage && (
+                            <p className="text-[11px] text-rose-600 mt-1">{ord.errorMessage}</p>
+                          )}
+                        </div>
+
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 ${
+                            ord.status === 'active'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : ord.status === 'provisioning'
+                                ? 'bg-sky-100 text-sky-800'
+                                : ord.status === 'provisioning_failed' || ord.status === 'payment_failed'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {ord.status.replace('_', ' ').toUpperCase()}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70">
+                        {ord.status === 'pending_payment' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleOrderAction(ord, 'verify')}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#0D5771] hover:bg-[#083D50] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                              <span>Check Payment</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleCancelOrder(ord)}
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Cancel</span>
                             </button>
                           </>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 font-mono">Unavailable</span>
+                        )}
+
+                        {ord.status === 'provisioning_failed' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleOrderAction(ord, 'retry')}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#0D5771] hover:bg-[#083D50] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                            <span>Retry Registration</span>
+                          </button>
+                        )}
+
+                        {ord.status === 'payment_failed' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleCancelOrder(ord)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Dismiss</span>
+                          </button>
+                        )}
+
+                        {ord.status === 'active' && (
+                          <a
+                            href={`https://${ord.domain}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                          >
+                            <span>Visit Live Site</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
                         )}
                       </div>
                     </div>
                   );
                 })}
-              </div>
-            )}
-
-            {/* Inline ICANN Registrant Checkout Form */}
-            {selectedBuyDomain && selectedBuyDomain.retailNgn && (
-              <form
-                onSubmit={handleBuyDomainCheckout}
-                className="p-4 sm:p-5 rounded-2xl bg-slate-50 border-2 border-[#0D5771]/30 space-y-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0D5771]">
-                      Zero-Config Auto-Provisioning
-                    </p>
-                    <h4 className="text-sm font-extrabold text-slate-900 font-display">
-                      Register <span className="font-mono text-[#0D5771]">{selectedBuyDomain.domain}</span> — ₦
-                      {selectedBuyDomain.retailNgn.toLocaleString()}/yr
-                    </h4>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBuyDomain(null)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <p className="text-[11px] text-slate-600">
-                  ICANN requires real domain owner contact info. Once paid in Naira via Kora, Cuzmify automatically registers the domain, configures DNS &amp; HTTPS SSL, and connects it to your live site.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input
-                    type="text"
-                    required
-                    value={regFirstName}
-                    onChange={(e) => setRegFirstName(e.target.value)}
-                    placeholder="First Name *"
-                    className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={regLastName}
-                    onChange={(e) => setRegLastName(e.target.value)}
-                    placeholder="Last Name *"
-                    className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <input
-                    type="email"
-                    required
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="Owner Email (for ICANN verification) *"
-                    className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                    placeholder="Phone (e.g. +2348031234567) *"
-                    className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={regAddress}
-                    onChange={(e) => setRegAddress(e.target.value)}
-                    placeholder="Street Address *"
-                    className="sm:col-span-2 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={regCity}
-                    onChange={(e) => setRegCity(e.target.value)}
-                    placeholder="City *"
-                    className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      required
-                      value={regState}
-                      onChange={(e) => setRegState(e.target.value)}
-                      placeholder="State *"
-                      className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                    />
-                    <input
-                      type="text"
-                      required
-                      maxLength={2}
-                      value={regCountry}
-                      onChange={(e) => setRegCountry(e.target.value.toUpperCase())}
-                      placeholder="NG"
-                      className="px-3 py-2 text-xs font-mono uppercase bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isCheckingOutDomain}
-                  className="w-full py-3 px-4 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {isCheckingOutDomain ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-emerald-300" />}
-                  <span>
-                    {isCheckingOutDomain
-                      ? 'Opening Secure Kora Checkout…'
-                      : `Pay ₦${selectedBuyDomain.retailNgn.toLocaleString()} & Auto-Connect ${selectedBuyDomain.domain}`}
-                  </span>
-                </button>
-              </form>
-            )}
-
-            {/* Recent Domain Purchase Orders */}
-            {recentOrders.length > 0 && (
-              <div className="pt-2 space-y-2">
-                <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
-                  Your Domain Orders
-                </p>
-                {recentOrders.map((ord) => (
-                  <div
-                    key={ord.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-mono font-bold text-slate-900">{ord.domain}</span>
-                      <span className="text-[11px] text-slate-500 ml-2">₦{ord.chargedNgnMajor.toLocaleString()}</span>
-                      {ord.errorMessage && (
-                        <p className="text-[10px] text-rose-600 mt-0.5 truncate">{ord.errorMessage}</p>
-                      )}
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 ${
-                        ord.status === 'active'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : ord.status === 'provisioning'
-                            ? 'bg-sky-100 text-sky-800'
-                            : ord.status === 'provisioning_failed'
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {ord.status.replace('_', ' ').toUpperCase()}
-                    </span>
-                  </div>
-                ))}
               </div>
             )}
           </div>
@@ -884,9 +1135,9 @@ export function DomainAndProPanel({
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={fetchDomainAndPlan}
+                      onClick={() => void fetchDomainAndPlan(true)}
                       disabled={isCheckingDns}
-                      className="flex items-center gap-1 text-[11px] font-bold text-[#0D5771] hover:underline cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#0D5771]/40 flex items-center gap-1.5 text-[11px] font-bold text-[#0D5771] cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3 h-3 ${isCheckingDns ? 'animate-spin' : ''}`} />
                       <span>{isCheckingDns ? 'Checking…' : 'Verify DNS'}</span>
@@ -903,23 +1154,51 @@ export function DomainAndProPanel({
                   </div>
                 </div>
 
+                {/* Live Verify DNS Feedback Banner */}
+                {dnsCheck && (
+                  <div
+                    className={`p-3 rounded-xl border text-[11px] leading-relaxed flex items-start gap-2 ${
+                      domainVerified
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-amber-50 border-amber-200 text-amber-950'
+                    }`}
+                  >
+                    {domainVerified ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-semibold">{dnsCheck.message}</p>
+                      <p className="text-[10px] opacity-75 font-mono mt-0.5">
+                        Last checked at{' '}
+                        {new Date(dnsCheck.checkedAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* DNS vs Nameservers Toggle */}
-                <div className="inline-flex p-0.5 rounded-xl bg-white border border-slate-200">
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-white border border-slate-200 gap-1">
                   <button
                     type="button"
                     onClick={() => setByodMethod('dns')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                    className={`px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
                       byodMethod === 'dns'
                         ? 'bg-[#0D5771] text-white'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    DNS Records (Recommended)
+                    DNS Records (Safe)
                   </button>
                   <button
                     type="button"
                     onClick={() => setByodMethod('nameservers')}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                    className={`px-3 py-2 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
                       byodMethod === 'nameservers'
                         ? 'bg-[#0D5771] text-white'
                         : 'text-slate-600 hover:text-slate-900'
@@ -930,36 +1209,45 @@ export function DomainAndProPanel({
                 </div>
 
                 {byodMethod === 'dns' ? (
-                  <div className="space-y-2 font-mono text-xs">
-                    <p className="font-sans text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-2 rounded-lg">
-                      ✓ Safe option — keeps your existing business email (Google Workspace, Zoho, Namecheap Email) untouched.
+                  <div className="space-y-2.5 text-xs">
+                    <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-2 rounded-lg">
+                      ✓ Keeps your existing business email (Google Workspace, Zoho, Namecheap Email) untouched.
                     </p>
                     {dnsRecords.map((rec, i) => (
                       <div
                         key={`${rec.type}-${rec.host}-${i}`}
-                        className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200"
+                        className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5"
                       >
-                        <div className="min-w-0 truncate">
-                          <strong>{rec.type}</strong> &nbsp; Host: <strong>{rec.host}</strong> &nbsp;→&nbsp;{' '}
-                          <span className="text-[#0D5771]">{rec.value}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-mono text-[11px]">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-extrabold">
+                              {rec.type}
+                            </span>
+                            <span className="text-slate-500">
+                              Host: <strong className="text-slate-900">{rec.host}</strong>
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(rec.value);
+                              onToast(`Copied ${rec.value}`);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <Copy className="w-3 h-3" />
+                            <span>Copy</span>
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(rec.value);
-                            onToast(`Copied ${rec.value}`);
-                          }}
-                          className="text-slate-400 hover:text-slate-800 cursor-pointer shrink-0"
-                          title="Copy value"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
+                        <p className="font-mono text-xs text-[#0D5771] font-bold break-all select-all">
+                          {rec.value}
+                        </p>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="space-y-2 font-mono text-xs">
-                    <div className="font-sans text-[11px] text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg flex items-start gap-2">
+                  <div className="space-y-2.5 text-xs">
+                    <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg flex items-start gap-2">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                       <span>
                         Only switch Nameservers if you do <strong>not</strong> host email on this domain — changing nameservers replaces existing MX email records.
@@ -968,21 +1256,26 @@ export function DomainAndProPanel({
                     {nameservers.map((ns, idx) => (
                       <div
                         key={ns}
-                        className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200"
+                        className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2"
                       >
-                        <span>
-                          <strong>NS {idx + 1}</strong> &nbsp;→&nbsp; <span className="text-[#0D5771]">{ns}</span>
-                        </span>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
+                            Nameserver {idx + 1}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-[#0D5771] break-all select-all">
+                            {ns}
+                          </span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(ns);
                             onToast(`Copied ${ns}`);
                           }}
-                          className="text-slate-400 hover:text-slate-800 cursor-pointer"
-                          title="Copy nameserver"
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
                         </button>
                       </div>
                     ))}
