@@ -445,4 +445,76 @@ describe('Mobile Live Preview Quick-Edit Mutations', () => {
       '© 2026 Leba Luxury Studio. All rights reserved.'
     );
   });
+
+  it('edits subpage hero fields (eyebrow, title, subtitle) and subpage section content (title, body, items) cleanly', () => {
+    const bp = createDefaultBlueprint({ name: 'Nivea Cinema' });
+    bp.pages = [
+      {
+        id: 'page-about',
+        slug: 'about',
+        title: 'About Nivea',
+        eyebrow: 'Our Story',
+        subtitle: 'Capturing timeless films across Lagos.',
+        showInNav: true,
+        sections: [
+          {
+            id: 'about-story',
+            title: 'Behind the Lens',
+            layout: 'split_feature',
+            body: 'Started with a single camera in 2019.',
+            items: [{ label: '4K Cinema', detail: 'Color graded in-house' }],
+          },
+        ],
+      },
+    ];
+
+    const titleEdit = applyMobileTextEdit(
+      bp,
+      {
+        kind: 'subpage',
+        pageSlug: 'about',
+        part: 'title',
+        label: 'Page Title',
+        value: 'About Nivea',
+        multiline: false,
+      },
+      'Meet the Filmmakers'
+    );
+    expect(titleEdit.blueprint.pages?.[0].title).toBe('Meet the Filmmakers');
+
+    const bodyEdit = applyMobileTextEdit(
+      titleEdit.blueprint,
+      {
+        kind: 'custom_section',
+        sectionId: 'about-story',
+        pageSlug: 'about',
+        part: 'body',
+        label: 'Section Story / Body',
+        value: 'Started with a single camera in 2019.',
+        multiline: true,
+      },
+      'Over 200 weddings and brand films delivered worldwide.'
+    );
+    expect(bodyEdit.blueprint.pages?.[0].sections?.[0].body).toBe(
+      'Over 200 weddings and brand films delivered worldwide.'
+    );
+
+    const itemEdit = applyMobileTextEdit(
+      bodyEdit.blueprint,
+      {
+        kind: 'custom_section',
+        sectionId: 'about-story',
+        pageSlug: 'about',
+        part: 'item_detail',
+        itemIndex: 0,
+        label: 'Item Description',
+        value: 'Color graded in-house',
+        multiline: true,
+      },
+      '— Full DaVinci Resolve cinema grading'
+    );
+    expect(itemEdit.blueprint.pages?.[0].sections?.[0].items?.[0].detail).toBe(
+      'Full DaVinci Resolve cinema grading'
+    );
+  });
 });

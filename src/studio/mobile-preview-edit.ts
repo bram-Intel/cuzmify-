@@ -116,9 +116,28 @@ export type MobileTextTarget =
       multiline: boolean;
     }
   | {
+      kind: 'subpage';
+      pageSlug: string;
+      part: 'eyebrow' | 'title' | 'subtitle';
+      label: string;
+      value: string;
+      multiline: boolean;
+    }
+  | {
       kind: 'custom_section';
       sectionId: string;
-      part: 'title' | 'eyebrow' | 'subtitle' | 'ctaText' | 'item_label' | 'item_detail' | 'html_text';
+      pageSlug?: string;
+      part:
+        | 'title'
+        | 'eyebrow'
+        | 'subtitle'
+        | 'body'
+        | 'ctaText'
+        | 'item_label'
+        | 'item_detail'
+        | 'item_tag'
+        | 'item_price'
+        | 'html_text';
       itemIndex?: number;
       originalText?: string;
       occurrenceIndex?: number;
@@ -591,7 +610,7 @@ export function findEditableMobileTextElement(
   }
 
   const container = el.closest(
-    '[data-cuzmify-slot], section[data-cuzmify-type="custom-section"], section[data-cuzmify-type="faq"], section[data-cuzmify-type="testimonials"]'
+    '[data-cuzmify-slot], section[data-cuzmify-type="subpage-hero"], section[data-cuzmify-type="custom-section"], section[data-cuzmify-type="faq"], section[data-cuzmify-type="testimonials"]'
   ) as HTMLElement | null;
   if (!container) return null;
 
@@ -708,12 +727,55 @@ export function resolveMobileTextTarget(
       };
     }
 
-    // Custom Section explicit `[data-cuzmify-field="custom-*"]` hooks
+    // Sub-page Hero explicit `[data-cuzmify-field="subpage-*"]` hooks
+    if (field === 'subpage-eyebrow' || field === 'subpage-title' || field === 'subpage-subtitle') {
+      const pageSlug =
+        fieldEl.getAttribute('data-cuzmify-page-slug') ||
+        fieldEl.closest('[data-cuzmify-page-slug]')?.getAttribute('data-cuzmify-page-slug') ||
+        '';
+      const pg = (bp.pages || []).find((p) => p.slug.toLowerCase() === pageSlug.toLowerCase());
+      if (pg) {
+        if (field === 'subpage-eyebrow') {
+          return {
+            kind: 'subpage',
+            pageSlug: pg.slug,
+            part: 'eyebrow',
+            label: `${pg.title} Eyebrow`,
+            value: pg.eyebrow || rawText,
+            multiline: false,
+          };
+        }
+        if (field === 'subpage-title') {
+          return {
+            kind: 'subpage',
+            pageSlug: pg.slug,
+            part: 'title',
+            label: 'Page Title',
+            value: pg.title || rawText,
+            multiline: false,
+          };
+        }
+        return {
+          kind: 'subpage',
+          pageSlug: pg.slug,
+          part: 'subtitle',
+          label: `${pg.title} Subtitle`,
+          value: pg.subtitle || rawText,
+          multiline: true,
+        };
+      }
+    }
+
+    // Custom Section explicit `[data-cuzmify-field="custom-*"]` hooks (works on Home AND sub-pages)
     if (field.startsWith('custom-')) {
       const secEl = fieldEl.closest('section[data-cuzmify-type="custom-section"]') as HTMLElement | null;
       const sectionId =
         secEl?.getAttribute('data-cuzmify-section-id') || secEl?.getAttribute('id') || '';
-      const sec = (bp.customSections || []).find((s) => s.id === sectionId);
+      const pageSlug =
+        secEl?.getAttribute('data-cuzmify-page-slug') ||
+        fieldEl.closest('[data-cuzmify-page-slug]')?.getAttribute('data-cuzmify-page-slug') ||
+        undefined;
+      const sec = findCustomSectionInBlueprint(bp, sectionId, pageSlug);
       if (sec) {
         const idxAttr =
           fieldEl.getAttribute('data-cuzmify-item-index') ??
@@ -724,6 +786,7 @@ export function resolveMobileTextTarget(
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'title',
             label: 'Section Heading',
             value: sec.title || rawText,
@@ -734,6 +797,7 @@ export function resolveMobileTextTarget(
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'eyebrow',
             label: 'Section Eyebrow',
             value: sec.eyebrow || rawText,
@@ -744,9 +808,21 @@ export function resolveMobileTextTarget(
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'subtitle',
             label: 'Section Subtitle',
             value: sec.subtitle || rawText,
+            multiline: true,
+          };
+        }
+        if (field === 'custom-body') {
+          return {
+            kind: 'custom_section',
+            sectionId,
+            pageSlug,
+            part: 'body',
+            label: 'Section Story / Body',
+            value: sec.body || rawText,
             multiline: true,
           };
         }
@@ -754,6 +830,7 @@ export function resolveMobileTextTarget(
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'ctaText',
             label: 'Button Label',
             value: sec.ctaText || rawText.replace(/\s*→\s*$/, '').trim(),
@@ -764,6 +841,7 @@ export function resolveMobileTextTarget(
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'item_label',
             itemIndex: itemIdx,
             label: 'Item Title',
@@ -775,11 +853,36 @@ export function resolveMobileTextTarget(
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'item_detail',
             itemIndex: itemIdx,
             label: 'Item Description',
-            value: sec.items[itemIdx].detail || rawText,
+            value: sec.items[itemIdx].detail || rawText.replace(/^—\s*/, '').trim(),
             multiline: true,
+          };
+        }
+        if (field === 'custom-item-tag' && itemIdx >= 0 && sec.items?.[itemIdx]) {
+          return {
+            kind: 'custom_section',
+            sectionId,
+            pageSlug,
+            part: 'item_tag',
+            itemIndex: itemIdx,
+            label: 'Card Badge / Tag',
+            value: sec.items[itemIdx].tag || rawText,
+            multiline: false,
+          };
+        }
+        if (field === 'custom-item-price' && itemIdx >= 0 && sec.items?.[itemIdx]) {
+          return {
+            kind: 'custom_section',
+            sectionId,
+            pageSlug,
+            part: 'item_price',
+            itemIndex: itemIdx,
+            label: 'Card Price',
+            value: sec.items[itemIdx].price || rawText,
+            multiline: false,
           };
         }
       }
@@ -951,16 +1054,19 @@ export function resolveMobileTextTarget(
     }
   }
 
-  // 3. Structured or custom-HTML section in bp.customSections
+  // 3. Structured or custom-HTML section in bp.customSections OR bp.pages[].sections
   const customSecEl = editableEl.closest('section[data-cuzmify-type="custom-section"]') as HTMLElement | null;
   if (customSecEl) {
-    const sectionId = customSecEl.getAttribute('id') || '';
-    const sec = (bp.customSections || []).find((s) => s.id === sectionId);
+    const sectionId =
+      customSecEl.getAttribute('data-cuzmify-section-id') || customSecEl.getAttribute('id') || '';
+    const pageSlug = customSecEl.getAttribute('data-cuzmify-page-slug') || undefined;
+    const sec = findCustomSectionInBlueprint(bp, sectionId, pageSlug);
     if (sec) {
       if (sec.layout === 'custom_html' && sec.html) {
         return {
           kind: 'custom_section',
           sectionId,
+          pageSlug,
           part: 'html_text',
           originalText: tappedText,
           occurrenceIndex: 0,
@@ -973,6 +1079,7 @@ export function resolveMobileTextTarget(
         return {
           kind: 'custom_section',
           sectionId,
+          pageSlug,
           part: 'title',
           label: 'Section Heading',
           value: sec.title,
@@ -983,6 +1090,7 @@ export function resolveMobileTextTarget(
         return {
           kind: 'custom_section',
           sectionId,
+          pageSlug,
           part: 'eyebrow',
           label: 'Section Eyebrow',
           value: sec.eyebrow,
@@ -993,9 +1101,21 @@ export function resolveMobileTextTarget(
         return {
           kind: 'custom_section',
           sectionId,
+          pageSlug,
           part: 'subtitle',
           label: 'Section Subtitle',
           value: sec.subtitle,
+          multiline: true,
+        };
+      }
+      if (sec.body && normalizeInlineText(sec.body) === tappedText) {
+        return {
+          kind: 'custom_section',
+          sectionId,
+          pageSlug,
+          part: 'body',
+          label: 'Section Story / Body',
+          value: sec.body,
           multiline: true,
         };
       }
@@ -1004,6 +1124,7 @@ export function resolveMobileTextTarget(
         return {
           kind: 'custom_section',
           sectionId,
+          pageSlug,
           part: 'ctaText',
           label: 'Button Label',
           value: sec.ctaText,
@@ -1012,11 +1133,13 @@ export function resolveMobileTextTarget(
       }
       const items = sec.items || [];
       const strippedCheck = tappedText.replace(/^✓\s*/, '').trim();
+      const strippedDash = tappedText.replace(/^—\s*/, '').trim();
       for (let i = 0; i < items.length; i++) {
         if (items[i].label && normalizeInlineText(items[i].label) === strippedCheck) {
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'item_label',
             itemIndex: i,
             label: 'Item Title',
@@ -1024,10 +1147,15 @@ export function resolveMobileTextTarget(
             multiline: false,
           };
         }
-        if (items[i].detail && normalizeInlineText(items[i].detail) === tappedText) {
+        if (
+          items[i].detail &&
+          (normalizeInlineText(items[i].detail || '') === tappedText ||
+            normalizeInlineText(items[i].detail || '') === strippedDash)
+        ) {
           return {
             kind: 'custom_section',
             sectionId,
+            pageSlug,
             part: 'item_detail',
             itemIndex: i,
             label: 'Item Detail',
@@ -1154,8 +1282,21 @@ export function applyMobileTextEdit(
     return { blueprint: bp, summary: `Updated ${target.label}` };
   }
 
+  if (target.kind === 'subpage') {
+    bp.pages = (bp.pages || []).map((pg) => {
+      if (pg.slug.toLowerCase() !== target.pageSlug.toLowerCase()) return pg;
+      if (target.part === 'eyebrow') return { ...pg, eyebrow: trimmed.slice(0, 60) };
+      if (target.part === 'title') return { ...pg, title: trimmed.slice(0, 120) };
+      return { ...pg, subtitle: trimmed.slice(0, 320) };
+    });
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated ${target.label}` };
+  }
+
   if (target.kind === 'custom_section') {
-    bp.customSections = (bp.customSections || []).map((sec) => {
+    const updateSec = (
+      sec: NonNullable<BusinessBlueprint['customSections']>[number]
+    ): NonNullable<BusinessBlueprint['customSections']>[number] => {
       if (sec.id !== target.sectionId) return sec;
       if (target.part === 'html_text' && sec.html && target.originalText) {
         const { html: nextHtml } = replaceTextInHtmlFragment(
@@ -1168,7 +1309,8 @@ export function applyMobileTextEdit(
       }
       if (target.part === 'title') return { ...sec, title: trimmed.slice(0, 120) };
       if (target.part === 'eyebrow') return { ...sec, eyebrow: trimmed.slice(0, 60) };
-      if (target.part === 'subtitle') return { ...sec, subtitle: trimmed.slice(0, 260) };
+      if (target.part === 'subtitle') return { ...sec, subtitle: trimmed.slice(0, 320) };
+      if (target.part === 'body') return { ...sec, body: trimmed.slice(0, 2000) };
       if (target.part === 'ctaText') return { ...sec, ctaText: trimmed.slice(0, 60) };
       if (target.part === 'item_label' && typeof target.itemIndex === 'number' && Array.isArray(sec.items)) {
         const nextItems = sec.items.map((it, idx) =>
@@ -1178,12 +1320,43 @@ export function applyMobileTextEdit(
       }
       if (target.part === 'item_detail' && typeof target.itemIndex === 'number' && Array.isArray(sec.items)) {
         const nextItems = sec.items.map((it, idx) =>
-          idx === target.itemIndex ? { ...it, detail: trimmed.slice(0, 220) } : it
+          idx === target.itemIndex ? { ...it, detail: trimmed.replace(/^—\s*/, '').slice(0, 260) } : it
+        );
+        return { ...sec, items: nextItems };
+      }
+      if (target.part === 'item_tag' && typeof target.itemIndex === 'number' && Array.isArray(sec.items)) {
+        const nextItems = sec.items.map((it, idx) =>
+          idx === target.itemIndex ? { ...it, tag: trimmed.slice(0, 40) } : it
+        );
+        return { ...sec, items: nextItems };
+      }
+      if (target.part === 'item_price' && typeof target.itemIndex === 'number' && Array.isArray(sec.items)) {
+        const nextItems = sec.items.map((it, idx) =>
+          idx === target.itemIndex ? { ...it, price: trimmed.slice(0, 40) } : it
         );
         return { ...sec, items: nextItems };
       }
       return sec;
-    });
+    };
+
+    let updatedInSubPage = false;
+    if (Array.isArray(bp.pages) && bp.pages.length > 0) {
+      bp.pages = bp.pages.map((pg) => {
+        if (target.pageSlug && pg.slug.toLowerCase() !== target.pageSlug.toLowerCase()) return pg;
+        const hasMatch = (pg.sections || []).some((s) => s.id === target.sectionId);
+        if (!hasMatch) return pg;
+        updatedInSubPage = true;
+        return {
+          ...pg,
+          sections: (pg.sections || []).map(updateSec),
+        };
+      });
+    }
+
+    if (!updatedInSubPage) {
+      bp.customSections = (bp.customSections || []).map(updateSec);
+    }
+
     bp.updatedAt = new Date().toISOString();
     return { blueprint: bp, summary: `Updated ${target.label}` };
   }

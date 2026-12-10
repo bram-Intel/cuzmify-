@@ -142,6 +142,8 @@ export function BlueprintSiteRenderer({
               <div className={tokens.containerClass} style={{ maxWidth: 920 }}>
                 {matchedSubPage.eyebrow ? (
                   <span
+                    data-cuzmify-field="subpage-eyebrow"
+                    data-cuzmify-page-slug={matchedSubPage.slug}
                     style={{
                       fontSize: 11,
                       letterSpacing: '0.18em',
@@ -156,7 +158,8 @@ export function BlueprintSiteRenderer({
                   </span>
                 ) : null}
                 <h1
-                  data-cuzmify-field="headline"
+                  data-cuzmify-field="subpage-title"
+                  data-cuzmify-page-slug={matchedSubPage.slug}
                   className={tokens.headingClass}
                   style={{
                     fontSize: 'clamp(2rem, 4.5vw, 3.2rem)',
@@ -169,6 +172,8 @@ export function BlueprintSiteRenderer({
                 </h1>
                 {matchedSubPage.subtitle ? (
                   <p
+                    data-cuzmify-field="subpage-subtitle"
+                    data-cuzmify-page-slug={matchedSubPage.slug}
                     style={{
                       fontSize: 16,
                       lineHeight: 1.65,

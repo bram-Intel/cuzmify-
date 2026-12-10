@@ -664,6 +664,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
             <SectionHeader sec={sec} ctx={ctx} />
             {sec.body ? (
               <p
+                data-cuzmify-field="custom-body"
                 style={{
                   fontSize: 15,
                   lineHeight: 1.75,
@@ -875,6 +876,8 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
                       {it.tag ? (
                         <span
+                          data-cuzmify-field="custom-item-tag"
+                          data-cuzmify-item-index={idx}
                           style={{
                             fontSize: 10,
                             fontWeight: 700,
@@ -887,7 +890,13 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                         </span>
                       ) : <span />}
                       {it.price ? (
-                        <span style={{ fontSize: 13, fontWeight: 800, color: tokens.inkVar }}>{it.price}</span>
+                        <span
+                          data-cuzmify-field="custom-item-price"
+                          data-cuzmify-item-index={idx}
+                          style={{ fontSize: 13, fontWeight: 800, color: tokens.inkVar }}
+                        >
+                          {it.price}
+                        </span>
                       ) : null}
                     </div>
                   ) : null}
@@ -958,6 +967,7 @@ export function CustomSectionList({
             data-cuzmify-type="custom-section"
             data-cuzmify-layout={sec.layout}
             data-cuzmify-section-id={sec.id}
+            data-cuzmify-page-slug={ctx.activePageSlug || undefined}
             style={{
               padding: isSlimRibbon ? '10px 0' : '48px 0',
               borderTop: `1px solid ${tokens.borderVar}`,
