@@ -79,6 +79,7 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
       service.removeSectionByDescriptor({
         sectionKey: sec.sectionKey,
         customSectionId: sec.customSectionId,
+        slotId: sec.slotId,
       });
       flash(`Removed "${sec.label}"`);
     },

@@ -7,7 +7,7 @@
  * and `+ Insert Section` blocks.
  */
 
-import type { BusinessBlueprint } from '@/core/blueprint-schema';
+import type { BlueprintSlotId, BusinessBlueprint } from '@/core/blueprint-schema';
 import {
   getActiveSlotInjections,
   resolveBlueprintLogoUrl,
@@ -27,19 +27,21 @@ export const CANONICAL_BODY_ORDER = [
 ] as const;
 
 export interface CanonicalSectionItem {
-  /** Stable unique identifier (e.g. 'navbar', 'hero', 'custom:sec-123', 'footer') */
+  /** Stable unique identifier (e.g. 'navbar', 'hero', 'custom:sec-123', 'slot:services_below', 'footer') */
   key: string;
   /** Blueprint section key used for sectionVisibility & sectionOrder */
   sectionKey: string;
   /** Specific custom section ID when sectionKey === 'custom' */
   customSectionId?: string;
+  /** Specific slot ID when sectionKey === 'slot' (e.g. 'services_below', 'hero_below', 'top_bar') */
+  slotId?: BlueprintSlotId;
   /** DOM id / selector hint for focusing on Desktop canvas */
   domId?: string;
   /** Human-friendly label shown identically on Desktop & Mobile */
   label: string;
   /** Compact category badge */
   badge: string;
-  /** True for reorderable body sections (navbar & footer stay pinned top/bottom) */
+  /** True for reorderable body sections (navbar, footer & anchored slots stay pinned) */
   reorderable: boolean;
 }
 
@@ -243,15 +245,72 @@ const BUILTIN_META: Record<string, { label: string; badge: string; domId: string
   booking: { label: 'WhatsApp Booking', badge: 'Lead', domId: 'booking' },
 };
 
+const SLOT_SECTION_FALLBACK_LABELS: Partial<Record<BlueprintSlotId, string>> = {
+  top_bar: 'Top Announcement Bar',
+  hero_above: 'Above Hero Block',
+  hero_below: 'Below Hero Block',
+  services_above: 'Above Services Block',
+  services_below: 'After Services Block',
+  booking_above: 'Above Booking Block',
+  booking_below: 'Below Booking Block',
+};
+
+const SECTION_ANCHORED_SLOTS: Record<string, [BlueprintSlotId, BlueprintSlotId]> = {
+  hero: ['hero_above', 'hero_below'],
+  services: ['services_above', 'services_below'],
+  booking: ['booking_above', 'booking_below'],
+};
+
+/** Derives a clean, readable label for an AI-injected slot section from its first heading/text. */
+export function buildSlotSectionLabel(slotId: BlueprintSlotId, rawHtml?: string): string {
+  const fallback = SLOT_SECTION_FALLBACK_LABELS[slotId] || `${slotId.replace(/_/g, ' ')} Block`;
+  if (!rawHtml) return fallback;
+  const headingMatch = rawHtml.match(/<(?:h[1-4]|b|strong)\b[^>]*>([\s\S]*?)<\/(?:h[1-4]|b|strong)>/i);
+  const candidate = (headingMatch?.[1] || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\{\{[^}]+\}\}/g, '')
+    .replace(/&(?:amp|mdash|ndash|nbsp|quot|#39);/gi, (ent) => {
+      const e = ent.toLowerCase();
+      if (e === '&amp;') return '&';
+      if (e === '&mdash;') return '—';
+      if (e === '&ndash;') return '–';
+      return ' ';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (candidate && candidate.length >= 2 && candidate.length <= 36) {
+    return candidate;
+  }
+  return fallback;
+}
+
 /**
- * Mirrors `renderTemplateEngine()` visibility & ordering rules 1-to-1 so Desktop
- * and Mobile Page Sections always show the exact same sections and titles.
+ * Mirrors `renderTemplateEngine()` & `BlueprintSiteRenderer` visibility & ordering rules 1-to-1 so Desktop
+ * and Mobile Page Sections always show the exact same sections, custom blocks, and active slot blocks.
  */
 export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefined): CanonicalSectionItem[] {
   if (!bp) return [];
   const tplId = resolveTemplateEngineId(bp.templateId);
   const vis = bp.sectionVisibility || {};
+  const activeInj = getActiveSlotInjections(tplId, bp);
   const result: CanonicalSectionItem[] = [];
+
+  const pushSlotIfPresent = (slotId: BlueprintSlotId, badge = 'Block') => {
+    const html = activeInj?.[slotId];
+    if (typeof html !== 'string' || !html.trim()) return;
+    result.push({
+      key: `slot:${slotId}`,
+      sectionKey: 'slot',
+      slotId,
+      domId: `slot:${slotId}`,
+      label: buildSlotSectionLabel(slotId, html),
+      badge,
+      reorderable: false,
+    });
+  };
+
+  // 0. Optional Top Announcement Bar slot
+  pushSlotIfPresent('top_bar', 'Banner');
 
   // 1. Top pinned Navbar
   if (vis.navbar !== false) {
@@ -284,8 +343,8 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
     if (vis[key] === false) continue;
 
     if (key === 'custom') {
-      const customList = (bp.customSections || []).filter((s) => Boolean(s?.title?.trim() || s?.html?.trim()));
-      for (const sec of customList.slice(0, 8)) {
+      const customList = (bp.customSections || []).filter((s) => Boolean(s?.title?.trim() || s?.html?.trim() || s?.body?.trim()));
+      for (const sec of customList.slice(0, 12)) {
         result.push({
           key: `custom:${sec.id}`,
           sectionKey: 'custom',
@@ -312,28 +371,35 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
       continue;
     }
 
-    if (key === 'services' && (bp.modules?.services?.items?.length || 0) === 0) continue;
-    if (key === 'products' && (bp.modules?.products?.items?.length || 0) === 0) continue;
-    if (key === 'portfolio' && (bp.mediaVault?.length || 0) === 0) continue;
-    if (key === 'testimonials' && (bp.testimonials?.length || 0) === 0) continue;
-    if (key === 'faq' && (bp.faqs?.length || 0) === 0) continue;
+    const slotPair = SECTION_ANCHORED_SLOTS[key];
+    if (slotPair) pushSlotIfPresent(slotPair[0], 'Custom');
 
-    const meta = BUILTIN_META[key];
-    if (meta) {
-      result.push({
-        key,
-        sectionKey: key,
-        domId: meta.domId,
-        label: meta.label,
-        badge: meta.badge,
-        reorderable: true,
-      });
+    const skipEmpty =
+      (key === 'services' && (bp.modules?.services?.items?.length || 0) === 0) ||
+      (key === 'products' && (bp.modules?.products?.items?.length || 0) === 0) ||
+      (key === 'portfolio' && (bp.mediaVault?.length || 0) === 0) ||
+      (key === 'testimonials' && (bp.testimonials?.length || 0) === 0) ||
+      (key === 'faq' && (bp.faqs?.length || 0) === 0);
+
+    if (!skipEmpty) {
+      const meta = BUILTIN_META[key];
+      if (meta) {
+        result.push({
+          key,
+          sectionKey: key,
+          domId: meta.domId,
+          label: meta.label,
+          badge: meta.badge,
+          reorderable: true,
+        });
+      }
     }
+
+    if (slotPair) pushSlotIfPresent(slotPair[1], 'Custom');
   }
 
   // 3. Bottom pinned Footer (matches applyTemplateSlotInjections footer visibility)
   if (vis.footer !== false) {
-    const activeInj = getActiveSlotInjections(tplId, bp);
     const hasCustomFooter = Boolean(activeInj?.footer?.trim());
     const hasSocials = Object.keys(resolveBlueprintSocialMap(bp)).length > 0;
     const hasEmail = Boolean(bp.profile?.email?.trim());

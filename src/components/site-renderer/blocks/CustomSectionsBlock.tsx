@@ -134,10 +134,12 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
   social_bar: (sec, ctx) => {
     const { blueprint, tokens } = ctx;
-    const rawItems = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim() || i.url?.trim()));
+    const rawItems = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim() || item.url?.trim()));
     const socials =
       rawItems.length > 0
-        ? rawItems.map((item) => {
+        ? rawItems.map(({ item, rawIdx }) => {
             const platform = item.icon || item.label || 'website';
             const resolved = resolveBlueprintSocialUrl(blueprint, platform, item.url || item.detail);
             return {
@@ -145,9 +147,10 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
               label: item.label || getSocialPlatformLabel(platform),
               href: resolved.href,
               isConfigured: resolved.isConfigured,
+              rawIdx,
             };
           })
-        : resolveProfileSocialLinks(blueprint).map((s) => ({ ...s, isConfigured: true }));
+        : resolveProfileSocialLinks(blueprint).map((s) => ({ ...s, isConfigured: true, rawIdx: -1 }));
 
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
@@ -174,7 +177,12 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                 style={{ background: tokens.surfaceVar, borderColor: tokens.borderVar }}
               >
                 <span dangerouslySetInnerHTML={{ __html: iconSvg }} />
-                <span>{s.label}</span>
+                <span
+                  data-cuzmify-field={s.rawIdx >= 0 ? 'custom-item-label' : undefined}
+                  data-cuzmify-item-index={s.rawIdx >= 0 ? s.rawIdx : undefined}
+                >
+                  {s.label}
+                </span>
               </a>
             );
           })}
@@ -264,24 +272,26 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
   stats_strip: (sec, ctx) => {
     const { tokens } = ctx;
-    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    const items = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()));
     return (
       <div>
         <SectionHeader sec={sec} ctx={ctx} />
         <div className="cz-stats-grid">
-          {items.map((it, idx) => {
+          {items.map(({ item: it, rawIdx }) => {
             const iconSvg = it.icon ? renderCzIcon(it.icon, { size: 18, color: tokens.accentVar }) : '';
             return (
               <div
-                key={`${it.label}-${idx}`}
+                key={`${it.label}-${rawIdx}`}
                 className="cz-stat-card"
-                data-cuzmify-item-index={idx}
+                data-cuzmify-item-index={rawIdx}
                 style={{ border: `1px solid ${tokens.borderVar}`, background: tokens.surfaceVar }}
               >
                 {iconSvg ? <div dangerouslySetInnerHTML={{ __html: iconSvg }} /> : null}
                 <strong
                   data-cuzmify-field="custom-item-label"
-                  data-cuzmify-item-index={idx}
+                  data-cuzmify-item-index={rawIdx}
                   className={tokens.headingClass}
                   style={{ fontSize: 'clamp(1.5rem,3vw,2.1rem)', fontWeight: 800, lineHeight: 1.1, color: tokens.accentVar }}
                 >
@@ -290,7 +300,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                 {it.detail ? (
                   <span
                     data-cuzmify-field="custom-item-detail"
-                    data-cuzmify-item-index={idx}
+                    data-cuzmify-item-index={rawIdx}
                     style={{ fontSize: 13, color: tokens.mutedVar, lineHeight: 1.45 }}
                   >
                     {it.detail}
@@ -307,12 +317,14 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
   tabs: (sec, ctx) => {
     const { tokens } = ctx;
     const items = (sec.items || [])
-      .filter((i) => Boolean(i.label?.trim() || i.detail?.trim()))
-      .map((it, idx) => ({
-        id: `${sec.id}-tab-${idx}`,
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()))
+      .map(({ item: it, rawIdx }) => ({
+        id: `${sec.id}-tab-${rawIdx}`,
         label: it.label,
         detail: it.detail,
         iconSvg: it.icon ? renderCzIcon(it.icon, { size: 15 }) : undefined,
+        rawIndex: rawIdx,
       }));
     return (
       <div>
@@ -330,18 +342,26 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
   ticker_strip: (sec, ctx) => {
     const { tokens } = ctx;
-    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim()));
-    const labels = items.length > 0 ? items.map((i) => i.label) : [sec.title];
+    const items = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim()));
+    const labels =
+      items.length > 0
+        ? items.map(({ item, rawIdx }) => ({ label: item.label, rawIdx }))
+        : [{ label: sec.title, rawIdx: -1 }];
     return (
       <div className="cz-ticker-strip" style={{ color: tokens.accentVar }}>
-        {labels.map((lbl, idx) => (
+        {labels.map(({ label: lbl, rawIdx }, idx) => (
           <React.Fragment key={`${lbl}-${idx}`}>
             {idx > 0 ? (
               <span className="cz-ticker-sep" aria-hidden="true">
                 ·
               </span>
             ) : null}
-            <span data-cuzmify-field="custom-item-label" data-cuzmify-item-index={idx}>
+            <span
+              data-cuzmify-field={rawIdx >= 0 ? 'custom-item-label' : 'custom-title'}
+              data-cuzmify-item-index={rawIdx >= 0 ? rawIdx : undefined}
+            >
               {lbl}
             </span>
           </React.Fragment>
@@ -352,24 +372,26 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
   process_steps: (sec, ctx) => {
     const { tokens } = ctx;
-    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    const items = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()));
     return (
       <div>
         <SectionHeader sec={sec} ctx={ctx} />
         <div className="cz-process-grid">
-          {items.map((it, idx) => (
+          {items.map(({ item: it, rawIdx }, displayIdx) => (
             <div
-              key={`${it.label}-${idx}`}
+              key={`${it.label}-${rawIdx}`}
               className="cz-process-step"
-              data-cuzmify-item-index={idx}
+              data-cuzmify-item-index={rawIdx}
               style={{ border: `1px solid ${tokens.borderVar}`, background: tokens.surfaceVar }}
             >
               <span className="cz-process-num" style={{ color: tokens.accentVar }}>
-                {String(idx + 1).padStart(2, '0')}
+                {String(displayIdx + 1).padStart(2, '0')}
               </span>
               <h3
                 data-cuzmify-field="custom-item-label"
-                data-cuzmify-item-index={idx}
+                data-cuzmify-item-index={rawIdx}
                 className={tokens.headingClass}
                 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}
               >
@@ -378,7 +400,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
               {it.detail ? (
                 <p
                   data-cuzmify-field="custom-item-detail"
-                  data-cuzmify-item-index={idx}
+                  data-cuzmify-item-index={rawIdx}
                   style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: tokens.mutedVar }}
                 >
                   {it.detail}
@@ -545,20 +567,22 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
   checklist: (sec, ctx) => {
     const { tokens } = ctx;
-    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    const items = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()));
     return (
       <div style={{ maxWidth: 780, margin: '0 auto' }}>
         <SectionHeader sec={sec} ctx={ctx} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {items.map((it, idx) => {
+          {items.map(({ item: it, rawIdx }) => {
             const iconSvg = renderCzIcon(it.icon || (sec.layout === 'hours_info' ? 'clock' : 'check-circle'), {
               size: 15,
               color: tokens.accentVar,
             });
             return (
               <div
-                key={`${it.label}-${idx}`}
-                data-cuzmify-item-index={idx}
+                key={`${it.label}-${rawIdx}`}
+                data-cuzmify-item-index={rawIdx}
                 style={{
                   padding: '14px 18px',
                   borderRadius: 14,
@@ -572,17 +596,17 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                 }}
               >
                 <strong
-                  data-cuzmify-field="custom-item-label"
-                  data-cuzmify-item-index={idx}
                   style={{ fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 8 }}
                 >
                   <span dangerouslySetInnerHTML={{ __html: iconSvg }} />
-                  <span>{it.label}</span>
+                  <span data-cuzmify-field="custom-item-label" data-cuzmify-item-index={rawIdx}>
+                    {it.label}
+                  </span>
                 </strong>
                 {it.detail ? (
                   <span
                     data-cuzmify-field="custom-item-detail"
-                    data-cuzmify-item-index={idx}
+                    data-cuzmify-item-index={rawIdx}
                     style={{ fontSize: 13, color: tokens.mutedVar }}
                   >
                     {it.detail}
@@ -600,7 +624,9 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
     const { tokens, studioEditable, activePageSlug } = ctx;
     const mediaUrl = (sec.imageUrl || '').trim();
     const isVideo = mediaUrl ? isVideoMediaUrl(mediaUrl) : false;
-    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    const items = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()));
     const mediaRight = sec.mediaSide === 'right';
 
     return (
@@ -691,26 +717,26 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                 width: '100%',
               }}
             >
-              {items.map((it, idx) => {
+              {items.map(({ item: it, rawIdx }) => {
                 const iconSvg = renderCzIcon(it.icon || 'check-circle', {
                   size: 15,
                   color: tokens.accentVar,
                 });
                 return (
                   <li
-                    key={`${it.label}-${idx}`}
-                    data-cuzmify-item-index={idx}
+                    key={`${it.label}-${rawIdx}`}
+                    data-cuzmify-item-index={rawIdx}
                     style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 14, lineHeight: 1.5 }}
                   >
                     <span style={{ marginTop: 2 }} dangerouslySetInnerHTML={{ __html: iconSvg }} />
                     <span>
-                      <strong data-cuzmify-field="custom-item-label" data-cuzmify-item-index={idx}>
+                      <strong data-cuzmify-field="custom-item-label" data-cuzmify-item-index={rawIdx}>
                         {it.label}
                       </strong>
                       {it.detail ? (
                         <span
                           data-cuzmify-field="custom-item-detail"
-                          data-cuzmify-item-index={idx}
+                          data-cuzmify-item-index={rawIdx}
                           style={{ color: tokens.mutedVar }}
                         >
                           {' '}
@@ -824,12 +850,14 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
 
   cards: (sec, ctx) => {
     const { tokens } = ctx;
-    const items = (sec.items || []).filter((i) => Boolean(i.label?.trim() || i.detail?.trim()));
+    const items = (sec.items || [])
+      .map((item, rawIdx) => ({ item, rawIdx }))
+      .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim()));
     return (
       <div>
         <SectionHeader sec={sec} ctx={ctx} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 16 }}>
-          {items.map((it, idx) => {
+          {items.map(({ item: it, rawIdx }) => {
             const iconSvg = it.icon ? renderCzIcon(it.icon, { size: 18, color: tokens.accentVar }) : '';
             const safeUrl =
               it.url && (/^https?:\/\//i.test(it.url) || it.url.startsWith('/') || it.url.startsWith('#'))
@@ -837,8 +865,8 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                 : '';
             return (
               <div
-                key={`${it.label}-${idx}`}
-                data-cuzmify-item-index={idx}
+                key={`${it.label}-${rawIdx}`}
+                data-cuzmify-item-index={rawIdx}
                 style={{
                   padding: it.imageUrl ? 0 : 20,
                   borderRadius: 16,
@@ -856,7 +884,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                     loading="lazy"
                     data-cuzmify-img-role="custom_card_image"
                     data-cuzmify-section-id={sec.id}
-                    data-cuzmify-item-index={idx}
+                    data-cuzmify-item-index={rawIdx}
                     data-cuzmify-page-slug={ctx.activePageSlug || ''}
                     data-cuzmify-media-kind="image"
                     style={{
@@ -877,7 +905,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                       {it.tag ? (
                         <span
                           data-cuzmify-field="custom-item-tag"
-                          data-cuzmify-item-index={idx}
+                          data-cuzmify-item-index={rawIdx}
                           style={{
                             fontSize: 10,
                             fontWeight: 700,
@@ -892,7 +920,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                       {it.price ? (
                         <span
                           data-cuzmify-field="custom-item-price"
-                          data-cuzmify-item-index={idx}
+                          data-cuzmify-item-index={rawIdx}
                           style={{ fontSize: 13, fontWeight: 800, color: tokens.inkVar }}
                         >
                           {it.price}
@@ -902,7 +930,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                   ) : null}
                   <h3
                     data-cuzmify-field="custom-item-label"
-                    data-cuzmify-item-index={idx}
+                    data-cuzmify-item-index={rawIdx}
                     style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: tokens.accentVar }}
                   >
                     {it.label}
@@ -910,7 +938,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                   {it.detail ? (
                     <p
                       data-cuzmify-field="custom-item-detail"
-                      data-cuzmify-item-index={idx}
+                      data-cuzmify-item-index={rawIdx}
                       style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: tokens.mutedVar }}
                     >
                       {it.detail}

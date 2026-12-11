@@ -10,6 +10,12 @@ import {
   resolveAssetMediaKind,
   type MediaKind,
 } from '@/core/media-utils';
+import {
+  applyTextEditToHtml,
+  getTextOccurrenceIndex,
+  getVisibleText,
+  pickTextElementAtPoint,
+} from './html-text-edit';
 
 export type BlueprintCopyKey = Extract<keyof NonNullable<BusinessBlueprint['customCopy']>, string>;
 
@@ -17,6 +23,7 @@ export interface MobileImageTarget {
   role:
     | 'hero'
     | 'service'
+    | 'product'
     | 'gallery'
     | 'before_after_before'
     | 'before_after_after'
@@ -27,6 +34,7 @@ export interface MobileImageTarget {
   currentSrc: string;
   mediaKind?: MediaKind;
   serviceId?: string;
+  productId?: string;
   assetId?: string;
   customSectionId?: string;
   pageSlug?: string;
@@ -78,7 +86,7 @@ export function resolveBeforeAfterImageTarget(
 export type MobileTextTarget =
   | {
       kind: 'profile';
-      key: 'name';
+      key: 'name' | 'email';
       label: string;
       value: string;
       multiline: false;
@@ -101,6 +109,21 @@ export type MobileTextTarget =
   | {
       kind: 'service_price';
       serviceId: string;
+      label: string;
+      value: string;
+      multiline: false;
+    }
+  | {
+      kind: 'product';
+      productId: string;
+      field: 'name' | 'description';
+      label: string;
+      value: string;
+      multiline: boolean;
+    }
+  | {
+      kind: 'product_price';
+      productId: string;
       label: string;
       value: string;
       multiline: false;
@@ -183,6 +206,8 @@ const COPY_FIELD_META: Record<
   'submit-button-text': { key: 'submitButtonText', label: 'Submit Button Text', multiline: false },
   'testimonials-heading': { key: 'testimonialsHeading', label: 'Testimonials Heading', multiline: false },
   'faq-heading': { key: 'faqHeading', label: 'FAQ Heading', multiline: false },
+  'products-eyebrow': { key: 'productsEyebrow', label: 'Products Eyebrow', multiline: false },
+  'products-heading': { key: 'productsHeading', label: 'Products Heading', multiline: false },
 };
 
 /**
@@ -272,6 +297,17 @@ export function resolveMobileImageTarget(
   const mediaKind: MediaKind =
     explicitKind === 'video' || tagName === 'video' || isVideoMediaUrl(currentSrc) ? 'video' : 'image';
 
+  if (roleAttr === 'product' || (targetAttr && mediaEl.closest('[data-cuzmify-type="products"]'))) {
+    const prd = (bp.modules?.products?.items || []).find((p) => p.id === targetAttr);
+    return {
+      role: 'product',
+      productId: targetAttr,
+      label: prd ? `${prd.name} Photo` : 'Product Photo',
+      currentSrc,
+      mediaKind: 'image',
+    };
+  }
+
   if (roleAttr === 'service' || (targetAttr && mediaEl.closest('[data-cuzmify-type="services"]'))) {
     const srv = bp.modules.services.items.find((s) => s.id === targetAttr);
     return {
@@ -320,6 +356,14 @@ export function applyMobileImageReplacement(
   const pickedKind = resolveAssetMediaKind(pickedAsset);
   const nextUrl = getAssetRenderSource(pickedAsset);
   const kindNoun = pickedKind === 'video' ? 'video' : 'photo';
+
+  if (target.role === 'product' && target.productId) {
+    bp.modules.products.items = (bp.modules.products.items || []).map((prd) =>
+      prd.id === target.productId ? { ...prd, imageUrl: nextUrl } : prd
+    );
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated product ${kindNoun}` };
+  }
 
   if (target.role === 'service' && target.serviceId) {
     bp.modules.services.items = bp.modules.services.items.map((srv) =>
@@ -448,6 +492,7 @@ const INLINE_PHRASING_TAGS = new Set([
   'P',
   'SPAN',
   'A',
+  'BUTTON',
   'LI',
   'STRONG',
   'B',
@@ -456,8 +501,38 @@ const INLINE_PHRASING_TAGS = new Set([
   'SMALL',
   'LABEL',
   'BLOCKQUOTE',
+  'FIGCAPTION',
+  'CAPTION',
+  'DT',
+  'DD',
+  'TD',
+  'TH',
+  'CITE',
+  'MARK',
+  'Q',
+  'TIME',
   'FOOTER',
 ]);
+
+const INLINE_CHILD_ONLY_TAGS = new Set([
+  'SPAN',
+  'STRONG',
+  'B',
+  'EM',
+  'I',
+  'SMALL',
+  'MARK',
+  'U',
+  'SUB',
+  'SUP',
+  'A',
+  'CODE',
+  'ABBR',
+  'TIME',
+]);
+
+const BLOCK_DESCENDANT_SELECTOR =
+  'div, section, article, aside, main, ul, ol, li, table, form, header, nav, footer, h1, h2, h3, h4, h5, h6, p, blockquote, figure';
 
 const NON_TEXT_TAGS = new Set([
   'IMG',
@@ -527,6 +602,8 @@ function decodeHtmlEntities(raw: string): string {
 
 /**
  * Replaces a targeted visible text string inside an HTML fragment without touching tag names or attributes.
+ * Prefers DOM-accurate minimal-diff patching (preserving inline `<strong>`, `<span>`, `<br>`, and `{{icon:...}}` tokens),
+ * with a pure-string fallback for non-DOM Node test environments.
  */
 export function replaceTextInHtmlFragment(
   rawHtml: string,
@@ -536,9 +613,16 @@ export function replaceTextInHtmlFragment(
 ): { html: string; replaced: boolean } {
   const targetNorm = normalizeInlineText(originalText);
   if (!rawHtml || !targetNorm) return { html: rawHtml, replaced: false };
+
+  // DOM-first path (browser & happy-dom): preserves inline formatting, entities, <br>, and template tokens
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const domResult = applyTextEditToHtml(rawHtml, originalText, nextText, occurrenceIndex);
+    if (domResult.replaced) return domResult;
+  }
+
   const escapedNext = escapeHtmlBasic(nextText);
 
-  // Pass 1: exact text-node match between HTML tags (never touches attributes inside <...>)
+  // Pass 1 (Node fallback): exact text-node match between HTML tags (never touches attributes inside <...>)
   const tokens = rawHtml.split(/(<[^>]+>)/g);
   let seen = 0;
   for (let i = 0; i < tokens.length; i += 2) {
@@ -554,14 +638,17 @@ export function replaceTextInHtmlFragment(
     }
   }
 
-  // Pass 2: phrasing element match when inline tags (e.g. <strong>, <span>) split a single sentence
+  // Pass 2 (Node fallback): phrasing element match when inline tags (e.g. <strong>, <span>, <br>) split a sentence
   let elemSeen = 0;
   let elemReplaced = false;
-  const phrasingRe = /<(h[1-6]|p|span|a|li|small|strong|em|b|i|blockquote|div)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
+  const phrasingRe =
+    /<(h[1-6]|p|span|a|button|li|small|strong|em|b|i|blockquote|figcaption|dt|dd|td|th|div)\b([^>]*)>([\s\S]*?)<\/\1>/gi;
   const nextHtml = rawHtml.replace(phrasingRe, (full, tag: string, attrs: string, inner: string) => {
     if (elemReplaced) return full;
     if (/<(?:div|section|ul|ol|table|form|nav|header|footer)\b/i.test(inner)) return full;
-    const stripped = normalizeInlineText(decodeHtmlEntities(inner.replace(/<[^>]+>/g, '')));
+    const stripped = normalizeInlineText(
+      decodeHtmlEntities(inner.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ''))
+    );
     if (stripped === targetNorm) {
       if (elemSeen === occurrenceIndex) {
         elemReplaced = true;
@@ -575,10 +662,19 @@ export function replaceTextInHtmlFragment(
   return { html: nextHtml, replaced: elemReplaced };
 }
 
+function readNodeVisibleText(node: HTMLElement): string {
+  if (typeof document !== 'undefined' && typeof node.childNodes !== 'undefined') {
+    const vis = getVisibleText(node);
+    if (vis) return vis;
+  }
+  return normalizeInlineText(node.textContent || '');
+}
+
 /**
- * Finds the nearest inline-editable text element on Mobile Studio, supporting standard
+ * Finds the nearest inline-editable text element on Desktop or Mobile Studio, supporting standard
  * `[data-cuzmify-field]` elements, FAQs, Testimonials, Custom Sections, and AI-injected slots
- * (`[data-cuzmify-slot="footer"]`, etc.), including slight thumb-padding misses on wrapper cards.
+ * (`[data-cuzmify-slot="services_below"]`, `footer`, `hero_below`, etc.), including slight
+ * padding misses on wrapper cards and mixed inline-tag elements (`<span>01</span> — ENQUIRE`).
  */
 export function findEditableMobileTextElement(
   el: HTMLElement | null,
@@ -588,9 +684,9 @@ export function findEditableMobileTextElement(
   const fieldEl = el.closest('[data-cuzmify-field]') as HTMLElement | null;
   if (fieldEl) return fieldEl;
 
-  // If thumb landed on card/row padding right next to `[data-cuzmify-field]` children, snap to nearest child
+  // If tap/double-click landed on card/row padding right next to `[data-cuzmify-field]` children, snap to nearest child
   const childFields = Array.from(el.querySelectorAll('[data-cuzmify-field]')) as HTMLElement[];
-  if (childFields.length > 0 && childFields.length <= 4) {
+  if (childFields.length > 0 && childFields.length <= 6) {
     if (childFields.length === 1) return childFields[0];
     if (point && typeof childFields[0].getBoundingClientRect === 'function') {
       let best: HTMLElement | null = null;
@@ -605,7 +701,7 @@ export function findEditableMobileTextElement(
           best = cand;
         }
       }
-      if (best && bestDist <= 40) return best;
+      if (best && bestDist <= 48) return best;
     }
   }
 
@@ -617,31 +713,64 @@ export function findEditableMobileTextElement(
   const isLeafEditableNode = (node: HTMLElement): boolean => {
     const tag = node.tagName?.toUpperCase() || '';
     if (NON_TEXT_TAGS.has(tag)) return false;
-    const text = normalizeInlineText(node.textContent || '');
-    if (text.length === 0 || text.length > 420) return false;
-    const hasBlockDescendants = Boolean(
-      node.querySelector('div, section, ul, ol, table, form, header, nav, footer, h1, h2, h3, h4, p')
+    const text = readNodeVisibleText(node);
+    if (text.length === 0 || text.length > 520) return false;
+    const hasBlockDescendants = Boolean(node.querySelector(BLOCK_DESCENDANT_SELECTOR));
+    if (hasBlockDescendants) return false;
+    if (node.children.length === 0) return true;
+    if (INLINE_PHRASING_TAGS.has(tag)) return true;
+    // Allow <div> / <header> / <figure> that directly hold text + inline tags / <br> / <svg> (e.g. `<div class="kicker"><span>01</span> — Enquire</div>`)
+    const hasDirectText = Array.from(node.childNodes || []).some(
+      (n) => n.nodeType === 3 && normalizeInlineText(n.textContent || '').length > 0
     );
-    return node.children.length === 0 || (INLINE_PHRASING_TAGS.has(tag) && !hasBlockDescendants);
+    return hasDirectText;
+  };
+
+  /**
+   * If user clicked an inline child (`<span>01</span>`, `<strong>filmmaker's</strong>`) whose parent
+   * is itself a clean phrasing/text container with sibling text, edit the whole sentence/kicker together.
+   */
+  const promoteInlineFragment = (leaf: HTMLElement): HTMLElement => {
+    let curr = leaf;
+    while (curr.parentElement && curr.parentElement !== container && container.contains(curr.parentElement)) {
+      const tag = curr.tagName?.toUpperCase() || '';
+      if (!INLINE_CHILD_ONLY_TAGS.has(tag)) break;
+      const parent = curr.parentElement;
+      if (parent.hasAttribute('data-cuzmify-slot') || parent.hasAttribute('data-cuzmify-type')) break;
+      if (!isLeafEditableNode(parent)) break;
+      const parentHasOtherText = readNodeVisibleText(parent) !== readNodeVisibleText(curr);
+      if (!parentHasOtherText) break;
+      curr = parent;
+    }
+    return curr;
   };
 
   let curr: HTMLElement | null = el;
   while (curr && container.contains(curr)) {
     const tag = curr.tagName?.toUpperCase() || '';
     if (NON_TEXT_TAGS.has(tag)) return null;
-    if (isLeafEditableNode(curr)) return curr;
+    if (isLeafEditableNode(curr)) return promoteInlineFragment(curr);
 
-    // If user tapped a compact wrapper div (e.g. `.cz-ea-footer-cta-wrap`, `.cz-ea-footer-bottom`, or card wrapper),
-    // pick its single editable child or closest editable child within 36px of the tap coordinate.
+    // Try geometric hit-test first when pointer coordinates are available (handles padding & overlaid children cleanly)
+    if (point && typeof curr.getBoundingClientRect === 'function') {
+      const picked = pickTextElementAtPoint(curr, point, 16);
+      if (picked && container.contains(picked) && isLeafEditableNode(picked)) {
+        return promoteInlineFragment(picked);
+      }
+    }
+
+    // If user tapped a compact wrapper div (e.g. `.cz-process > div`, footer wrap, or card wrapper),
+    // pick its single editable child or closest editable child within 48px of the tap/click coordinate.
     const leafDescendants = (Array.from(curr.querySelectorAll('*')) as HTMLElement[]).filter(isLeafEditableNode);
     if (leafDescendants.length === 1) {
-      return leafDescendants[0];
+      return promoteInlineFragment(leafDescendants[0]);
     }
-    if (leafDescendants.length > 1 && leafDescendants.length <= 6 && point) {
+    if (leafDescendants.length > 1 && leafDescendants.length <= 12 && point) {
       let nearest: HTMLElement | null = null;
       let nearestDist = Infinity;
       for (const cand of leafDescendants) {
         const rect = cand.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
         const dy = point.clientY < rect.top ? rect.top - point.clientY : point.clientY > rect.bottom ? point.clientY - rect.bottom : 0;
         const dx = point.clientX < rect.left ? rect.left - point.clientX : point.clientX > rect.right ? point.clientX - rect.right : 0;
         const dist = Math.hypot(dx, dy);
@@ -650,7 +779,7 @@ export function findEditableMobileTextElement(
           nearest = cand;
         }
       }
-      if (nearest && nearestDist <= 36) return nearest;
+      if (nearest && nearestDist <= 48) return promoteInlineFragment(nearest);
     }
 
     if (curr === container) break;
@@ -723,6 +852,16 @@ export function resolveMobileTextTarget(
         key: 'name',
         label: 'Business Name',
         value: bp.profile.name || rawText,
+        multiline: false,
+      };
+    }
+
+    if (field === 'profile-email') {
+      return {
+        kind: 'profile',
+        key: 'email',
+        label: 'Business Email',
+        value: bp.profile.email || rawText,
         multiline: false,
       };
     }
@@ -976,6 +1115,39 @@ export function resolveMobileTextTarget(
           };
         }
       }
+
+      const prd = (bp.modules?.products?.items || []).find((p) => p.id === serviceId);
+      if (prd) {
+        if (field === 'product-name') {
+          return {
+            kind: 'product',
+            productId: prd.id,
+            field: 'name',
+            label: 'Product Name',
+            value: prd.name,
+            multiline: false,
+          };
+        }
+        if (field === 'product-description') {
+          return {
+            kind: 'product',
+            productId: prd.id,
+            field: 'description',
+            label: `${prd.name} Description`,
+            value: prd.description || '',
+            multiline: true,
+          };
+        }
+        if (field === 'product-price') {
+          return {
+            kind: 'product_price',
+            productId: prd.id,
+            label: `${prd.name} Price`,
+            value: String(prd.price || 0),
+            multiline: false,
+          };
+        }
+      }
     }
 
     const copyMeta = COPY_FIELD_META[field];
@@ -994,24 +1166,17 @@ export function resolveMobileTextTarget(
 
   const editableEl = findEditableMobileTextElement(el, point);
   if (!editableEl) return null;
-  const tappedText = normalizeInlineText(editableEl.textContent || '');
+  const tappedText = readNodeVisibleText(editableEl);
   if (!tappedText) return null;
 
-  // 2. AI-injected slot text (e.g. footer, top_bar, hero_below, etc.)
+  // 2. AI-injected slot text (e.g. services_below, hero_below, footer, top_bar, etc.)
   const slotContainer = editableEl.closest('[data-cuzmify-slot]') as HTMLElement | null;
   if (slotContainer) {
     const slot = (slotContainer.getAttribute('data-cuzmify-slot') || 'footer') as BlueprintSlotId;
     const domTpl = slotContainer.closest('[data-cuzmify-template]')?.getAttribute('data-cuzmify-template');
     const resolvedSlot = resolveRenderedSlotHtml(bp, slot, domTpl, activeTemplateId);
     if (resolvedSlot) {
-      let occurrenceIndex = 0;
-      const allDescendants = Array.from(slotContainer.querySelectorAll('*')) as HTMLElement[];
-      for (const node of allDescendants) {
-        if (node === editableEl) break;
-        if (node.children.length === 0 && normalizeInlineText(node.textContent || '') === tappedText) {
-          occurrenceIndex += 1;
-        }
-      }
+      const occurrenceIndex = getTextOccurrenceIndex(slotContainer, editableEl);
       return {
         kind: 'slot_text',
         slot,
@@ -1069,7 +1234,7 @@ export function resolveMobileTextTarget(
           pageSlug,
           part: 'html_text',
           originalText: tappedText,
-          occurrenceIndex: 0,
+          occurrenceIndex: getTextOccurrenceIndex(customSecEl, editableEl),
           label: `${sec.title || 'Custom Section'} Text`,
           value: tappedText,
           multiline: tappedText.length > 60 || editableEl.tagName === 'P',
@@ -1171,22 +1336,44 @@ export function resolveMobileTextTarget(
 }
 
 /**
- * Writes a mobile inline text edit back into a cloned BusinessBlueprint.
+ * Resolves BOTH the exact DOM element to turn editable AND its semantic blueprint target in one pass,
+ * ensuring Desktop `ReactBlockCanvas` and Mobile `MobilePreviewPane` never edit a wrapper card instead of the text leaf.
+ */
+export function resolveEditableTextAction(
+  el: HTMLElement | null,
+  bp: BusinessBlueprint,
+  activeTemplateId?: string,
+  point?: { clientX: number; clientY: number }
+): { targetEl: HTMLElement; target: MobileTextTarget } | null {
+  if (!el) return null;
+  const targetEl = findEditableMobileTextElement(el, point) || el;
+  const target = resolveMobileTextTarget(targetEl, bp, activeTemplateId, point);
+  if (!target) return null;
+  return { targetEl, target };
+}
+
+/**
+ * Writes an inline text edit back into a cloned BusinessBlueprint.
+ * Returns `changed: false` if an HTML fragment replacement could not locate the target text.
  */
 export function applyMobileTextEdit(
   inputBp: BusinessBlueprint,
   target: MobileTextTarget,
   nextRawValue: string
-): { blueprint: BusinessBlueprint; summary: string } {
+): { blueprint: BusinessBlueprint; summary: string; changed: boolean } {
   const bp: BusinessBlueprint = JSON.parse(JSON.stringify(inputBp));
   const trimmed = nextRawValue.trim();
 
   if (target.kind === 'profile') {
     if (trimmed) {
-      bp.profile = { ...bp.profile, name: trimmed.slice(0, 80) };
+      if (target.key === 'email') {
+        bp.profile = { ...bp.profile, email: trimmed.slice(0, 120) };
+      } else {
+        bp.profile = { ...bp.profile, name: trimmed.slice(0, 80) };
+      }
     }
     bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: Boolean(trimmed) };
   }
 
   if (target.kind === 'service') {
@@ -1199,7 +1386,7 @@ export function applyMobileTextEdit(
         : srv
     );
     bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
   }
 
   if (target.kind === 'service_price') {
@@ -1211,7 +1398,30 @@ export function applyMobileTextEdit(
       return { ...srv, price: numericPrice, priceMode: nextMode };
     });
     bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
+  }
+
+  if (target.kind === 'product') {
+    bp.modules.products.items = (bp.modules.products.items || []).map((prd) =>
+      prd.id === target.productId
+        ? {
+            ...prd,
+            [target.field]: trimmed.slice(0, target.field === 'name' ? 80 : 240),
+          }
+        : prd
+    );
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
+  }
+
+  if (target.kind === 'product_price') {
+    const parsed = parseFloat(trimmed.replace(/[^\d.]/g, ''));
+    const numericPrice = !Number.isNaN(parsed) && parsed >= 0 ? parsed : 0;
+    bp.modules.products.items = (bp.modules.products.items || []).map((prd) =>
+      prd.id === target.productId ? { ...prd, price: numericPrice } : prd
+    );
+    bp.updatedAt = new Date().toISOString();
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
   }
 
   if (target.kind === 'slot_text') {
@@ -1222,14 +1432,16 @@ export function applyMobileTextEdit(
       resolvedSlot?.html ??
       bp.injections?.[target.slot] ??
       '';
+    let didReplace = false;
     if (currentHtml && trimmed) {
       const { html: updatedHtml, replaced } = replaceTextInHtmlFragment(
         currentHtml,
         target.originalText,
-        trimmed.slice(0, 360),
+        trimmed.slice(0, 520),
         target.occurrenceIndex
       );
       if (replaced) {
+        didReplace = true;
         const prevTplInj = bp.templateInjections?.[activeTpl] || {};
         bp.templateInjections = {
           ...(bp.templateInjections || {}),
@@ -1246,8 +1458,10 @@ export function applyMobileTextEdit(
         }
       }
     }
-    bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    if (didReplace) {
+      bp.updatedAt = new Date().toISOString();
+    }
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: didReplace };
   }
 
   if (target.kind === 'faq') {
@@ -1260,7 +1474,7 @@ export function applyMobileTextEdit(
       };
     });
     bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
   }
 
   if (target.kind === 'testimonial') {
@@ -1279,7 +1493,7 @@ export function applyMobileTextEdit(
       };
     });
     bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
   }
 
   if (target.kind === 'subpage') {
@@ -1290,22 +1504,24 @@ export function applyMobileTextEdit(
       return { ...pg, subtitle: trimmed.slice(0, 320) };
     });
     bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
   }
 
   if (target.kind === 'custom_section') {
+    let htmlReplaced = true;
     const updateSec = (
       sec: NonNullable<BusinessBlueprint['customSections']>[number]
     ): NonNullable<BusinessBlueprint['customSections']>[number] => {
       if (sec.id !== target.sectionId) return sec;
       if (target.part === 'html_text' && sec.html && target.originalText) {
-        const { html: nextHtml } = replaceTextInHtmlFragment(
+        const { html: nextHtml, replaced } = replaceTextInHtmlFragment(
           sec.html,
           target.originalText,
-          trimmed.slice(0, 360),
+          trimmed.slice(0, 520),
           target.occurrenceIndex || 0
         );
-        return { ...sec, html: nextHtml };
+        htmlReplaced = replaced;
+        return replaced ? { ...sec, html: nextHtml } : sec;
       }
       if (target.part === 'title') return { ...sec, title: trimmed.slice(0, 120) };
       if (target.part === 'eyebrow') return { ...sec, eyebrow: trimmed.slice(0, 60) };
@@ -1357,8 +1573,10 @@ export function applyMobileTextEdit(
       bp.customSections = (bp.customSections || []).map(updateSec);
     }
 
-    bp.updatedAt = new Date().toISOString();
-    return { blueprint: bp, summary: `Updated ${target.label}` };
+    if (htmlReplaced) {
+      bp.updatedAt = new Date().toISOString();
+    }
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: htmlReplaced };
   }
 
   bp.customCopy = {
@@ -1366,5 +1584,5 @@ export function applyMobileTextEdit(
     [target.key]: trimmed.slice(0, 260),
   };
   bp.updatedAt = new Date().toISOString();
-  return { blueprint: bp, summary: `Updated ${target.label}` };
+  return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
 }

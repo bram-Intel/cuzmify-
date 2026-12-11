@@ -51,7 +51,7 @@ export function FooterBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             />
           ) : null}
           <span>
-            <strong>{blueprint.profile?.name || 'Studio'}</strong>
+            <strong data-cuzmify-field="business-name">{blueprint.profile?.name || 'Studio'}</strong>
             {locationLine ? ` • ${locationLine}` : ''}
           </span>
         </span>
@@ -70,7 +70,7 @@ export function FooterBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               }}
             >
               <span dangerouslySetInnerHTML={{ __html: mailIcon }} />
-              <span>{email}</span>
+              <span data-cuzmify-field="profile-email">{email}</span>
             </a>
           ) : null}
 

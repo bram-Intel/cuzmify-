@@ -6,6 +6,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   const items = (blueprint.modules?.products?.items || []).filter((p) => Boolean(p?.name?.trim()));
   if (items.length === 0) return null;
 
+  const eyebrow = blueprint.customCopy?.productsEyebrow || 'CURATED STORE';
   const heading = blueprint.customCopy?.productsHeading || 'Shop & Products';
   const bizName = blueprint.profile?.name || 'Studio';
 
@@ -18,6 +19,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
       <div className={tokens.containerClass}>
         <div style={{ marginBottom: 24 }}>
           <span
+            data-cuzmify-field="products-eyebrow"
             style={{
               fontSize: 11,
               letterSpacing: '0.16em',
@@ -28,7 +30,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               marginBottom: 6,
             }}
           >
-            CURATED STORE
+            {eyebrow}
           </span>
           <h2
             data-cuzmify-field="products-heading"
@@ -74,12 +76,23 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                         src={p.imageUrl}
                         alt={p.name}
                         loading="lazy"
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        data-cuzmify-img-role="product"
+                        data-cuzmify-target-id={p.id}
+                        data-cuzmify-media-kind="image"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                          cursor: ctx.studioEditable ? 'pointer' : undefined,
+                        }}
                       />
                     </div>
                   ) : null}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{p.name}</h3>
+                    <h3 data-cuzmify-field="product-name" style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+                      {p.name}
+                    </h3>
                     <span
                       style={{
                         fontSize: 10,
@@ -95,14 +108,19 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                     </span>
                   </div>
                   {p.description ? (
-                    <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.55, color: tokens.mutedVar }}>
+                    <p
+                      data-cuzmify-field="product-description"
+                      style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.55, color: tokens.mutedVar }}
+                    >
                       {p.description}
                     </p>
                   ) : null}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <strong style={{ fontSize: 16 }}>{priceLabel}</strong>
+                  <strong data-cuzmify-field="product-price" style={{ fontSize: 16 }}>
+                    {priceLabel}
+                  </strong>
                   <a
                     href={href}
                     target={isExternal ? '_blank' : undefined}

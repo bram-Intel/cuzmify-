@@ -40,6 +40,7 @@ import {
   applyMobileTextEdit,
   findEditableMobileTextElement,
   resolveBeforeAfterImageTarget,
+  resolveEditableTextAction,
   resolveMobileImageTarget,
   resolveMobileTextTarget,
   type MobileImageTarget,
@@ -323,14 +324,14 @@ export function MobilePreviewPane() {
   };
 
   const openTextEditorForElement = (rawEl: HTMLElement, point?: { clientX: number; clientY: number }) => {
-    const resolved = resolveMobileTextTarget(rawEl, activeBp, templateId, point);
+    const resolved = resolveEditableTextAction(rawEl, activeBp, templateId, point);
     if (!resolved) return;
     lastTouchEditOpenedAtRef.current = Date.now();
     setActiveImageTarget(null);
     setActiveImageEl(null);
-    setActiveTextEl(findEditableMobileTextElement(rawEl, point) || rawEl);
-    setActiveTextTarget(resolved);
-    setTextDraft(resolved.value);
+    setActiveTextEl(resolved.targetEl);
+    setActiveTextTarget(resolved.target);
+    setTextDraft(resolved.target.value);
   };
 
   const findClickedImage = (target: HTMLElement): HTMLImageElement | HTMLVideoElement | null => {
@@ -555,8 +556,13 @@ export function MobilePreviewPane() {
   const handleSaveTextEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTextTarget) return;
-    const { blueprint: nextBp, summary } = applyMobileTextEdit(activeBp, activeTextTarget, textDraft);
-    commitBlueprintUpdate(nextBp, summary);
+    const { blueprint: nextBp, summary, changed } = applyMobileTextEdit(activeBp, activeTextTarget, textDraft);
+    if (!changed) {
+      setSaveToast('Could not save inline edit here — use AI to edit this block.');
+      setTimeout(() => setSaveToast(null), 2600);
+    } else {
+      commitBlueprintUpdate(nextBp, summary);
+    }
     setActiveTextTarget(null);
     setActiveTextEl(null);
   };

@@ -116,6 +116,7 @@ export function MobileSectionsSheet({
     service.removeSectionByDescriptor({
       sectionKey: sec.sectionKey,
       customSectionId: sec.customSectionId,
+      slotId: sec.slotId,
     });
     flash(`Removed ${sec.label}`);
   };

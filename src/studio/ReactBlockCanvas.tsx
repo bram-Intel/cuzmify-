@@ -23,13 +23,23 @@ import {
   applyMobileImageReplacement,
   applyMobileTextEdit,
   resolveBeforeAfterImageTarget,
+  resolveEditableTextAction,
   resolveMobileImageTarget,
-  resolveMobileTextTarget,
   type MobileImageTarget,
   type MobileTextTarget,
 } from './mobile-preview-edit';
-import { normalizePageSlug, type BlueprintPage, type MediaVaultAsset } from '@/core/blueprint-schema';
-import { buildCanonicalPageSections, type CanonicalSectionItem } from './sections-catalog';
+import {
+  normalizePageSlug,
+  type BlueprintPage,
+  type BlueprintSlotId,
+  type BusinessBlueprint,
+  type MediaVaultAsset,
+} from '@/core/blueprint-schema';
+import {
+  buildCanonicalPageSections,
+  buildSlotSectionLabel,
+  type CanonicalSectionItem,
+} from './sections-catalog';
 
 interface OverlayRect {
   top: number;
@@ -38,18 +48,41 @@ interface OverlayRect {
   height: number;
 }
 
+const BLOCK_SLOT_IDS = new Set<string>([
+  'top_bar',
+  'hero_above',
+  'hero_below',
+  'services_above',
+  'services_below',
+  'booking_above',
+  'booking_below',
+  'footer',
+]);
+
 function findSectionElement(node: HTMLElement | null, root: HTMLElement | null): HTMLElement | null {
   if (!node || !root) return null;
   let curr: HTMLElement | null = node;
   while (curr && curr !== root) {
     const tag = curr.tagName.toLowerCase();
+    const slotAttr = curr.getAttribute('data-cuzmify-slot');
+    if (slotAttr && BLOCK_SLOT_IDS.has(slotAttr)) {
+      return curr;
+    }
     if (
-      tag === 'section' ||
       tag === 'nav' ||
       tag === 'footer' ||
       curr.hasAttribute('data-cuzmify-type') ||
       curr.hasAttribute('data-cuzmify-section-id')
     ) {
+      return curr;
+    }
+    if (tag === 'section') {
+      // If an AI-injected slot contains a bare <section>, select the enclosing slot wrapper instead
+      const enclosingSlot = curr.parentElement?.closest<HTMLElement>('[data-cuzmify-slot]');
+      if (enclosingSlot && root.contains(enclosingSlot)) {
+        const encSlotName = enclosingSlot.getAttribute('data-cuzmify-slot') || '';
+        if (BLOCK_SLOT_IDS.has(encSlotName)) return enclosingSlot;
+      }
       return curr;
     }
     curr = curr.parentElement;
@@ -59,23 +92,67 @@ function findSectionElement(node: HTMLElement | null, root: HTMLElement | null):
 
 function matchCanonicalSection(
   el: HTMLElement | null,
-  canonicalList: CanonicalSectionItem[]
+  canonicalList: CanonicalSectionItem[],
+  activePageSlug?: string | null,
+  blueprint?: BusinessBlueprint | null
 ): CanonicalSectionItem | null {
   if (!el) return null;
   const tag = el.tagName.toLowerCase();
   const id = el.getAttribute('id') || '';
   const czType = el.getAttribute('data-cuzmify-type') || '';
   const secId = el.getAttribute('data-cuzmify-section-id') || '';
+  const slotAttr = el.getAttribute('data-cuzmify-slot') || '';
 
-  if (secId || czType === 'custom-section') {
-    const match = canonicalList.find((s) => s.customSectionId === (secId || id));
+  if (tag === 'footer' || czType === 'footer' || slotAttr === 'footer') {
+    return canonicalList.find((s) => s.sectionKey === 'footer') || null;
+  }
+  if (slotAttr && BLOCK_SLOT_IDS.has(slotAttr)) {
+    const match = canonicalList.find((s) => s.slotId === slotAttr);
     if (match) return match;
+    return {
+      key: `slot:${slotAttr}`,
+      sectionKey: 'slot',
+      slotId: slotAttr as BlueprintSlotId,
+      domId: `slot:${slotAttr}`,
+      label: buildSlotSectionLabel(slotAttr as BlueprintSlotId, el.innerHTML),
+      badge: 'Custom',
+      reorderable: false,
+    };
+  }
+  if (czType === 'subpage-hero') {
+    const slug = el.getAttribute('data-cuzmify-page-slug') || activePageSlug || '';
+    const pg = (blueprint?.pages || []).find((p) => p.slug.toLowerCase() === slug.toLowerCase());
+    return {
+      key: `subpage-hero:${slug}`,
+      sectionKey: 'subpage-hero',
+      domId: `subpage-hero:${slug}`,
+      label: pg ? `${pg.title} Header` : 'Page Header',
+      badge: 'Header',
+      reorderable: false,
+    };
+  }
+  if (secId || czType === 'custom-section') {
+    const targetId = secId || id;
+    const match = canonicalList.find((s) => s.customSectionId === targetId);
+    if (match) return match;
+    if (activePageSlug && blueprint?.pages) {
+      const pg = blueprint.pages.find((p) => p.slug.toLowerCase() === activePageSlug.toLowerCase());
+      const subSec = (pg?.sections || []).find((s) => s.id === targetId);
+      if (subSec) {
+        return {
+          key: `subpage:${activePageSlug}:${subSec.id}`,
+          sectionKey: 'custom',
+          customSectionId: subSec.id,
+          domId: subSec.id,
+          label: subSec.title?.trim() || 'Page Section',
+          badge: 'Section',
+          reorderable: false,
+        };
+      }
+    }
   }
   if (tag === 'nav' || czType === 'navbar') {
     return canonicalList.find((s) => s.sectionKey === 'navbar') || null;
-  }
-  if (tag === 'footer' || czType === 'footer') {
-    return canonicalList.find((s) => s.sectionKey === 'footer') || null;
   }
   const normalized = czType === 'gallery' ? 'portfolio' : id || czType;
   return canonicalList.find((s) => s.sectionKey === normalized || s.domId === normalized) || null;
@@ -284,7 +361,10 @@ export function ReactBlockCanvas() {
       if (!detail || !stage) return;
 
       let target: HTMLElement | null = null;
-      if (detail.domId) {
+      if (detail.domId?.startsWith('slot:')) {
+        const slotName = detail.domId.slice(5);
+        target = stage.querySelector<HTMLElement>(`[data-cuzmify-slot="${CSS.escape(slotName)}"]`);
+      } else if (detail.domId) {
         target = stage.querySelector<HTMLElement>(`[id="${CSS.escape(detail.domId)}"]`);
       }
       if (!target && detail.sectionKey === 'navbar') {
@@ -302,21 +382,24 @@ export function ReactBlockCanvas() {
 
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const matched = matchCanonicalSection(target, canonicalSections);
+        const matched = matchCanonicalSection(target, canonicalSections, activePageSlug, blueprint);
         setSelectedEl(target);
         setSelectedSection(matched);
         setSelectedRect(measureRelativeRect(target, stage));
         service?.setReactSelectedElement(target);
         setSelectedComponent({
-          type: target.getAttribute('data-cuzmify-type') || target.tagName.toLowerCase(),
-          traits: { id: target.getAttribute('id') || '' },
+          type:
+            target.getAttribute('data-cuzmify-slot') ||
+            target.getAttribute('data-cuzmify-type') ||
+            target.tagName.toLowerCase(),
+          traits: { id: target.getAttribute('id') || target.getAttribute('data-cuzmify-slot') || '' },
         });
       }
     };
 
     window.addEventListener('cuzmify:focus-section', handleFocusSection);
     return () => window.removeEventListener('cuzmify:focus-section', handleFocusSection);
-  }, [canonicalSections, service, setSelectedComponent]);
+  }, [canonicalSections, activePageSlug, blueprint, service, setSelectedComponent]);
 
   // Listen for Esc or RightPanel `deselect()` to clear selection cleanly
   useEffect(() => {
@@ -343,17 +426,20 @@ export function ReactBlockCanvas() {
       const prevOutline = targetEl.style.outline;
       const prevOutlineOffset = targetEl.style.outlineOffset;
       const prevBorderRadius = targetEl.style.borderRadius;
+      const prevBoxShadow = targetEl.style.boxShadow;
       const prevCursor = targetEl.style.cursor;
 
       targetEl.contentEditable = 'true';
       targetEl.spellcheck = true;
-      targetEl.style.outline = '2px solid #0D5771';
+      targetEl.setAttribute('data-cz-inline-editing', 'true');
+      targetEl.style.outline = '2px solid #3498E3';
       targetEl.style.outlineOffset = '4px';
       targetEl.style.borderRadius = '6px';
+      targetEl.style.boxShadow = '0 0 0 4px rgba(52, 152, 227, 0.22)';
       targetEl.style.cursor = 'text';
       targetEl.focus();
 
-      // Place caret at end smoothly
+      // Select contents cleanly so vendor can type immediately to replace or press arrows to adjust
       try {
         const range = document.createRange();
         range.selectNodeContents(targetEl);
@@ -362,7 +448,11 @@ export function ReactBlockCanvas() {
         sel?.addRange(range);
       } catch {}
 
-      setEditingBanner(`Editing "${textTarget.label}" — Enter to save · Esc to cancel`);
+      setEditingBanner(
+        textTarget.multiline
+          ? `Editing "${textTarget.label}" — Click outside or Ctrl+Enter to save · Esc to cancel`
+          : `Editing "${textTarget.label}" — Enter to save · Esc to cancel`
+      );
 
       let finished = false;
       const finish = (commit: boolean) => {
@@ -370,10 +460,13 @@ export function ReactBlockCanvas() {
         finished = true;
         targetEl.removeEventListener('keydown', onKeyDown);
         targetEl.removeEventListener('blur', onBlur);
+        targetEl.removeEventListener('click', onEditClick);
         targetEl.contentEditable = 'false';
+        targetEl.removeAttribute('data-cz-inline-editing');
         targetEl.style.outline = prevOutline;
         targetEl.style.outlineOffset = prevOutlineOffset;
         targetEl.style.borderRadius = prevBorderRadius;
+        targetEl.style.boxShadow = prevBoxShadow;
         targetEl.style.cursor = prevCursor;
         setEditingBanner(null);
         activeEditCleanupRef.current = null;
@@ -390,6 +483,12 @@ export function ReactBlockCanvas() {
 
         const latestBp = service.getBlueprint();
         const applied = applyMobileTextEdit(latestBp, textTarget, nextValue);
+        if (!applied.changed) {
+          targetEl.textContent = originalText;
+          setSaveToast('Could not save inline edit here — click AI to edit this block.');
+          setTimeout(() => setSaveToast(null), 2600);
+          return;
+        }
         service.applyExternalBlueprint(applied.blueprint, projectId);
         setSaveToast(`✓ ${applied.summary || `Updated ${textTarget.label}`}`);
         setTimeout(() => setSaveToast(null), 2200);
@@ -408,10 +507,15 @@ export function ReactBlockCanvas() {
         }
       };
 
+      const onEditClick = (ev: MouseEvent) => {
+        ev.stopPropagation();
+      };
+
       const onBlur = () => finish(true);
 
       targetEl.addEventListener('keydown', onKeyDown);
       targetEl.addEventListener('blur', onBlur);
+      targetEl.addEventListener('click', onEditClick);
       activeEditCleanupRef.current = () => finish(false);
     },
     [blueprint, service, projectId, handleSave, setSaveToast]
@@ -427,7 +531,7 @@ export function ReactBlockCanvas() {
       setHoveredRect(null);
       return;
     }
-    const matched = matchCanonicalSection(secEl, canonicalSections);
+    const matched = matchCanonicalSection(secEl, canonicalSections, activePageSlug, blueprint);
     setHoveredSection(matched);
     setHoveredRect(measureRelativeRect(secEl, stageRef.current));
   };
@@ -484,20 +588,21 @@ export function ReactBlockCanvas() {
     // 3. Select enclosing section & track clicked element for AI Targeting
     const secEl = findSectionElement(rawTarget, stageRef.current);
     if (secEl) {
-      const matched = matchCanonicalSection(secEl, canonicalSections);
+      const matched = matchCanonicalSection(secEl, canonicalSections, activePageSlug, blueprint);
       setSelectedEl(secEl);
       setSelectedSection(matched);
       setSelectedRect(measureRelativeRect(secEl, stageRef.current));
       const focusEl =
-        rawTarget.closest<HTMLElement>('[data-cuzmify-field], h1, h2, h3, p, a, button, img') || secEl;
+        rawTarget.closest<HTMLElement>('[data-cuzmify-field], h1, h2, h3, h4, p, a, button, b, strong, img') || secEl;
       service?.setReactSelectedElement(focusEl);
       setSelectedComponent({
         type:
           focusEl.getAttribute('data-cuzmify-field') ||
+          secEl.getAttribute('data-cuzmify-slot') ||
           secEl.getAttribute('data-cuzmify-type') ||
           focusEl.tagName.toLowerCase(),
         traits: {
-          id: secEl.getAttribute('id') || '',
+          id: secEl.getAttribute('id') || secEl.getAttribute('data-cuzmify-slot') || '',
           sectionKey: matched?.sectionKey || '',
           sectionLabel: matched?.label || '',
         },
@@ -509,16 +614,14 @@ export function ReactBlockCanvas() {
     if (isPreviewMode || !blueprint || !stageRef.current) return;
     const rawTarget = e.target as HTMLElement | null;
     if (!rawTarget || rawTarget.closest('[data-cuzmify-canvas-chrome="true"]')) return;
+    if (rawTarget.closest('[data-cz-inline-editing="true"]')) return;
 
-    const editableNode =
-      rawTarget.closest<HTMLElement>(
-        '[data-cuzmify-field], h1, h2, h3, h4, p, a, button, strong, blockquote, span'
-      ) || rawTarget;
-    const textTarget = resolveMobileTextTarget(editableNode, blueprint);
-    if (textTarget) {
+    const point = { clientX: e.clientX, clientY: e.clientY };
+    const resolved = resolveEditableTextAction(rawTarget, blueprint, templateId, point);
+    if (resolved) {
       e.preventDefault();
       e.stopPropagation();
-      startInlineTextEdit(editableNode, textTarget);
+      startInlineTextEdit(resolved.targetEl, resolved.target);
     }
   };
 
@@ -533,11 +636,13 @@ export function ReactBlockCanvas() {
   };
 
   const handleDeleteSelected = () => {
-    if (!service || !selectedSection) return;
+    if (!service || !selectedSection || selectedSection.sectionKey === 'subpage-hero') return;
     const label = selectedSection.label;
     service.removeSectionByDescriptor({
       sectionKey: selectedSection.sectionKey,
       customSectionId: selectedSection.customSectionId,
+      slotId: selectedSection.slotId,
+      pageSlug: activePageSlug || undefined,
     });
     clearSelection();
     setSaveToast(`Removed "${label}"`);
@@ -737,8 +842,48 @@ export function ReactBlockCanvas() {
         onClick={handleCanvasClick}
         onDoubleClick={handleCanvasDoubleClick}
         style={{ transform: 'translateZ(0)', contain: 'layout' }}
-        className={`relative min-h-full transition-[width] duration-200 bg-white overflow-x-clip ${viewportWidthClass}`}
+        className={`relative min-h-full transition-[width] duration-200 bg-white overflow-x-clip ${!isPreviewMode ? 'cz-desktop-editable-stage' : ''} ${viewportWidthClass}`}
       >
+        {!isPreviewMode && (
+          <style>{`
+            .cz-desktop-editable-stage [data-cuzmify-field],
+            .cz-desktop-editable-stage [data-cuzmify-slot] h1,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h2,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h3,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h4,
+            .cz-desktop-editable-stage [data-cuzmify-slot] p,
+            .cz-desktop-editable-stage [data-cuzmify-slot] b,
+            .cz-desktop-editable-stage [data-cuzmify-slot] strong,
+            .cz-desktop-editable-stage [data-cuzmify-slot] li,
+            .cz-desktop-editable-stage [data-cuzmify-slot] a,
+            .cz-desktop-editable-stage [data-cuzmify-slot] span,
+            .cz-desktop-editable-stage [data-cuzmify-type="custom-section"] h1,
+            .cz-desktop-editable-stage [data-cuzmify-type="custom-section"] h2,
+            .cz-desktop-editable-stage [data-cuzmify-type="custom-section"] h3,
+            .cz-desktop-editable-stage [data-cuzmify-type="custom-section"] p,
+            .cz-desktop-editable-stage [data-cuzmify-type="custom-section"] b {
+              cursor: text;
+              transition: outline-color 120ms ease;
+            }
+            .cz-desktop-editable-stage [data-cuzmify-field]:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h1:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h2:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h3:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] h4:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] p:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] b:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] strong:hover,
+            .cz-desktop-editable-stage [data-cuzmify-slot] li:hover {
+              outline: 1px dashed rgba(52, 152, 227, 0.6);
+              outline-offset: 3px;
+              border-radius: 4px;
+            }
+            .cz-desktop-editable-stage [data-cuzmify-img-role]:hover {
+              outline: 2px solid rgba(52, 152, 227, 0.85);
+              outline-offset: 2px;
+            }
+          `}</style>
+        )}
         <BlueprintSiteRenderer
           blueprint={blueprint}
           templateId={templateId}
@@ -835,17 +980,19 @@ export function ReactBlockCanvas() {
                 <span>AI</span>
               </button>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteSelected();
-                }}
-                title="Remove Section (persists cleanly)"
-                className="p-1.5 rounded-lg hover:bg-rose-500/80 text-rose-300 hover:text-white cursor-pointer transition-colors"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              {selectedSection.sectionKey !== 'subpage-hero' && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteSelected();
+                  }}
+                  title="Remove Section (persists cleanly)"
+                  className="p-1.5 rounded-lg hover:bg-rose-500/80 text-rose-300 hover:text-white cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         )}

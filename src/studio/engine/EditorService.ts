@@ -1691,16 +1691,25 @@ export class EditorService {
     if (this.adapter.isHeadless && this.reactSelectedEl) {
       const el = this.reactSelectedEl;
       const tagName = el.tagName.toLowerCase();
+      const slotAttr =
+        el.getAttribute('data-cuzmify-slot') ||
+        el.closest?.('[data-cuzmify-slot]')?.getAttribute('data-cuzmify-slot') ||
+        '';
       const id =
         el.getAttribute('id') ||
         el.getAttribute('data-cuzmify-section-id') ||
+        (slotAttr ? `slot:${slotAttr}` : '') ||
         el.getAttribute('data-cuzmify-field') ||
         el.getAttribute('data-cuzmify-type') ||
         tagName;
       return {
         id,
         tagName,
-        type: el.getAttribute('data-cuzmify-field') || el.getAttribute('data-cuzmify-type') || tagName,
+        type:
+          el.getAttribute('data-cuzmify-field') ||
+          (slotAttr ? `slot:${slotAttr}` : '') ||
+          el.getAttribute('data-cuzmify-type') ||
+          tagName,
         text: (el.textContent || '').trim().slice(0, 100),
         href: el.getAttribute('href') || '',
         classes: el.className && typeof el.className === 'string' ? el.className : '',
@@ -1930,7 +1939,41 @@ export class EditorService {
     this.notifyChange();
   }
 
-  removeSectionByDescriptor(descriptor: { sectionKey: string; customSectionId?: string }): void {
+  removeSectionByDescriptor(descriptor: {
+    sectionKey: string;
+    customSectionId?: string;
+    slotId?: string;
+    pageSlug?: string;
+  }): void {
+    if (descriptor.pageSlug && descriptor.customSectionId) {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      let removed = false;
+      bp.pages = (bp.pages || []).map((pg) => {
+        if (pg.slug.toLowerCase() !== descriptor.pageSlug!.toLowerCase()) return pg;
+        const prev = pg.sections || [];
+        const next = prev.filter((s) => s.id !== descriptor.customSectionId);
+        if (next.length !== prev.length) removed = true;
+        return { ...pg, sections: next };
+      });
+      if (removed) {
+        bp.updatedAt = new Date().toISOString();
+        this.applyExternalBlueprint(bp);
+      }
+      return;
+    }
+
+    if (descriptor.slotId) {
+      this.applySectionRemovalToBlueprint(
+        {
+          domId: `slot:${descriptor.slotId}`,
+          slotId: descriptor.slotId,
+          cuzmifyType: 'slot',
+        },
+        false
+      );
+      return;
+    }
+
     if (descriptor.sectionKey === 'custom' && descriptor.customSectionId) {
       this.applySectionRemovalToBlueprint(
         {

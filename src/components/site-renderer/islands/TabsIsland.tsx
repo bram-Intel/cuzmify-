@@ -7,6 +7,7 @@ export interface TabIslandItem {
   label: string;
   detail: string;
   iconSvg?: string;
+  rawIndex?: number;
 }
 
 export function TabsIsland({
@@ -42,7 +43,7 @@ export function TabsIsland({
               data-cz-tab={`tab-${idx}`}
             >
               {item.iconSvg ? <span dangerouslySetInnerHTML={{ __html: item.iconSvg }} /> : null}
-              <span data-cuzmify-field="custom-item-label" data-cuzmify-item-index={idx}>
+              <span data-cuzmify-field="custom-item-label" data-cuzmify-item-index={item.rawIndex ?? idx}>
                 {item.label}
               </span>
             </button>
@@ -60,13 +61,17 @@ export function TabsIsland({
           background: surfaceVar,
         }}
       >
-        <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: accentVar }}>
+        <h3
+          data-cuzmify-field="custom-item-label"
+          data-cuzmify-item-index={active.rawIndex ?? activeIdx}
+          style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, color: accentVar }}
+        >
           {active.label}
         </h3>
         {active.detail ? (
           <p
             data-cuzmify-field="custom-item-detail"
-            data-cuzmify-item-index={activeIdx}
+            data-cuzmify-item-index={active.rawIndex ?? activeIdx}
             style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: mutedVar }}
           >
             {active.detail}
