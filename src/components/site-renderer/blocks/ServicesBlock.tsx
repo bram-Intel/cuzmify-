@@ -86,6 +86,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               return (
                 <div
                   key={srv.id}
+                  className="cz-service-row"
                   data-cuzmify-target-id={srv.id}
                   style={{
                     padding: '24px 0',
@@ -168,6 +169,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               return (
                 <div
                   key={srv.id}
+                  className="cz-service-card"
                   data-cuzmify-target-id={srv.id}
                   style={{
                     padding: '14px 18px',
@@ -236,6 +238,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               return (
                 <div
                   key={srv.id}
+                  className="cz-service-card"
                   data-cuzmify-target-id={srv.id}
                   style={{
                     borderRadius: 18,

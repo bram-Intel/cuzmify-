@@ -212,7 +212,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'customize_template_design',
     description:
-      'Partially updates brand palette colors, button corners/icons/colors, typography, navbar/hero/services layouts, and device-scoped spacing/grid overrides ("all", "mobile", "tablet", or "desktop"), plus optional style-only customCss for existing template selectors.',
+      'Partially updates visual design tokens: brand palette colors, button corners/icons/colors, typography, navbar/hero/services/gallery layouts, organic SVG section transitions (curve, wave, diagonal, glow_blend), card surface styles (glass, elevated, editorial, solid), motion presets (cinematic, editorial, subtle), device-scoped spacing overrides, and optional scoped customCss.',
     annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -252,8 +252,9 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         heroLayout: {
           type: 'string',
-          description: 'Hero layout arrangement ("split", "centered", "full_bleed", or "minimal_card").',
-          enum: ['split', 'centered', 'full_bleed', 'minimal_card'],
+          description:
+            'Hero layout architecture: "full_bleed" (edge-to-edge cinema cover with vignette gradient, floating typography, and scroll cue), "centered" (magazine cover with curved showcase frame), "asymmetric" (editorial offset with floating badge), "split" (2-column), or "minimal_card".',
+          enum: ['split', 'centered', 'full_bleed', 'asymmetric', 'minimal_card'],
         },
         servicesLayout: {
           type: 'string',
@@ -340,6 +341,30 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
           type: 'string',
           description: 'Divider line between sections: "subtle" (default), "accent_hairline" (tinted accent hairline + selection tint), or "none".',
           enum: ['subtle', 'accent_hairline', 'none'],
+        },
+        sectionTransition: {
+          type: 'string',
+          description:
+            'Organic architectural transition between alternating tonal section bands: "flat" (default), "curve" (sweeping curved SVG arch), "wave" (fluid S-wave ribbon), "diagonal" (editorial angled cut), or "glow_blend" (borderless radial light veil).',
+          enum: ['flat', 'curve', 'wave', 'diagonal', 'glow_blend'],
+        },
+        galleryLayout: {
+          type: 'string',
+          description:
+            'Portfolio gallery structural layout: "grid" (standard), "bento" (asymmetric 2x2 hero feature tile + curated frames), "staggered" (editorial vertical rhythm with hover float), or "filmstrip" (horizontal cinema reel).',
+          enum: ['grid', 'bento', 'staggered', 'filmstrip'],
+        },
+        cardStyle: {
+          type: 'string',
+          description:
+            'Surface elevation style across services, testimonials, FAQs, products, and booking cards: "solid" (default), "glass" (frosted translucent glassmorphism), "elevated" (sculptural depth shadows), or "editorial" (borderless hairline).',
+          enum: ['solid', 'glass', 'elevated', 'editorial'],
+        },
+        motionPreset: {
+          type: 'string',
+          description:
+            'Page motion & atmosphere intensity: "none", "subtle" (default), "editorial" (refined scroll choreography), or "cinematic" (drifting ambient light orbs + smooth scroll entrances + silky media motion).',
+          enum: ['none', 'subtle', 'editorial', 'cinematic'],
         },
         resetToDefaults: {
           type: 'boolean',
@@ -1413,6 +1438,7 @@ export function executeBlueprintMcpTool(
         args.heroLayout === 'split' ||
         args.heroLayout === 'centered' ||
         args.heroLayout === 'full_bleed' ||
+        args.heroLayout === 'asymmetric' ||
         args.heroLayout === 'minimal_card'
       ) {
         targetSlice.heroLayout = args.heroLayout;
@@ -1509,6 +1535,43 @@ export function executeBlueprintMcpTool(
       ) {
         nextDesign.sectionDividers = args.sectionDividers;
         changed.push(`sectionDividers=${args.sectionDividers}`);
+      }
+      if (
+        args.sectionTransition === 'flat' ||
+        args.sectionTransition === 'curve' ||
+        args.sectionTransition === 'wave' ||
+        args.sectionTransition === 'diagonal' ||
+        args.sectionTransition === 'glow_blend'
+      ) {
+        nextDesign.sectionTransition = args.sectionTransition;
+        changed.push(`sectionTransition=${args.sectionTransition}`);
+      }
+      if (
+        args.galleryLayout === 'grid' ||
+        args.galleryLayout === 'bento' ||
+        args.galleryLayout === 'staggered' ||
+        args.galleryLayout === 'filmstrip'
+      ) {
+        nextDesign.galleryLayout = args.galleryLayout;
+        changed.push(`galleryLayout=${args.galleryLayout}`);
+      }
+      if (
+        args.cardStyle === 'solid' ||
+        args.cardStyle === 'glass' ||
+        args.cardStyle === 'elevated' ||
+        args.cardStyle === 'editorial'
+      ) {
+        nextDesign.cardStyle = args.cardStyle;
+        changed.push(`cardStyle=${args.cardStyle}`);
+      }
+      if (
+        args.motionPreset === 'none' ||
+        args.motionPreset === 'subtle' ||
+        args.motionPreset === 'editorial' ||
+        args.motionPreset === 'cinematic'
+      ) {
+        nextDesign.motionPreset = args.motionPreset;
+        changed.push(`motionPreset=${args.motionPreset}`);
       }
 
       if (scope !== 'all') {

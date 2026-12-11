@@ -75,6 +75,7 @@ export function BookingBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     >
       <div className={tokens.containerClass} style={{ maxWidth: 640 }}>
         <div
+          className="cz-booking-shell"
           style={{
             background: tokens.surfaceVar,
             border: `1px solid ${tokens.borderVar}`,

@@ -582,6 +582,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
             return (
               <div
                 key={`${it.label}-${rawIdx}`}
+                className="cz-custom-card"
                 data-cuzmify-item-index={rawIdx}
                 style={{
                   padding: '14px 18px',
@@ -866,6 +867,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
             return (
               <div
                 key={`${it.label}-${rawIdx}`}
+                className="cz-custom-card"
                 data-cuzmify-item-index={rawIdx}
                 style={{
                   padding: it.imageUrl ? 0 : 20,

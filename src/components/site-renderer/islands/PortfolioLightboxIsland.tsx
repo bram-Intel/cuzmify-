@@ -14,6 +14,7 @@ export interface GalleryMediaEntry {
 export function PortfolioLightboxIsland({
   items,
   gridClassName,
+  galleryLayout = 'grid',
   cardRadius,
   aspectRatio,
   placeholderBg,
@@ -21,6 +22,7 @@ export function PortfolioLightboxIsland({
 }: {
   items: GalleryMediaEntry[];
   gridClassName: string;
+  galleryLayout?: 'grid' | 'bento' | 'staggered' | 'filmstrip';
   cardRadius: number;
   aspectRatio: string;
   placeholderBg: string;
@@ -46,26 +48,27 @@ export function PortfolioLightboxIsland({
 
   return (
     <>
-      <div className={gridClassName}>
+      <div
+        className={gridClassName}
+        data-cuzmify-gallery-layout={galleryLayout}
+        style={
+          {
+            '--cz-gallery-radius': `${cardRadius}px`,
+            '--cz-gallery-aspect': aspectRatio,
+          } as React.CSSProperties
+        }
+      >
         {items.map((item, idx) => (
           <button
             key={item.id || `gal-${idx}`}
             type="button"
+            className="cz-gallery-tile"
             onClick={() => {
               if (!studioEditable) setOpenIdx(idx);
             }}
             aria-label={studioEditable ? `Swap ${item.alt}` : `View ${item.alt}`}
             style={{
-              border: 'none',
-              padding: 0,
-              borderRadius: cardRadius,
-              overflow: 'hidden',
-              aspectRatio,
               background: placeholderBg,
-              cursor: 'pointer',
-              position: 'relative',
-              display: 'block',
-              width: '100%',
             }}
           >
             {item.isVideo ? (
@@ -78,7 +81,6 @@ export function PortfolioLightboxIsland({
                 data-cuzmify-img-role="gallery"
                 data-cuzmify-media-kind="video"
                 data-cuzmify-asset-id={item.id}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               />
             ) : (
               <img
@@ -88,9 +90,11 @@ export function PortfolioLightboxIsland({
                 data-cuzmify-img-role="gallery"
                 data-cuzmify-media-kind="image"
                 data-cuzmify-asset-id={item.id}
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
               />
             )}
+            {!studioEditable && item.alt && galleryLayout !== 'grid' ? (
+              <span className="cz-gallery-caption">{item.alt}</span>
+            ) : null}
           </button>
         ))}
       </div>

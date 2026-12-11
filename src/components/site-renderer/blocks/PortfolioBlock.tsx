@@ -4,12 +4,21 @@ import type { ResolvedSiteRenderContext } from '../theme-tokens';
 import { PortfolioLightboxIsland, type GalleryMediaEntry } from '../islands/PortfolioLightboxIsland';
 
 export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
-  const { blueprint, templateId, tokens, niche, galleryAssets, galleryLimit, igHandle } = ctx;
+  const { blueprint, templateId, tokens, niche, overrides, galleryAssets, galleryLimit, igHandle } = ctx;
   if (galleryAssets.length === 0) return null;
 
   const copy = blueprint.customCopy || {};
   const eyebrow = copy.portfolioEyebrow || niche.vocabulary.portfolioEyebrow;
   const heading = copy.portfolioHeading || niche.vocabulary.portfolioHeading;
+  const galleryLayout = overrides?.galleryLayout || 'grid';
+  const layoutClass =
+    galleryLayout === 'bento'
+      ? 'cz-gallery--bento'
+      : galleryLayout === 'staggered'
+        ? 'cz-gallery--staggered'
+        : galleryLayout === 'filmstrip'
+          ? 'cz-gallery--filmstrip'
+          : '';
 
   const entries: GalleryMediaEntry[] = galleryAssets.slice(0, galleryLimit).map((m) => ({
     id: m.id,
@@ -89,8 +98,9 @@ export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
 
         <PortfolioLightboxIsland
           items={entries}
-          gridClassName={tokens.galleryClass}
-          cardRadius={templateId === 'modern-studio' ? 14 : 12}
+          gridClassName={`${tokens.galleryClass}${layoutClass ? ` ${layoutClass}` : ''}`}
+          galleryLayout={galleryLayout}
+          cardRadius={templateId === 'modern-studio' ? 16 : 18}
           aspectRatio={templateId === 'modern-studio' ? '1/1' : '3/4'}
           placeholderBg={tokens.isDark ? '#18181B' : '#E2E8F0'}
           studioEditable={ctx.studioEditable}

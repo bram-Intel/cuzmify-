@@ -376,8 +376,13 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
     cinematicCssParts.push(
       `${scope} section{border-top-color:color-mix(in srgb, ${accentExpr} 26%, transparent) !important;}${scope} ::selection{background:color-mix(in srgb, ${accentExpr} 28%, transparent);}`
     );
-  } else if (ov.sectionDividers === 'none') {
-    cinematicCssParts.push(`${scope} section{border-top-color:transparent !important;}`);
+  } else if (ov.sectionDividers === 'none' || (ov.sectionTransition && ov.sectionTransition !== 'flat')) {
+    cinematicCssParts.push(`${scope} section{border-top-color:transparent !important;border-bottom-color:transparent !important;}`);
+  }
+  if (ov.sectionTransition === 'glow_blend') {
+    cinematicCssParts.push(
+      `${scope}{--cz-flow-accent-glow:color-mix(in srgb, ${accentExpr} 22%, transparent);}`
+    );
   }
   const cinematicCss = cinematicCssParts.join('\n');
 

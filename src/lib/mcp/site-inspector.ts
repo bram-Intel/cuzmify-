@@ -146,6 +146,10 @@ export function inspectRenderedSite(bp: BusinessBlueprint, siteMeta?: SiteAccoun
     accentColor: activeOv.accentColor || nativePalette.accentColor,
     buttonRadius: activeOv.buttonRadius || (templateId === 'editorial-atelier' ? 'pill' : 'rounded'),
     fontMood: activeOv.fontMood || (templateId === 'editorial-atelier' ? 'editorial_serif' : 'bold_display'),
+    sectionTransition: activeOv.sectionTransition || 'flat',
+    galleryLayout: activeOv.galleryLayout || 'grid',
+    cardStyle: activeOv.cardStyle || 'solid',
+    motionPreset: activeOv.motionPreset || 'subtle',
   };
 
   const contrastAudit = {

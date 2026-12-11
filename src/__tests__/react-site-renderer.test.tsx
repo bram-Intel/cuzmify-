@@ -602,4 +602,83 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
       expect(html).toContain('cz-nav-menu-btn');
     }
   });
+
+  it('renders Organic Flow & Living Cinema engine: 4 hero architectures, SVG section transitions, Bento/Staggered galleries, glass cards, and ambient orbs', () => {
+    let bp = createDefaultBlueprint({
+      name: 'Nivea Cinema',
+      templateId: 'noir-showcase',
+      mediaVault: [
+        { id: 'h1', url: 'https://example.com/hero.jpg', name: 'Hero Frame', type: 'hero', source: 'upload', addedAt: '' },
+        { id: 'g1', url: 'https://example.com/g1.jpg', name: 'Frame 1', type: 'gallery', source: 'upload', addedAt: '' },
+        { id: 'g2', url: 'https://example.com/g2.jpg', name: 'Frame 2', type: 'gallery', source: 'upload', addedAt: '' },
+        { id: 'g3', url: 'https://example.com/g3.jpg', name: 'Frame 3', type: 'gallery', source: 'upload', addedAt: '' },
+      ],
+    });
+    bp.modules.services.items = [
+      {
+        id: 'srv-1',
+        name: 'Signature Session',
+        price: 25000,
+        priceMode: 'fixed',
+        locationType: 'flexible',
+        description: 'Tailored cinema portrait shoot.',
+        enabled: true,
+      },
+    ];
+
+    const res = executeBlueprintMcpTool(
+      'customize_template_design',
+      {
+        heroLayout: 'full_bleed',
+        sectionTransition: 'wave',
+        galleryLayout: 'bento',
+        cardStyle: 'glass',
+        motionPreset: 'cinematic',
+        navStyle: 'floating_pill',
+      },
+      bp
+    );
+    expect(res.ok).toBe(true);
+    bp = res.blueprint;
+
+    const html = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+
+    expect(html).toContain('data-cuzmify-hero-layout="full_bleed"');
+    expect(html).toContain('cz-hero-cinema-media');
+    expect(html).toContain('Scroll to explore');
+    expect(html).toContain('data-cz-flow="wave"');
+    expect(html).toContain('cz-flow-bridge');
+    expect(html).toContain('cz-flow-band');
+    expect(html).toContain('cz-gallery--bento');
+    expect(html).toContain('data-cz-card-style="glass"');
+    expect(html).toContain('data-cz-motion="cinematic"');
+    expect(html).toContain('cz-ambient-stage');
+
+    // Also verify centered & asymmetric hero architectures + curve & glow_blend transitions
+    const centeredBp = executeBlueprintMcpTool(
+      'customize_template_design',
+      { heroLayout: 'centered', sectionTransition: 'curve', galleryLayout: 'staggered' },
+      bp
+    ).blueprint;
+    const centeredHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={centeredBp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+    expect(centeredHtml).toContain('data-cuzmify-hero-layout="centered"');
+    expect(centeredHtml).toContain('cz-hero-centered-frame');
+    expect(centeredHtml).toContain('cz-gallery--staggered');
+
+    const asymBp = executeBlueprintMcpTool(
+      'customize_template_design',
+      { heroLayout: 'asymmetric', sectionTransition: 'glow_blend', galleryLayout: 'filmstrip' },
+      bp
+    ).blueprint;
+    const asymHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={asymBp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+    expect(asymHtml).toContain('data-cuzmify-hero-layout="asymmetric"');
+    expect(asymHtml).toContain('cz-flow-glow-seam');
+    expect(asymHtml).toContain('cz-gallery--filmstrip');
+  });
 });

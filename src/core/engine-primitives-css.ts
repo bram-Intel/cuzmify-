@@ -455,10 +455,396 @@ export const ENGINE_PRIMITIVES_CSS = `
     }
   }
 
+  /* ── Organic Flow & Living Cinema Architecture ────────────────────────── */
+  .cz-flow-band {
+    position: relative;
+    z-index: 2;
+  }
+  .cz-flow-band > section {
+    border-top: none !important;
+    border-bottom: none !important;
+  }
+  .cz-flow-bridge {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: clamp(34px, 5.2vw, 76px);
+    overflow: hidden;
+    line-height: 0;
+    pointer-events: none;
+    user-select: none;
+    margin-top: -1px;
+    margin-bottom: -1px;
+    z-index: 3;
+  }
+  .cz-flow-bridge svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .cz-flow-glow-seam {
+    position: relative;
+    height: 2px;
+    width: 100%;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .cz-flow-glow-seam::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(88%, 820px);
+    height: 110px;
+    border-radius: 9999px;
+    background: radial-gradient(ellipse at center, var(--cz-flow-accent-glow, rgba(245, 158, 11, 0.16)) 0%, transparent 70%);
+    filter: blur(18px);
+    pointer-events: none;
+  }
+
+  /* ── 4 Real Hero Architectures ────────────────────────────────────────── */
+  .cz-hero-cinema {
+    position: relative;
+    min-height: clamp(540px, 80vh, 780px);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    padding: 96px 0 72px;
+  }
+  .cz-hero-cinema-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    transform: scale(1.03);
+    transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cz-hero-cinema:hover .cz-hero-cinema-media {
+    transform: scale(1.06);
+  }
+  .cz-hero-cinema-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .cz-hero-cinema-content {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+  }
+  .cz-hero-scroll-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 28px;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    opacity: 0.72;
+    text-decoration: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .cz-hero-scroll-cue:hover {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+  .cz-hero-scroll-line {
+    display: inline-block;
+    width: 28px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.6;
+  }
+  .cz-hero-centered-stage {
+    padding: 64px 0 48px;
+    text-align: center;
+  }
+  .cz-hero-centered-frame {
+    margin: 38px auto 0;
+    max-width: 1020px;
+    border-radius: 26px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 32px 80px -24px rgba(0, 0, 0, 0.45);
+  }
+  .cz-hero-asym-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 32px;
+    align-items: center;
+    padding: 56px 0 56px;
+  }
+  @media (min-width: 768px) {
+    .cz-hero-asym-grid {
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 52px;
+      padding: 76px 0 68px;
+    }
+  }
+  .cz-hero-asym-media-wrap {
+    position: relative;
+  }
+  .cz-hero-float-badge {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  /* ── Non-Blocky Editorial Galleries (Bento / Staggered / Filmstrip) ───── */
+  .cz-gallery-tile {
+    border: none;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    display: block;
+    width: 100%;
+    border-radius: var(--cz-gallery-radius, 18px);
+    aspect-ratio: var(--cz-gallery-aspect, 3 / 4);
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+  }
+  .cz-gallery-tile img,
+  .cz-gallery-tile video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cz-gallery-tile:hover img,
+  .cz-gallery-tile:hover video {
+    transform: scale(1.055);
+  }
+  .cz-gallery-caption {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    padding: 28px 16px 14px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    pointer-events: none;
+  }
+  .cz-gallery-tile:hover .cz-gallery-caption {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .cz-gallery--bento {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 14px !important;
+  }
+  .cz-gallery--bento .cz-gallery-tile {
+    border-radius: 22px;
+    aspect-ratio: 4 / 5;
+  }
+  .cz-gallery--bento .cz-gallery-tile:first-child {
+    grid-column: span 2;
+    aspect-ratio: 16 / 10;
+  }
+  @media (min-width: 768px) {
+    .cz-gallery--bento {
+      grid-template-columns: repeat(4, 1fr) !important;
+      grid-auto-rows: 220px;
+      gap: 18px !important;
+    }
+    .cz-gallery--bento .cz-gallery-tile {
+      aspect-ratio: auto;
+      height: 100%;
+    }
+    .cz-gallery--bento .cz-gallery-tile:first-child {
+      grid-column: span 2;
+      grid-row: span 2;
+      aspect-ratio: auto;
+    }
+    .cz-gallery--bento .cz-gallery-tile:nth-child(4n + 4) {
+      grid-column: span 2;
+    }
+  }
+
+  .cz-gallery--staggered {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 14px !important;
+    padding-bottom: 24px;
+  }
+  .cz-gallery--staggered .cz-gallery-tile {
+    border-radius: 22px;
+  }
+  @media (min-width: 768px) {
+    .cz-gallery--staggered {
+      grid-template-columns: repeat(3, 1fr) !important;
+      gap: 24px !important;
+      padding-bottom: 42px;
+    }
+    .cz-gallery--staggered .cz-gallery-tile:nth-child(3n + 2) {
+      transform: translateY(34px);
+    }
+    .cz-gallery--staggered .cz-gallery-tile:nth-child(3n + 2):hover {
+      transform: translateY(28px);
+    }
+    .cz-gallery--staggered .cz-gallery-tile:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  .cz-gallery--filmstrip {
+    display: flex !important;
+    gap: 18px !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding: 6px 2px 18px;
+    scrollbar-width: none;
+  }
+  .cz-gallery--filmstrip::-webkit-scrollbar {
+    display: none;
+  }
+  .cz-gallery--filmstrip .cz-gallery-tile {
+    flex: 0 0 min(78vw, 340px);
+    scroll-snap-align: start;
+    border-radius: 24px;
+    aspect-ratio: 4 / 5;
+  }
+
+  /* ── Sculptural Card Styles (glass / elevated / editorial) ────────────── */
+  [data-cz-card-style="glass"] .cz-service-card,
+  [data-cz-card-style="glass"] .cz-testimonial-card,
+  [data-cz-card-style="glass"] .cz-faq-item,
+  [data-cz-card-style="glass"] .cz-product-card,
+  [data-cz-card-style="glass"] .cz-process-step,
+  [data-cz-card-style="glass"] .cz-stat-card,
+  [data-cz-card-style="glass"] .cz-custom-card,
+  [data-cz-card-style="glass"] .cz-booking-shell {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.025)) !important;
+    backdrop-filter: blur(20px) saturate(135%);
+    -webkit-backdrop-filter: blur(20px) saturate(135%);
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 18px 46px -22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.45s ease;
+  }
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-service-card,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-testimonial-card,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-faq-item,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-product-card,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-process-step,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-stat-card,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-custom-card,
+  [data-cz-theme-mode="light"][data-cz-card-style="glass"] .cz-booking-shell {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.48)) !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 18px 44px -22px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  [data-cz-card-style="glass"] .cz-service-card:hover,
+  [data-cz-card-style="glass"] .cz-product-card:hover,
+  [data-cz-card-style="glass"] .cz-process-step:hover,
+  [data-cz-card-style="glass"] .cz-custom-card:hover {
+    transform: translateY(-5px);
+  }
+
+  [data-cz-card-style="elevated"] .cz-service-card,
+  [data-cz-card-style="elevated"] .cz-testimonial-card,
+  [data-cz-card-style="elevated"] .cz-faq-item,
+  [data-cz-card-style="elevated"] .cz-product-card,
+  [data-cz-card-style="elevated"] .cz-process-step,
+  [data-cz-card-style="elevated"] .cz-stat-card,
+  [data-cz-card-style="elevated"] .cz-custom-card,
+  [data-cz-card-style="elevated"] .cz-booking-shell {
+    border-radius: 24px !important;
+    box-shadow: 0 22px 54px -24px rgba(0, 0, 0, 0.36);
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.42s ease;
+  }
+  [data-cz-card-style="elevated"] .cz-service-card:hover,
+  [data-cz-card-style="elevated"] .cz-product-card:hover,
+  [data-cz-card-style="elevated"] .cz-process-step:hover,
+  [data-cz-card-style="elevated"] .cz-custom-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 30px 66px -22px rgba(0, 0, 0, 0.45);
+  }
+
+  [data-cz-card-style="editorial"] .cz-service-card,
+  [data-cz-card-style="editorial"] .cz-testimonial-card,
+  [data-cz-card-style="editorial"] .cz-faq-item,
+  [data-cz-card-style="editorial"] .cz-process-step,
+  [data-cz-card-style="editorial"] .cz-custom-card {
+    background: transparent !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-radius: 0 !important;
+  }
+
+  /* ── Living Cinema Ambient Motion ─────────────────────────────────────── */
+  .cz-ambient-stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .cz-ambient-orb {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(90px);
+    opacity: 0.22;
+    will-change: transform;
+  }
+  .cz-ambient-orb--a {
+    width: min(56vw, 560px);
+    height: min(56vw, 560px);
+    top: -12%;
+    left: -8%;
+    animation: czOrbFloatA 18s ease-in-out infinite alternate;
+  }
+  .cz-ambient-orb--b {
+    width: min(48vw, 480px);
+    height: min(48vw, 480px);
+    bottom: 8%;
+    right: -10%;
+    opacity: 0.16;
+    animation: czOrbFloatB 22s ease-in-out infinite alternate;
+  }
+  @keyframes czOrbFloatA {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(6%, 8%, 0) scale(1.12); }
+  }
+  @keyframes czOrbFloatB {
+    0% { transform: translate3d(0, 0, 0) scale(1.06); }
+    100% { transform: translate3d(-7%, -6%, 0) scale(0.94); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .cz-process-step,
-    .cz-floating-wa {
-      transition: none;
+    .cz-floating-wa,
+    .cz-gallery-tile,
+    .cz-gallery-tile img,
+    .cz-gallery-tile video,
+    .cz-hero-cinema-media {
+      transition: none !important;
+    }
+    .cz-ambient-orb--a,
+    .cz-ambient-orb--b {
+      animation: none !important;
     }
   }
 `;

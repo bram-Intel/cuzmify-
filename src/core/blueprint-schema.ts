@@ -187,7 +187,7 @@ export interface AppointmentRemindersModuleConfig {
 export interface DeviceDesignOverrides {
   pagePaddingX?: 'compact' | 'normal' | 'spacious';
   sectionSpacing?: 'compact' | 'normal' | 'airy';
-  heroLayout?: 'split' | 'centered' | 'full_bleed' | 'minimal_card';
+  heroLayout?: 'split' | 'centered' | 'full_bleed' | 'asymmetric' | 'minimal_card';
   heroImageAspect?: 'auto' | 'square' | 'landscape' | 'portrait' | 'wide';
   heroImageMaxHeight?: number;
   heroImageShape?: 'arch' | 'rounded' | 'card' | 'circle';
@@ -217,6 +217,10 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   headlineStyle?: 'solid' | 'gradient';
   imageHoverZoom?: boolean;
   sectionDividers?: 'subtle' | 'accent_hairline' | 'none';
+  sectionTransition?: 'flat' | 'curve' | 'wave' | 'diagonal' | 'glow_blend';
+  galleryLayout?: 'grid' | 'bento' | 'staggered' | 'filmstrip';
+  cardStyle?: 'solid' | 'glass' | 'elevated' | 'editorial';
+  motionPreset?: 'none' | 'subtle' | 'editorial' | 'cinematic';
   customCss?: string;
   responsive?: {
     mobile?: DeviceDesignOverrides;

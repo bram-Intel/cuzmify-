@@ -15,6 +15,7 @@ import { FooterBlock } from './blocks/FooterBlock';
 import { SiteTelemetryAndPrimitivesIsland } from './islands/SiteTelemetryAndPrimitivesIsland';
 import { SectionRevealIsland } from './islands/SectionRevealIsland';
 import { FloatingWhatsAppIsland } from './islands/FloatingWhatsAppIsland';
+import { SectionTransitionBridge, type SectionTransitionVariant } from './SectionTransitionBridge';
 
 type SectionComponent = React.ComponentType<{ ctx: ResolvedSiteRenderContext }>;
 
@@ -74,6 +75,22 @@ export interface BlueprintSiteRendererProps {
   basePath?: string;
 }
 
+function willBodySectionRender(key: string, ctx: ResolvedSiteRenderContext): boolean {
+  const bp = ctx.blueprint;
+  if (key === 'hero' || key === 'booking') return true;
+  if (key === 'services') return ctx.services.length > 0;
+  if (key === 'products') {
+    return (bp.modules?.products?.items || []).some((p) => p.enabled !== false);
+  }
+  if (key === 'portfolio') return ctx.galleryAssets.length > 0;
+  if (key === 'custom') {
+    return (bp.customSections || []).some((s) => Boolean(s?.title?.trim() || s?.html?.trim() || s?.body?.trim()));
+  }
+  if (key === 'testimonials') return (bp.testimonials || []).length > 0;
+  if (key === 'faq') return (bp.faqs || []).length > 0;
+  return false;
+}
+
 /**
  * PHASE 2 CANONICAL REACT SITE RENDERER
  *
@@ -108,9 +125,24 @@ export function BlueprintSiteRenderer({
   const vis = blueprint.sectionVisibility || {};
   const topBarHtml = getSlotHtml('top_bar', 4000);
   const orderedBodyKeys = resolveOrderedBodyKeys(ctx.templateId, overrides?.sectionOrder);
+  const activeBodyKeys = orderedBodyKeys.filter(
+    (key) => vis[key] !== false && key in SECTION_REGISTRY && willBodySectionRender(key, ctx)
+  );
   const matchedSubPage = activePageSlug
     ? (blueprint.pages || []).find((p) => p.slug.toLowerCase() === activePageSlug.toLowerCase()) || null
     : null;
+
+  const sectionTransition: SectionTransitionVariant = overrides?.sectionTransition || 'flat';
+  const hasOrganicFlow = sectionTransition !== 'flat';
+  const cardStyle = overrides?.cardStyle || 'solid';
+  const motionPreset = overrides?.motionPreset || 'subtle';
+  const altBandBg = `color-mix(in srgb, ${tokens.surfaceVar} 62%, ${tokens.bgVar})`;
+  const getBandBg = (bandIdx: number) =>
+    hasOrganicFlow && bandIdx % 2 === 1 ? altBandBg : tokens.bgVar;
+  const lastBandBg =
+    !matchedSubPage && activeBodyKeys.length > 0
+      ? getBandBg(activeBodyKeys.length - 1)
+      : tokens.bgVar;
 
   return (
     <>
@@ -120,12 +152,31 @@ export function BlueprintSiteRenderer({
         className={tokens.rootClass}
         data-cuzmify-template={ctx.templateId}
         data-cuzmify-renderer="react-v2"
+        data-cz-theme-mode={tokens.isDark ? 'dark' : 'light'}
+        data-cz-flow={sectionTransition}
+        data-cz-card-style={cardStyle}
+        data-cz-motion={motionPreset}
         style={{
           backgroundColor: tokens.bgVar,
           color: tokens.inkVar,
           minHeight: '100vh',
+          position: 'relative',
+          overflowX: 'clip',
         }}
       >
+        {motionPreset === 'cinematic' ? (
+          <div className="cz-ambient-stage" aria-hidden="true">
+            <div
+              className="cz-ambient-orb cz-ambient-orb--a"
+              style={{ background: tokens.accentVar }}
+            />
+            <div
+              className="cz-ambient-orb cz-ambient-orb--b"
+              style={{ background: tokens.accentVar }}
+            />
+          </div>
+        ) : null}
+
         {topBarHtml ? (
           <div data-cuzmify-slot="top_bar" dangerouslySetInnerHTML={{ __html: topBarHtml }} />
         ) : null}
@@ -219,31 +270,52 @@ export function BlueprintSiteRenderer({
             {matchedSubPage.includeBookingForm ? <BookingBlock ctx={ctx} /> : null}
           </>
         ) : (
-          orderedBodyKeys.map((key) => {
-            if (vis[key] === false) return null;
+          activeBodyKeys.map((key, bandIdx) => {
             const Component = SECTION_REGISTRY[key];
-            if (!Component) return null;
-
             const slotPair = SECTION_SLOT_WRAPPERS[key];
             const aboveHtml = slotPair ? getSlotHtml(slotPair[0], 4000) : '';
             const belowHtml = slotPair ? getSlotHtml(slotPair[1], 4000) : '';
 
             const sectionNode = <Component ctx={ctx} />;
-            const shouldReveal = animate && key !== 'hero';
+            const shouldReveal = animate && motionPreset !== 'none' && key !== 'hero';
+            const bandBg = getBandBg(bandIdx);
+            const prevBandBg = bandIdx > 0 ? getBandBg(bandIdx - 1) : tokens.bgVar;
 
             return (
               <React.Fragment key={key}>
-                {aboveHtml && slotPair ? (
-                  <div data-cuzmify-slot={slotPair[0]} dangerouslySetInnerHTML={{ __html: aboveHtml }} />
+                {hasOrganicFlow && bandIdx > 0 ? (
+                  <SectionTransitionBridge
+                    variant={sectionTransition}
+                    fromColor={prevBandBg}
+                    toColor={bandBg}
+                    flip={bandIdx % 2 === 0}
+                  />
                 ) : null}
-                {shouldReveal ? <SectionRevealIsland>{sectionNode}</SectionRevealIsland> : sectionNode}
-                {belowHtml && slotPair ? (
-                  <div data-cuzmify-slot={slotPair[1]} dangerouslySetInnerHTML={{ __html: belowHtml }} />
-                ) : null}
+                <div
+                  className={hasOrganicFlow ? 'cz-flow-band' : undefined}
+                  style={hasOrganicFlow ? { backgroundColor: bandBg } : undefined}
+                >
+                  {aboveHtml && slotPair ? (
+                    <div data-cuzmify-slot={slotPair[0]} dangerouslySetInnerHTML={{ __html: aboveHtml }} />
+                  ) : null}
+                  {shouldReveal ? <SectionRevealIsland>{sectionNode}</SectionRevealIsland> : sectionNode}
+                  {belowHtml && slotPair ? (
+                    <div data-cuzmify-slot={slotPair[1]} dangerouslySetInnerHTML={{ __html: belowHtml }} />
+                  ) : null}
+                </div>
               </React.Fragment>
             );
           })
         )}
+
+        {hasOrganicFlow && lastBandBg !== tokens.bgVar ? (
+          <SectionTransitionBridge
+            variant={sectionTransition}
+            fromColor={lastBandBg}
+            toColor={tokens.bgVar}
+            flip
+          />
+        ) : null}
 
         <FooterBlock ctx={ctx} />
       </div>
