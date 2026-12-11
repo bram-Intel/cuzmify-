@@ -31,15 +31,29 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: MCP_CORS_HEADERS });
 }
 
+function extractBasicClientId(req: Request): string | undefined {
+  const authHeader = (req.headers.get('authorization') || '').trim();
+  if (!authHeader.toLowerCase().startsWith('basic ')) return undefined;
+  try {
+    const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
+    const colonIdx = decoded.indexOf(':');
+    const rawId = colonIdx >= 0 ? decoded.slice(0, colonIdx) : decoded;
+    return rawId ? decodeURIComponent(rawId) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const params = await parseTokenRequestParams(req);
     const grantType = params.grant_type || '';
+    const basicClientId = extractBasicClientId(req);
 
     if (grantType === 'authorization_code') {
       const code = params.code || '';
       const codeVerifier = params.code_verifier || '';
-      const clientId = params.client_id || undefined;
+      const clientId = params.client_id || basicClientId || undefined;
       const redirectUri = params.redirect_uri || undefined;
 
       if (!code || !codeVerifier) {

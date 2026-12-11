@@ -15,6 +15,7 @@ import {
   verifyUserMcpToken,
 } from '@/lib/mcp/mcp-auth';
 import {
+  inferClientDisplayName,
   issueMcpOAuthAccessToken,
   issueMcpOAuthCode,
   issueMcpOAuthRefreshToken,
@@ -766,7 +767,10 @@ describe('Cuzmify MCP Tool Registry & Execution', () => {
 
     expect(isAllowedMcpOrigin('https://claude.ai', 'https://cuzmify.com/api/mcp')).toBe(true);
     expect(isAllowedMcpOrigin('https://platform.openai.com', 'https://cuzmify.com/api/mcp')).toBe(true);
+    expect(isAllowedMcpOrigin('https://gemini.google.com', 'https://cuzmify.com/api/mcp')).toBe(true);
+    expect(isAllowedMcpOrigin('https://developers.google.com', 'https://cuzmify.com/api/mcp')).toBe(true);
     expect(isAllowedMcpOrigin('https://cuzmify.com', 'https://cuzmify.com/api/mcp')).toBe(true);
+    expect(inferClientDisplayName('https://gemini.google.com/callback')).toBe('Google Gemini');
   });
 
   it('supports manage_media_vault (set_gallery_limit, reorder, remove) natively via MCP', () => {

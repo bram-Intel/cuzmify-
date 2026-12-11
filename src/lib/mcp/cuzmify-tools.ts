@@ -100,7 +100,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_site_blueprint',
     description:
-      'Read-only. Return editable website data and content inventory: active templateId, publish status (draft or live) and liveUrl, services (with IDs), products (with IDs), mediaItems (use its photoNumber and id for media/service tools), customSections, FAQs, testimonials, copy overrides, SEO config, active injection slot names, and all account sites. Use this first to read content and look up IDs before editing. For rendered HTML/CSS, WCAG contrast audit, viewport layout settings, or QA findings, call inspect_rendered_page instead. Draft vs live note: mutating tools save immediately (updating draft, or live output if already published); call publish_site / unpublish_site to change online visibility. Pass siteId to inspect a specific site with full contact fields; omit siteId for the default site summary.',
+      'Read-only. Returns editable website data and content inventory: active templateId, publish status (draft or live), liveUrl, services, products, mediaItems (photoNumber and id), pages, customSections, FAQs, testimonials, copy overrides, SEO config, active injection slot names, and accountSites. Pass siteId to inspect a specific site with full contact fields; omit siteId for the default site summary.',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -112,7 +112,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'inspect_rendered_page',
     description:
-      'Read-only visual and DOM audit of the rendered website: exact CSS palette, WCAG contrast ratios, effective per-device design tokens (mobile/tablet/desktop), top-to-bottom section DOM tree, skipped sections with reasons, media dimensions/roles, SEO audit score, and automated QA warnings. Use this to verify rendered appearance and contrast; use get_site_blueprint to read editable content and IDs. Defaults: viewport="all", includeHtml=false, includeCss=false, includeImages=true (note includeHtml/includeCss return large compiled strings).',
+      'Read-only visual and DOM audit of the rendered website: CSS palette, WCAG contrast ratios, effective per-device design tokens (mobile/tablet/desktop), section DOM tree, skipped sections, media inventory, SEO score, and QA warnings. Defaults: viewport="all", includeHtml=false, includeCss=false, includeImages=true.',
     annotations: READ_ONLY_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -141,8 +141,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'update_business_profile',
     description:
-      'Partial-update the business identity, primary Hero headline/bio, and social media links (name, headline <h1>, bio hero subheadline, city, country, currency, email, instagramHandle, socialLinks). Omitted fields remain unchanged; never invents unrequested prices. socialLinks automatically render official brand SVG icons (instagram, tiktok, whatsapp, x, youtube, facebook, snapchat, threads, pinterest, linkedin, telegram, behance, dribbble, spotify, googlemaps, linktree, website) in the site footer and social_bar blocks. For heroBadge, CTA button text, or section headings (servicesHeading, portfolioHeading, enquiryHeading), use customize_template_copy.',
-    annotations: DESTRUCTIVE_ANNOTATIONS,
+      'Partially updates business identity, primary Hero headline and bio, and social media links (name, headline, bio, city, country, currency, email, instagramHandle, socialLinks). Omitted fields remain unchanged. Configured socialLinks render official brand SVG icons in the footer and social_bar blocks.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -187,8 +187,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'customize_template_copy',
     description:
-      'Partial-update template labels, badges, CTA buttons, and section headings (heroBadge, primaryCta, submitButtonText, servicesHeading, portfolioHeading, enquiryHeading, etc.) without resetting omitted fields. For the main Hero headline (<h1>), hero bio, business name, or city, use update_business_profile.',
-    annotations: DESTRUCTIVE_ANNOTATIONS,
+      'Partially updates template labels, badges, CTA button labels, and section headings (heroBadge, primaryCta, submitButtonText, servicesHeading, portfolioHeading, enquiryHeading, etc.) without resetting omitted fields.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -212,8 +212,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'customize_template_design',
     description:
-      'Partial-update brand palette colors, button corners/icons/colors, fonts, hero/services layouts, and device-isolated spacing/grid overrides ("all", "mobile", "tablet", or "desktop"), plus optional style-only customCss on existing template selectors. Decision rule for markup/CSS: use customCss here only for styling existing elements (padding, shadows, @media tweaks); use inject_slot to place small HTML/SVG widgets in 12 fixed template anchors; use upsert_custom_section to add a full standalone page section.',
-    annotations: DESTRUCTIVE_ANNOTATIONS,
+      'Partially updates brand palette colors, button corners/icons/colors, typography, navbar/hero/services layouts, and device-scoped spacing/grid overrides ("all", "mobile", "tablet", or "desktop"), plus optional style-only customCss for existing template selectors.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -369,7 +369,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'upsert_custom_section',
     description:
-      'Create, update, or permanently remove (remove=true) a standalone content section on the Home page (or on a specific sub-page when pageSlug is provided). Supports 14 theme-aware structured layouts: "split_feature" (About/Story photo + narrative + bullets + CTA), "media_embed" (YouTube/Vimeo/Google Maps/Video/Photo), "cards" (supports optional photo, tag, price & link per card for teams/pricing/menus), "process_steps", "ticker_strip", "checklist", "hours_info", "banner_cta", "social_bar", "before_after", "stats_strip", "tabs", "countdown_banner", or "custom_html". Matches existing section by id first, then case-insensitive title.',
+      'Creates, updates, or removes (remove=true) a standalone content section on the Home page or on a specific sub-page (via pageSlug). Supports 14 structured layouts (split_feature, media_embed, cards, process_steps, ticker_strip, checklist, hours_info, banner_cta, social_bar, before_after, stats_strip, tabs, countdown_banner, custom_html). Matches by id first, then case-insensitive title.',
     annotations: MUTATE_NON_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -490,8 +490,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'configure_booking_form',
     description:
-      'Customize the extra questions shown in the live Booking & Enquiry form (e.g. add Event Venue, Budget Range dropdown, Instagram Handle, Number of Guests, Preferred Time). Pass resetToDefault=true to revert to default niche fields.',
-    annotations: DESTRUCTIVE_ANNOTATIONS,
+      'Configures custom questions shown in the website Booking & Enquiry form (such as Event Venue, Budget Range dropdown, Instagram Handle, or Preferred Time). Pass resetToDefault=true to restore default niche fields.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -518,7 +518,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'inject_slot',
     description:
-      'Inject, replace, or clear (clear=true) sanitized HTML inside one of 12 fixed anchors in the template engine (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer), with optional scoped CSS appended cleanly. Prefer upsert_custom_section (process_steps, stats_strip, cards, split_feature, ticker_strip, etc.) for standalone page sections; reserve inject_slot for compact widgets/ribbons/anchors. Supports {{icon:name}} / {{icon:name:size:brand}} and <span data-cz-icon="name"></span> tokens (auto-expanded to crisp official SVGs) plus declarative interactive primitives (data-cz-copy, data-cz-countdown, data-cz-tabs, data-cz-filter-btn, data-cz-carousel) — never hand-write raw <svg> paths or <script> tags. Never invent fake city names or unverified claims.',
+      'Injects, replaces, or clears (clear=true) sanitized HTML and optional scoped CSS inside one of 12 fixed template anchors (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer). Supports {{icon:name}} SVG tokens and declarative interactive attributes (data-cz-copy, data-cz-countdown, data-cz-tabs, data-cz-filter-btn, data-cz-carousel); script tags are stripped by the sanitizer.',
     annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -548,8 +548,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'configure_seo',
     description:
-      'Partial-update SSR search engine metadata (metaTitle, metaDescription, keywords, canonicalUrl, ogImageUrl, noIndex) and Schema.org LocalBusiness/Service JSON-LD structured data. Omitted fields remain unchanged; pass empty strings to clear optional URLs or text fields.',
-    annotations: DESTRUCTIVE_ANNOTATIONS,
+      'Partially updates SSR search engine metadata (metaTitle, metaDescription, keywords, canonicalUrl, ogImageUrl, noIndex) and Schema.org LocalBusiness/Service JSON-LD structured data. Omitted fields remain unchanged.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -677,14 +677,14 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'upsert_testimonial',
     description:
-      'Add, update, or permanently remove (remove=true) a real client testimonial supplied by the vendor (never fabricate quotes). Matches by id first, then case-insensitive exact clientName.',
+      'Adds, updates, or removes (remove=true) a client testimonial item. Matches existing testimonials by id first, then case-insensitive exact clientName.',
     annotations: MUTATE_NON_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
         siteId: { type: 'string', description: 'Optional site ID.' },
         id: { type: 'string', description: 'Testimonial ID (matched before clientName).' },
-        clientName: { type: 'string', description: 'Client name (must come from vendor, never invented).' },
+        clientName: { type: 'string', description: 'Client display name provided by the business owner.' },
         quote: { type: 'string', description: 'Exact client testimonial quote (required unless remove=true).' },
         roleOrEvent: { type: 'string', description: 'Optional event/context like Bridal Client.' },
         remove: { type: 'boolean', description: 'Set true to permanently delete matching testimonial by id or clientName.' },
@@ -712,7 +712,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'switch_template_style',
     description:
-      'Losslessly switch the active visual template engine (editorial-atelier, noir-showcase, or modern-studio) while preserving all content and per-template overrides. Call only when the user requests changing overall template theme/style.',
+      'Switches the active visual template engine (editorial-atelier, noir-showcase, or modern-studio) while preserving all website content and per-template design overrides.',
     annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -754,8 +754,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'configure_whatsapp',
-    description: 'Partial-update WhatsApp booking phone number, pre-filled enquiry template, or floating chat widget settings. Omitted fields remain unchanged.',
-    annotations: DESTRUCTIVE_ANNOTATIONS,
+    description: 'Partially updates WhatsApp booking phone number, pre-filled enquiry template, or floating chat widget settings. Omitted fields remain unchanged.',
+    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {

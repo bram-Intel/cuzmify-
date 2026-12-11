@@ -12,6 +12,10 @@ const TRUSTED_MCP_ORIGINS = new Set([
   'https://chatgpt.com',
   'https://chat.openai.com',
   'https://claude.ai',
+  'https://gemini.google.com',
+  'https://aistudio.google.com',
+  'https://developers.google.com',
+  'https://console.cloud.google.com',
   'https://mcpplaygroundonline.com',
 ]);
 
@@ -72,6 +76,9 @@ export function isAllowedMcpOrigin(originHeader: string | null, requestUrl: stri
         parsedOrigin.hostname.endsWith('.chatgpt.com') ||
         parsedOrigin.hostname.endsWith('.claude.ai') ||
         parsedOrigin.hostname.endsWith('.anthropic.com') ||
+        parsedOrigin.hostname.endsWith('.google.com') ||
+        parsedOrigin.hostname.endsWith('.googleusercontent.com') ||
+        parsedOrigin.hostname.endsWith('.googleapis.com') ||
         parsedOrigin.hostname.endsWith('.cuzmify.com'))
     ) {
       return true;

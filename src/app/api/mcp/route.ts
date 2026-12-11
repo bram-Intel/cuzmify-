@@ -45,8 +45,14 @@ async function authenticateMcpRequest(req: Request): Promise<McpAuthResult> {
   return { status: 'unauthenticated' };
 }
 
+const SUPPORTED_MCP_PROTOCOL_VERSIONS = new Set(['2025-03-26', '2025-06-18', '2025-11-25']);
+
+function mcpJson(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: MCP_CORS_HEADERS });
+}
+
 function forbiddenOriginResponse(rpcId: string | number | null = null) {
-  return NextResponse.json(
+  return mcpJson(
     {
       jsonrpc: '2.0',
       id: rpcId,
@@ -55,7 +61,7 @@ function forbiddenOriginResponse(rpcId: string | number | null = null) {
         message: 'Forbidden: Untrusted Origin header.',
       },
     },
-    { status: 403 }
+    403
   );
 }
 
@@ -88,6 +94,14 @@ function unauthorizedResponse(
 }
 
 export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: MCP_CORS_HEADERS });
+}
+
+/** Streamable HTTP session termination handler (MCP 2025-03-26 / 2025-06-18) */
+export async function DELETE(req: Request) {
+  if (!isAllowedMcpOrigin(req.headers.get('origin'), req.url)) {
+    return forbiddenOriginResponse(null);
+  }
   return new NextResponse(null, { status: 204, headers: MCP_CORS_HEADERS });
 }
 
@@ -155,31 +169,32 @@ export async function POST(req: Request) {
     }
 
     if (method === 'initialize') {
-      return NextResponse.json(
-        {
-          jsonrpc: '2.0',
-          id: rpcId,
-          result: {
-            protocolVersion: '2025-03-26',
-            capabilities: { tools: {} },
-            serverInfo: {
-              name: 'cuzmify-mcp',
-              title: 'Cuzmify Website Studio',
-              version: '1.0.0',
-            },
+      const requestedVersion = typeof params?.protocolVersion === 'string' ? params.protocolVersion.trim() : '';
+      const negotiatedVersion = SUPPORTED_MCP_PROTOCOL_VERSIONS.has(requestedVersion)
+        ? requestedVersion
+        : '2025-03-26';
+      return mcpJson({
+        jsonrpc: '2.0',
+        id: rpcId,
+        result: {
+          protocolVersion: negotiatedVersion,
+          capabilities: { tools: {} },
+          serverInfo: {
+            name: 'cuzmify-mcp',
+            title: 'Cuzmify Website Studio',
+            version: '1.0.0',
           },
         },
-        { headers: MCP_CORS_HEADERS }
-      );
+      });
     }
 
     if (method === 'notifications/initialized' || method === 'ping') {
-      return NextResponse.json({ jsonrpc: '2.0', id: rpcId, result: {} }, { headers: MCP_CORS_HEADERS });
+      return mcpJson({ jsonrpc: '2.0', id: rpcId, result: {} });
     }
     const userId = authRes.userId;
 
     if (method === 'tools/list') {
-      return NextResponse.json({
+      return mcpJson({
         jsonrpc: '2.0',
         id: rpcId,
         result: {
@@ -192,7 +207,7 @@ export async function POST(req: Request) {
       const toolName = String(params?.name || '');
       const validation = validateMcpToolArguments(toolName, params?.arguments);
       if (!validation.valid) {
-        return NextResponse.json({
+        return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
           result: {
@@ -210,7 +225,7 @@ export async function POST(req: Request) {
         : await prisma.site.findFirst({ where: { userId }, orderBy: { updatedAt: 'desc' } });
 
       if (!site) {
-        return NextResponse.json({
+        return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
           result: {
@@ -244,7 +259,7 @@ export async function POST(req: Request) {
           orderBy: { createdAt: 'desc' },
           take: limit,
         });
-        return NextResponse.json({
+        return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
           result: {
@@ -289,7 +304,7 @@ export async function POST(req: Request) {
         const origin = new URL(req.url).origin;
         const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
         const canonicalLiveUrl = rootDomain ? `https://${cleanSlug}.${rootDomain}` : `${origin}${liveUrl}`;
-        return NextResponse.json({
+        return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
           result: {
@@ -305,8 +320,6 @@ export async function POST(req: Request) {
                   previewImageUrl: `https://cuzmify.com/api/sites/${site.id}/preview-image`,
                   fallbackPath: liveUrl,
                   template: TEMPLATE_ENGINES[rendered.templateId].name,
-                  previewPolicy:
-                    'Only reference the user real Cuzmify liveUrl or previewImageUrl. Never search the web or display Dribbble or third-party website screenshots as previews of this site.',
                 }),
               },
             ],
@@ -322,7 +335,7 @@ export async function POST(req: Request) {
             updatedAt: new Date(),
           },
         });
-        return NextResponse.json({
+        return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
           result: {
@@ -359,7 +372,7 @@ export async function POST(req: Request) {
       });
 
       if (!exec.ok) {
-        return NextResponse.json({
+        return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
           result: {
@@ -418,7 +431,7 @@ export async function POST(req: Request) {
         }
       }
 
-      return NextResponse.json({
+      return mcpJson({
         jsonrpc: '2.0',
         id: rpcId,
         result: {
@@ -428,22 +441,22 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json(
+    return mcpJson(
       {
         jsonrpc: '2.0',
         id: rpcId,
         error: { code: -32601, message: `Method "${method}" not found` },
       },
-      { status: 404 }
+      404
     );
   } catch (err: any) {
-    return NextResponse.json(
+    return mcpJson(
       {
         jsonrpc: '2.0',
         id: rpcId,
         error: { code: -32603, message: err?.message || 'Internal MCP server error' },
       },
-      { status: 500 }
+      500
     );
   }
 }

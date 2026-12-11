@@ -127,6 +127,9 @@ export function verifyRegisteredMcpClient(clientId: string): DynamicClientMetada
 
 export function inferClientDisplayName(redirectOrClientId?: string | null): string {
   const raw = (redirectOrClientId || '').toLowerCase();
+  if (raw.includes('gemini.google.com') || raw.includes('google.com') || raw.includes('googleusercontent.com') || raw.includes('g.co')) {
+    return 'Google Gemini';
+  }
   if (raw.includes('chatgpt.com') || raw.includes('openai.com')) return 'ChatGPT';
   if (raw.includes('claude.ai') || raw.includes('anthropic.com')) return 'Claude';
   if (raw.includes('cursor')) return 'Cursor';
@@ -235,7 +238,7 @@ export function verifyMcpOAuthRefreshToken(token: string): { userId: string; sco
 
 export const MCP_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version',
   'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id',
 };

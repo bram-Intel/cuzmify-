@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     {
       resource: `${origin}/api/mcp`,
       authorization_servers: [origin],
-      scopes_supported: ['mcp:read', 'mcp:write'],
+      scopes_supported: ['mcp:read', 'mcp:write', 'offline_access'],
       bearer_methods_supported: ['header'],
       resource_name: 'Cuzmify MCP Server',
       resource_documentation: `${origin}/studio`,
