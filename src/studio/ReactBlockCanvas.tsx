@@ -169,6 +169,40 @@ function measureRelativeRect(el: HTMLElement, container: HTMLElement): OverlayRe
   };
 }
 
+interface ActiveInlineEdit {
+  target: MobileTextTarget;
+  rect: OverlayRect;
+  stageWidth: number;
+  stageHeight: number;
+  original: string;
+  draft: string;
+}
+
+const MemoizedDesktopSiteRenderer = React.memo(function MemoizedDesktopSiteRenderer({
+  blueprint,
+  templateId,
+  siteId,
+  studioEditable,
+  activePageSlug,
+}: {
+  blueprint: BusinessBlueprint;
+  templateId: string;
+  siteId: string;
+  studioEditable: boolean;
+  activePageSlug: string | null;
+}) {
+  return (
+    <BlueprintSiteRenderer
+      blueprint={blueprint}
+      templateId={templateId}
+      siteId={siteId}
+      enableTelemetry={false}
+      studioEditable={studioEditable}
+      activePageSlug={activePageSlug}
+    />
+  );
+});
+
 export function ReactBlockCanvas() {
   const {
     blueprint,
@@ -194,9 +228,11 @@ export function ReactBlockCanvas() {
 
   const [hoveredSection, setHoveredSection] = useState<CanonicalSectionItem | null>(null);
   const [hoveredRect, setHoveredRect] = useState<OverlayRect | null>(null);
+  const lastHoveredElRef = useRef<HTMLElement | null>(null);
 
-  const [editingBanner, setEditingBanner] = useState<string | null>(null);
-  const activeEditCleanupRef = useRef<(() => void) | null>(null);
+  const [activeInlineEdit, setActiveInlineEdit] = useState<ActiveInlineEdit | null>(null);
+  const inlineInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const lastTextClickRef = useRef<{ el: HTMLElement | null; time: number }>({ el: null, time: 0 });
 
   const [swapMediaTarget, setSwapMediaTarget] = useState<MobileImageTarget | null>(null);
   const [isUploadingSwap, setIsUploadingSwap] = useState(false);
@@ -318,6 +354,7 @@ export function ReactBlockCanvas() {
     setSelectedSection(null);
     setSelectedRect(null);
     setSwapMediaTarget(null);
+    setActiveInlineEdit(null);
     service?.setReactSelectedElement(null);
     setSelectedComponent({ type: null, traits: {} });
   }, [service, setSelectedComponent]);
@@ -325,12 +362,26 @@ export function ReactBlockCanvas() {
   // Clear selection when entering Live Preview mode
   useEffect(() => {
     if (isPreviewMode) {
-      activeEditCleanupRef.current?.();
+      setActiveInlineEdit(null);
       clearSelection();
       setHoveredSection(null);
       setHoveredRect(null);
+      lastHoveredElRef.current = null;
     }
   }, [isPreviewMode, clearSelection]);
+
+  // Auto-focus & select text cleanly when inline editor opens (zero contentEditable focus races)
+  useEffect(() => {
+    if (!activeInlineEdit) return;
+    const raf = requestAnimationFrame(() => {
+      const inp = inlineInputRef.current;
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeInlineEdit?.target, activeInlineEdit?.rect.top, activeInlineEdit?.rect.left]);
 
   // Keep overlay rect fresh on resize / breakpoint switch / blueprint mutation
   useEffect(() => {
@@ -404,8 +455,15 @@ export function ReactBlockCanvas() {
   // Listen for Esc or RightPanel `deselect()` to clear selection cleanly
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !editingBanner && selectedEl) {
-        clearSelection();
+      if (e.key === 'Escape') {
+        if (activeInlineEdit) {
+          e.preventDefault();
+          setActiveInlineEdit(null);
+          return;
+        }
+        if (selectedEl) {
+          clearSelection();
+        }
       }
     };
     const onClear = () => clearSelection();
@@ -415,117 +473,55 @@ export function ReactBlockCanvas() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('cuzmify:clear-selection', onClear);
     };
-  }, [editingBanner, selectedEl, clearSelection]);
+  }, [activeInlineEdit, selectedEl, clearSelection]);
+
+  const commitInlineTextEdit = useCallback(
+    (edit: ActiveInlineEdit | null) => {
+      setActiveInlineEdit(null);
+      if (!edit || !service) return;
+      const nextValue = edit.draft.trim();
+      if (!nextValue || nextValue === edit.original.trim()) return;
+
+      const latestBp = service.getBlueprint();
+      const applied = applyMobileTextEdit(latestBp, edit.target, nextValue);
+      if (!applied.changed) {
+        setSaveToast('Could not save inline edit here — click AI to edit this block.');
+        setTimeout(() => setSaveToast(null), 2600);
+        return;
+      }
+      service.applyExternalBlueprint(applied.blueprint, projectId);
+      setSaveToast(`✓ ${applied.summary || `Updated ${edit.target.label}`}`);
+      setTimeout(() => setSaveToast(null), 2200);
+      requestAnimationFrame(() => void handleSave(true));
+    },
+    [service, projectId, handleSave, setSaveToast]
+  );
 
   const startInlineTextEdit = useCallback(
     (targetEl: HTMLElement, textTarget: MobileTextTarget) => {
-      if (!blueprint || !service) return;
-      activeEditCleanupRef.current?.();
-
-      const originalText = targetEl.textContent || '';
-      const prevOutline = targetEl.style.outline;
-      const prevOutlineOffset = targetEl.style.outlineOffset;
-      const prevBorderRadius = targetEl.style.borderRadius;
-      const prevBoxShadow = targetEl.style.boxShadow;
-      const prevCursor = targetEl.style.cursor;
-
-      targetEl.contentEditable = 'true';
-      targetEl.spellcheck = true;
-      targetEl.setAttribute('data-cz-inline-editing', 'true');
-      targetEl.style.outline = '2px solid #3498E3';
-      targetEl.style.outlineOffset = '4px';
-      targetEl.style.borderRadius = '6px';
-      targetEl.style.boxShadow = '0 0 0 4px rgba(52, 152, 227, 0.22)';
-      targetEl.style.cursor = 'text';
-      targetEl.focus();
-
-      // Select contents cleanly so vendor can type immediately to replace or press arrows to adjust
-      try {
-        const range = document.createRange();
-        range.selectNodeContents(targetEl);
-        const sel = window.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-      } catch {}
-
-      setEditingBanner(
-        textTarget.multiline
-          ? `Editing "${textTarget.label}" — Click outside or Ctrl+Enter to save · Esc to cancel`
-          : `Editing "${textTarget.label}" — Enter to save · Esc to cancel`
-      );
-
-      let finished = false;
-      const finish = (commit: boolean) => {
-        if (finished) return;
-        finished = true;
-        targetEl.removeEventListener('keydown', onKeyDown);
-        targetEl.removeEventListener('blur', onBlur);
-        targetEl.removeEventListener('click', onEditClick);
-        targetEl.contentEditable = 'false';
-        targetEl.removeAttribute('data-cz-inline-editing');
-        targetEl.style.outline = prevOutline;
-        targetEl.style.outlineOffset = prevOutlineOffset;
-        targetEl.style.borderRadius = prevBorderRadius;
-        targetEl.style.boxShadow = prevBoxShadow;
-        targetEl.style.cursor = prevCursor;
-        setEditingBanner(null);
-        activeEditCleanupRef.current = null;
-
-        const nextValue = (targetEl.innerText || targetEl.textContent || '').trim();
-        if (!commit) {
-          targetEl.textContent = originalText;
-          return;
-        }
-        if (nextValue === originalText.trim() || !nextValue) {
-          targetEl.textContent = originalText;
-          return;
-        }
-
-        const latestBp = service.getBlueprint();
-        const applied = applyMobileTextEdit(latestBp, textTarget, nextValue);
-        if (!applied.changed) {
-          targetEl.textContent = originalText;
-          setSaveToast('Could not save inline edit here — click AI to edit this block.');
-          setTimeout(() => setSaveToast(null), 2600);
-          return;
-        }
-        service.applyExternalBlueprint(applied.blueprint, projectId);
-        setSaveToast(`✓ ${applied.summary || `Updated ${textTarget.label}`}`);
-        setTimeout(() => setSaveToast(null), 2200);
-        requestAnimationFrame(() => void handleSave(true));
-      };
-
-      const onKeyDown = (ev: KeyboardEvent) => {
-        if (ev.key === 'Escape') {
-          ev.preventDefault();
-          ev.stopPropagation();
-          finish(false);
-        } else if (ev.key === 'Enter' && (!textTarget.multiline || ev.metaKey || ev.ctrlKey)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          finish(true);
-        }
-      };
-
-      const onEditClick = (ev: MouseEvent) => {
-        ev.stopPropagation();
-      };
-
-      const onBlur = () => finish(true);
-
-      targetEl.addEventListener('keydown', onKeyDown);
-      targetEl.addEventListener('blur', onBlur);
-      targetEl.addEventListener('click', onEditClick);
-      activeEditCleanupRef.current = () => finish(false);
+      if (!blueprint || !service || !stageRef.current) return;
+      const rect = measureRelativeRect(targetEl, stageRef.current);
+      const stageRect = stageRef.current.getBoundingClientRect();
+      const initialVal = textTarget.value || (targetEl.innerText || targetEl.textContent || '').trim();
+      setActiveInlineEdit({
+        target: textTarget,
+        rect,
+        stageWidth: stageRect.width || 960,
+        stageHeight: stageRect.height || 800,
+        original: initialVal,
+        draft: initialVal,
+      });
     },
-    [blueprint, service, projectId, handleSave, setSaveToast]
+    [blueprint, service]
   );
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isPreviewMode || editingBanner || !stageRef.current) return;
+    if (isPreviewMode || activeInlineEdit || !stageRef.current) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-cuzmify-canvas-chrome="true"]')) return;
     const secEl = findSectionElement(target, stageRef.current);
+    if (secEl === lastHoveredElRef.current) return;
+    lastHoveredElRef.current = secEl;
     if (!secEl) {
       setHoveredSection(null);
       setHoveredRect(null);
@@ -537,14 +533,21 @@ export function ReactBlockCanvas() {
   };
 
   const handleMouseLeave = () => {
+    lastHoveredElRef.current = null;
     setHoveredSection(null);
     setHoveredRect(null);
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isPreviewMode || editingBanner || !stageRef.current || !blueprint) return;
+    if (isPreviewMode || !stageRef.current || !blueprint) return;
     const rawTarget = e.target as HTMLElement | null;
     if (!rawTarget || rawTarget.closest('[data-cuzmify-canvas-chrome="true"]')) return;
+
+    // Clicking outside the active inline popover commits changes cleanly
+    if (activeInlineEdit) {
+      commitInlineTextEdit(activeInlineEdit);
+      return;
+    }
 
     // Prevent links/forms from navigating away while in Edit Mode
     const anchorOrBtn = rawTarget.closest('a, button[type="submit"]');
@@ -585,6 +588,24 @@ export function ReactBlockCanvas() {
       setSwapMediaTarget(null);
     }
 
+    // 2.5 Dual double-click detection (handles fast clicks on mice/trackpads even if dblclick is interrupted)
+    const point = { clientX: e.clientX, clientY: e.clientY };
+    const resolvedText = resolveEditableTextAction(rawTarget, blueprint, templateId, point);
+    if (resolvedText) {
+      const now = Date.now();
+      const prev = lastTextClickRef.current;
+      if (prev.el === resolvedText.targetEl && now - prev.time <= 480) {
+        lastTextClickRef.current = { el: null, time: 0 };
+        e.preventDefault();
+        e.stopPropagation();
+        startInlineTextEdit(resolvedText.targetEl, resolvedText.target);
+        return;
+      }
+      lastTextClickRef.current = { el: resolvedText.targetEl, time: now };
+    } else {
+      lastTextClickRef.current = { el: null, time: 0 };
+    }
+
     // 3. Select enclosing section & track clicked element for AI Targeting
     const secEl = findSectionElement(rawTarget, stageRef.current);
     if (secEl) {
@@ -614,11 +635,11 @@ export function ReactBlockCanvas() {
     if (isPreviewMode || !blueprint || !stageRef.current) return;
     const rawTarget = e.target as HTMLElement | null;
     if (!rawTarget || rawTarget.closest('[data-cuzmify-canvas-chrome="true"]')) return;
-    if (rawTarget.closest('[data-cz-inline-editing="true"]')) return;
 
     const point = { clientX: e.clientX, clientY: e.clientY };
     const resolved = resolveEditableTextAction(rawTarget, blueprint, templateId, point);
     if (resolved) {
+      lastTextClickRef.current = { el: null, time: 0 };
       e.preventDefault();
       e.stopPropagation();
       startInlineTextEdit(resolved.targetEl, resolved.target);
@@ -823,17 +844,6 @@ export function ReactBlockCanvas() {
         )}
       </div>
 
-      {/* Inline Editing Floating Status Pill */}
-      {editingBanner && (
-        <div
-          data-cuzmify-canvas-chrome="true"
-          className="sticky top-2 z-50 mx-auto w-fit px-3.5 py-1.5 rounded-full bg-[#071A24] text-white text-[11px] font-semibold shadow-lg border border-white/15 flex items-center gap-2"
-        >
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>{editingBanner}</span>
-        </div>
-      )}
-
       {/* Responsive Viewport Frame (transform traps any fixed-position injected elements inside canvas) */}
       <div
         ref={stageRef}
@@ -884,17 +894,139 @@ export function ReactBlockCanvas() {
             }
           `}</style>
         )}
-        <BlueprintSiteRenderer
+        <MemoizedDesktopSiteRenderer
           blueprint={blueprint}
           templateId={templateId}
           siteId={projectId}
-          enableTelemetry={false}
           studioEditable={!isPreviewMode}
           activePageSlug={activePageSlug}
         />
 
+        {/* Anchored Inline Text Editor Overlay (real native input/textarea — 100% highlight, copy/paste & dark-theme safe) */}
+        {!isPreviewMode && activeInlineEdit && (() => {
+          const popWidth = Math.min(420, Math.max(260, activeInlineEdit.stageWidth - 24));
+          const clampedLeft = Math.max(
+            12,
+            Math.min(activeInlineEdit.rect.left, activeInlineEdit.stageWidth - popWidth - 12)
+          );
+          const belowTop = activeInlineEdit.rect.top + activeInlineEdit.rect.height + 10;
+          const placeAbove = belowTop + 170 > activeInlineEdit.stageHeight && activeInlineEdit.rect.top > 180;
+          const popTop = placeAbove
+            ? Math.max(12, activeInlineEdit.rect.top - (activeInlineEdit.target.multiline ? 168 : 124))
+            : belowTop;
+
+          return (
+            <>
+              <div
+                data-cuzmify-canvas-chrome="true"
+                className="pointer-events-none absolute z-40 rounded-lg border-2 border-[#3498E3] shadow-[0_0_0_4px_rgba(52,152,227,0.25)]"
+                style={{
+                  top: activeInlineEdit.rect.top - 4,
+                  left: activeInlineEdit.rect.left - 6,
+                  width: activeInlineEdit.rect.width + 12,
+                  height: activeInlineEdit.rect.height + 8,
+                }}
+              />
+              <form
+                data-cuzmify-canvas-chrome="true"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  commitInlineTextEdit(activeInlineEdit);
+                }}
+                style={{ top: popTop, left: clampedLeft, width: popWidth }}
+                className="absolute z-50 rounded-2xl bg-white text-slate-900 border border-slate-200/95 shadow-[0_20px_50px_rgba(15,23,42,0.28)] p-3 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-[#3498E3] shrink-0" />
+                    <span className="text-[11px] font-bold text-slate-800 truncate">
+                      Edit {activeInlineEdit.target.label}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveInlineEdit(null)}
+                    aria-label="Cancel edit"
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {activeInlineEdit.target.multiline ? (
+                  <textarea
+                    ref={(el) => {
+                      inlineInputRef.current = el;
+                    }}
+                    rows={3}
+                    value={activeInlineEdit.draft}
+                    onChange={(e) =>
+                      setActiveInlineEdit((prev) => (prev ? { ...prev, draft: e.target.value } : null))
+                    }
+                    onKeyDown={(e) => {
+                      e.stopPropagation();
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setActiveInlineEdit(null);
+                      } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                        e.preventDefault();
+                        commitInlineTextEdit(activeInlineEdit);
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-300 focus:border-[#0D5771] focus:ring-2 focus:ring-[#3498E3]/25 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none resize-y leading-relaxed"
+                  />
+                ) : (
+                  <input
+                    ref={(el) => {
+                      inlineInputRef.current = el;
+                    }}
+                    type="text"
+                    value={activeInlineEdit.draft}
+                    onChange={(e) =>
+                      setActiveInlineEdit((prev) => (prev ? { ...prev, draft: e.target.value } : null))
+                    }
+                    onKeyDown={(e) => {
+                      e.stopPropagation();
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setActiveInlineEdit(null);
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-300 focus:border-[#0D5771] focus:ring-2 focus:ring-[#3498E3]/25 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-900 outline-none"
+                  />
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-slate-400">
+                    {activeInlineEdit.target.multiline ? 'Ctrl+Enter to save · Esc to cancel' : 'Enter to save · Esc to cancel'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveInlineEdit(null)}
+                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg bg-[#0D5771] hover:bg-[#083D50] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-xs"
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>Save</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </>
+          );
+        })()}
+
         {/* Hover Outline (non-intrusive pointer-events-none) */}
-        {!isPreviewMode && hoveredRect && (!selectedRect || hoveredSection?.key !== selectedSection?.key) && (
+        {!isPreviewMode && !activeInlineEdit && hoveredRect && (!selectedRect || hoveredSection?.key !== selectedSection?.key) && (
           <div
             data-cuzmify-canvas-chrome="true"
             className="pointer-events-none absolute z-30 border border-dashed border-[#0D5771]/70 bg-[#0D5771]/[0.02] transition-all duration-100"
@@ -914,7 +1046,7 @@ export function ReactBlockCanvas() {
         )}
 
         {/* Selected Section Outline + Floating Framer-Style Action Toolbar */}
-        {!isPreviewMode && selectedRect && selectedSection && !editingBanner && (
+        {!isPreviewMode && selectedRect && selectedSection && !activeInlineEdit && (
           <div
             data-cuzmify-canvas-chrome="true"
             className="pointer-events-none absolute z-40 border-2 border-[#0D5771] transition-all duration-100"
