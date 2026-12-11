@@ -78,16 +78,50 @@ export function isAllowedOAuthRedirectUri(rawUri: string): boolean {
   }
 }
 
+export type McpTokenAuthMethod = 'none' | 'client_secret_post' | 'client_secret_basic';
+
 export interface DynamicClientMetadata {
   clientName: string;
   redirectUris: string[];
+  tokenEndpointAuthMethod: McpTokenAuthMethod;
   createdAt: number;
+}
+
+export function issueMcpClientSecret(clientId: string): string {
+  const sig = toBase64Url(
+    createHmac('sha256', getMcpOAuthSecret())
+      .update(`czs:${clientId.trim()}`)
+      .digest()
+  );
+  return `czs_${sig}`;
+}
+
+export function verifyMcpClientSecret(clientId: string, providedSecret?: string | null): boolean {
+  if (!clientId || !providedSecret) return false;
+  const expected = issueMcpClientSecret(clientId);
+  try {
+    const a = Buffer.from(providedSecret.trim());
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
 
 export function registerDynamicMcpClient(input: {
   client_name?: string;
   redirect_uris?: unknown;
-}): { ok: true; clientId: string; clientName: string; redirectUris: string[] } | { ok: false; error: string } {
+  token_endpoint_auth_method?: unknown;
+}):
+  | {
+      ok: true;
+      clientId: string;
+      clientSecret?: string;
+      clientName: string;
+      redirectUris: string[];
+      tokenEndpointAuthMethod: McpTokenAuthMethod;
+    }
+  | { ok: false; error: string } {
   const rawUris = Array.isArray(input.redirect_uris) ? input.redirect_uris : [];
   const redirectUris = rawUris
     .filter((u): u is string => typeof u === 'string' && isAllowedOAuthRedirectUri(u))
@@ -100,6 +134,12 @@ export function registerDynamicMcpClient(input: {
     };
   }
 
+  const rawAuthMethod = typeof input.token_endpoint_auth_method === 'string' ? input.token_endpoint_auth_method.trim() : '';
+  const tokenEndpointAuthMethod: McpTokenAuthMethod =
+    rawAuthMethod === 'client_secret_post' || rawAuthMethod === 'client_secret_basic'
+      ? rawAuthMethod
+      : 'none';
+
   const clientName =
     typeof input.client_name === 'string' && input.client_name.trim()
       ? input.client_name.trim().slice(0, 80)
@@ -108,19 +148,26 @@ export function registerDynamicMcpClient(input: {
   const clientId = signPayload('czd', {
     n: clientName,
     r: redirectUris,
+    am: tokenEndpointAuthMethod,
     iat: Date.now(),
     nonce: randomBytes(6).toString('hex'),
   });
 
-  return { ok: true, clientId, clientName, redirectUris };
+  const clientSecret =
+    tokenEndpointAuthMethod !== 'none' ? issueMcpClientSecret(clientId) : undefined;
+
+  return { ok: true, clientId, clientSecret, clientName, redirectUris, tokenEndpointAuthMethod };
 }
 
 export function verifyRegisteredMcpClient(clientId: string): DynamicClientMetadata | null {
-  const parsed = verifySignedPayload<{ n?: string; r?: string[]; iat?: number }>(clientId, 'czd');
+  const parsed = verifySignedPayload<{ n?: string; r?: string[]; am?: string; iat?: number }>(clientId, 'czd');
   if (!parsed || !Array.isArray(parsed.r) || parsed.r.length === 0) return null;
+  const am: McpTokenAuthMethod =
+    parsed.am === 'client_secret_post' || parsed.am === 'client_secret_basic' ? parsed.am : 'none';
   return {
     clientName: typeof parsed.n === 'string' && parsed.n ? parsed.n : 'MCP Client',
     redirectUris: parsed.r,
+    tokenEndpointAuthMethod: am,
     createdAt: typeof parsed.iat === 'number' ? parsed.iat : Date.now(),
   };
 }
@@ -155,7 +202,7 @@ export function issueMcpOAuthCode(params: {
   userId: string;
   clientId: string;
   redirectUri: string;
-  codeChallenge: string;
+  codeChallenge?: string;
   scope?: string;
   resource?: string;
 }): string {
@@ -163,7 +210,7 @@ export function issueMcpOAuthCode(params: {
     uid: params.userId,
     cid: params.clientId,
     ru: params.redirectUri,
-    cc: params.codeChallenge,
+    cc: params.codeChallenge || '',
     scp: params.scope || 'mcp:read mcp:write',
     res: params.resource || undefined,
     exp: Date.now() + 5 * 60 * 1000, // 5 minutes
@@ -173,8 +220,9 @@ export function issueMcpOAuthCode(params: {
 export function verifyAndConsumeMcpOAuthCode(params: {
   code: string;
   clientId?: string;
+  clientSecret?: string;
   redirectUri?: string;
-  codeVerifier: string;
+  codeVerifier?: string;
 }): { userId: string; clientId: string; scope: string } | null {
   const payload = verifySignedPayload<{
     uid?: string;
@@ -184,14 +232,35 @@ export function verifyAndConsumeMcpOAuthCode(params: {
     scp?: string;
   }>(params.code, 'czc');
 
-  if (!payload?.uid || !payload?.ru || !payload?.cc) return null;
+  if (!payload?.uid || !payload?.ru) return null;
   if (params.redirectUri && payload.ru !== params.redirectUri) return null;
   if (params.clientId && payload.cid && payload.cid !== params.clientId) return null;
-  if (!verifyPkceS256(params.codeVerifier, payload.cc)) return null;
+
+  const effectiveClientId = payload.cid || params.clientId || '';
+  const registered = effectiveClientId ? verifyRegisteredMcpClient(effectiveClientId) : null;
+
+  // If the client was registered as confidential (client_secret_post/basic), verify client_secret
+  if (registered && registered.tokenEndpointAuthMethod !== 'none') {
+    if (!verifyMcpClientSecret(effectiveClientId, params.clientSecret)) {
+      return null;
+    }
+  }
+
+  // Always enforce PKCE S256 when a code_challenge was supplied in /authorize, OR for public clients
+  if (payload.cc) {
+    if (!params.codeVerifier || !verifyPkceS256(params.codeVerifier, payload.cc)) {
+      return null;
+    }
+  } else {
+    // No code_challenge in authorize -> only permitted for verified confidential clients
+    if (!registered || registered.tokenEndpointAuthMethod === 'none') {
+      return null;
+    }
+  }
 
   return {
     userId: payload.uid,
-    clientId: payload.cid || params.clientId || '',
+    clientId: effectiveClientId,
     scope: payload.scp || 'mcp:read mcp:write',
   };
 }

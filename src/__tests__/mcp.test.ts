@@ -771,6 +771,37 @@ describe('Cuzmify MCP Tool Registry & Execution', () => {
     expect(isAllowedMcpOrigin('https://developers.google.com', 'https://cuzmify.com/api/mcp')).toBe(true);
     expect(isAllowedMcpOrigin('https://cuzmify.com', 'https://cuzmify.com/api/mcp')).toBe(true);
     expect(inferClientDisplayName('https://gemini.google.com/callback')).toBe('Google Gemini');
+
+    // Confidential DCR client (e.g. Google Account Linking with client_secret_basic)
+    const confDcr = registerDynamicMcpClient({
+      client_name: 'Google Gemini Account Linking',
+      redirect_uris: ['https://oauth-redirect.googleusercontent.com/r/cuzmify'],
+      token_endpoint_auth_method: 'client_secret_basic',
+    });
+    expect(confDcr.ok).toBe(true);
+    if (!confDcr.ok) return;
+    expect(confDcr.clientSecret).toMatch(/^czs_/);
+    const confCode = issueMcpOAuthCode({
+      userId: 'user_gemini_1',
+      clientId: confDcr.clientId,
+      redirectUri: 'https://oauth-redirect.googleusercontent.com/r/cuzmify',
+    });
+    expect(
+      verifyAndConsumeMcpOAuthCode({
+        code: confCode,
+        clientId: confDcr.clientId,
+        clientSecret: 'czs_wrong_secret',
+        redirectUri: 'https://oauth-redirect.googleusercontent.com/r/cuzmify',
+      })
+    ).toBeNull();
+    expect(
+      verifyAndConsumeMcpOAuthCode({
+        code: confCode,
+        clientId: confDcr.clientId,
+        clientSecret: confDcr.clientSecret,
+        redirectUri: 'https://oauth-redirect.googleusercontent.com/r/cuzmify',
+      })?.userId
+    ).toBe('user_gemini_1');
   });
 
   it('supports manage_media_vault (set_gallery_limit, reorder, remove) natively via MCP', () => {

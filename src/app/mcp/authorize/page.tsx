@@ -33,13 +33,28 @@ export default async function McpAuthorizePage({ searchParams }: AuthorizePagePr
   const scope = pickParam(params.scope) || 'mcp:read mcp:write';
   const resource = pickParam(params.resource) || undefined;
 
-  if (responseType !== 'code' || !redirectUri || !isAllowedOAuthRedirectUri(redirectUri) || !codeChallenge || codeChallengeMethod !== 'S256') {
+  const registered = clientId ? verifyRegisteredMcpClient(clientId) : null;
+  const isConfidentialClient = Boolean(registered && registered.tokenEndpointAuthMethod !== 'none');
+  const pkceValid = Boolean(codeChallenge) && codeChallengeMethod === 'S256';
+  const redirectHost = (() => {
+    try {
+      return redirectUri ? new URL(redirectUri).hostname : 'missing';
+    } catch {
+      return 'invalid';
+    }
+  })();
+
+  console.info(
+    `[mcp-oauth/authorize] host=${redirectHost} responseType=${responseType} hasPkce=${Boolean(codeChallenge)} method=${codeChallengeMethod} confidential=${isConfidentialClient} hasState=${Boolean(state)}`
+  );
+
+  if (responseType !== 'code' || !redirectUri || !isAllowedOAuthRedirectUri(redirectUri) || (!pkceValid && !isConfidentialClient)) {
     return (
       <div className="min-h-[calc(100vh-80px)] flex items-center justify-center p-6 bg-[#F8FAFC]">
         <div className="max-w-md w-full bg-white border border-rose-200 rounded-3xl p-6 text-center space-y-2">
           <h1 className="text-lg font-bold text-slate-900">Invalid OAuth Request</h1>
           <p className="text-xs text-slate-600">
-            Cuzmify MCP requires OAuth 2.1 Authorization Code with PKCE (<code>S256</code>) and a valid HTTPS or localhost redirect URI.
+            Cuzmify MCP requires OAuth 2.1 Authorization Code with PKCE (<code>S256</code>) or a registered confidential client and a valid HTTPS or localhost redirect URI.
           </p>
         </div>
       </div>
@@ -71,7 +86,6 @@ export default async function McpAuthorizePage({ searchParams }: AuthorizePagePr
     redirect('/login');
   }
 
-  const registered = clientId ? verifyRegisteredMcpClient(clientId) : null;
   if (registered && !registered.redirectUris.includes(redirectUri)) {
     return (
       <div className="min-h-[calc(100vh-80px)] flex items-center justify-center p-6 bg-[#F8FAFC]">

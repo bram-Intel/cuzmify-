@@ -18,8 +18,13 @@ export default function PostLoginDispatcher() {
       return;
     }
 
-    // If a specific studio or editor destination was requested with params, respect it
-    if (explicitCallback && (explicitCallback.includes('/editor') || explicitCallback.includes('/studio'))) {
+    // If a specific studio, editor, or OAuth consent destination was requested with params, respect it immediately
+    if (
+      explicitCallback &&
+      (explicitCallback.includes('/editor') ||
+        explicitCallback.includes('/studio') ||
+        explicitCallback.startsWith('/mcp/authorize'))
+    ) {
       router.push(explicitCallback);
       return;
     }

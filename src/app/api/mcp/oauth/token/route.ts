@@ -31,16 +31,23 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: MCP_CORS_HEADERS });
 }
 
-function extractBasicClientId(req: Request): string | undefined {
+function extractBasicCredentials(req: Request): { clientId?: string; clientSecret?: string } {
   const authHeader = (req.headers.get('authorization') || '').trim();
-  if (!authHeader.toLowerCase().startsWith('basic ')) return undefined;
+  if (!authHeader.toLowerCase().startsWith('basic ')) return {};
   try {
     const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
     const colonIdx = decoded.indexOf(':');
-    const rawId = colonIdx >= 0 ? decoded.slice(0, colonIdx) : decoded;
-    return rawId ? decodeURIComponent(rawId) : undefined;
+    if (colonIdx < 0) {
+      return { clientId: decodeURIComponent(decoded) || undefined };
+    }
+    const rawId = decoded.slice(0, colonIdx);
+    const rawSecret = decoded.slice(colonIdx + 1);
+    return {
+      clientId: rawId ? decodeURIComponent(rawId) : undefined,
+      clientSecret: rawSecret ? decodeURIComponent(rawSecret) : undefined,
+    };
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -48,17 +55,21 @@ export async function POST(req: Request) {
   try {
     const params = await parseTokenRequestParams(req);
     const grantType = params.grant_type || '';
-    const basicClientId = extractBasicClientId(req);
+    const basicCreds = extractBasicCredentials(req);
 
     if (grantType === 'authorization_code') {
       const code = params.code || '';
       const codeVerifier = params.code_verifier || '';
-      const clientId = params.client_id || basicClientId || undefined;
+      const clientId = params.client_id || basicCreds.clientId || undefined;
+      const clientSecret = params.client_secret || basicCreds.clientSecret || undefined;
       const redirectUri = params.redirect_uri || undefined;
 
-      if (!code || !codeVerifier) {
+      if (!code || (!codeVerifier && !clientSecret)) {
+        console.warn(
+          `[mcp-oauth/token] Rejected authorization_code: hasCode=${Boolean(code)} hasVerifier=${Boolean(codeVerifier)} hasSecret=${Boolean(clientSecret)}`
+        );
         return NextResponse.json(
-          { error: 'invalid_request', error_description: 'Missing code or code_verifier (PKCE S256 required).' },
+          { error: 'invalid_request', error_description: 'Missing code or PKCE code_verifier / client_secret.' },
           { status: 400, headers: MCP_CORS_HEADERS }
         );
       }
@@ -66,19 +77,26 @@ export async function POST(req: Request) {
       const verified = verifyAndConsumeMcpOAuthCode({
         code,
         clientId,
+        clientSecret,
         redirectUri,
-        codeVerifier,
+        codeVerifier: codeVerifier || undefined,
       });
 
       if (!verified) {
+        console.warn(
+          `[mcp-oauth/token] invalid_grant: hasVerifier=${Boolean(codeVerifier)} hasSecret=${Boolean(clientSecret)} hasRedirect=${Boolean(redirectUri)}`
+        );
         return NextResponse.json(
-          { error: 'invalid_grant', error_description: 'Authorization code is invalid, expired, or PKCE check failed.' },
+          { error: 'invalid_grant', error_description: 'Authorization code is invalid, expired, or PKCE/client check failed.' },
           { status: 400, headers: MCP_CORS_HEADERS }
         );
       }
 
       const accessToken = issueMcpOAuthAccessToken(verified.userId, verified.scope, verified.clientId);
       const refreshToken = issueMcpOAuthRefreshToken(verified.userId, verified.scope, verified.clientId);
+      console.info(
+        `[mcp-oauth/token] Issued access+refresh token grant=authorization_code hasVerifier=${Boolean(codeVerifier)} hasSecret=${Boolean(clientSecret)}`
+      );
 
       return NextResponse.json(
         {

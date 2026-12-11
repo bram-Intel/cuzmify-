@@ -70,7 +70,7 @@ function unauthorizedResponse(
   reason: 'invalid_token' | 'unauthenticated',
   origin?: string
 ) {
-  const resourceMetadataUrl = `${origin || 'https://cuzmify.com'}/.well-known/oauth-protected-resource`;
+  const resourceMetadataUrl = `${origin || 'https://cuzmify.com'}/.well-known/oauth-protected-resource/api/mcp`;
   return NextResponse.json(
     {
       jsonrpc: '2.0',
@@ -87,7 +87,7 @@ function unauthorizedResponse(
       status: 401,
       headers: {
         ...MCP_CORS_HEADERS,
-        'WWW-Authenticate': `Bearer realm="cuzmify-mcp", resource_metadata="${resourceMetadataUrl}"`,
+        'WWW-Authenticate': `Bearer realm="cuzmify-mcp", resource_metadata="${resourceMetadataUrl}", scope="mcp:read mcp:write"`,
       },
     }
   );
@@ -113,6 +113,9 @@ export async function GET(req: Request) {
 
   const origin = new URL(req.url).origin;
   const authRes = await authenticateMcpRequest(req);
+  if (authRes.status !== 'authenticated') {
+    console.info(`[mcp] GET /api/mcp auth=${authRes.status} origin=${req.headers.get('origin') || 'none'}`);
+  }
   if (authRes.status === 'invalid_token') {
     return unauthorizedResponse(null, 'invalid_token', origin);
   }
@@ -158,6 +161,9 @@ export async function POST(req: Request) {
 
     const origin = new URL(req.url).origin;
     const authRes = await authenticateMcpRequest(req);
+    console.info(
+      `[mcp] POST /api/mcp method=${method || 'unknown'} auth=${authRes.status} origin=${req.headers.get('origin') || 'none'}`
+    );
     if (authRes.status === 'invalid_token') {
       return unauthorizedResponse(rpcId, 'invalid_token', origin);
     }

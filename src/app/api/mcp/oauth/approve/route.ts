@@ -46,7 +46,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ redirectTo: callback.toString() });
     }
 
-    if (!codeChallenge) {
+    const isConfidentialClient = Boolean(registered && registered.tokenEndpointAuthMethod !== 'none');
+    if (!codeChallenge && !isConfidentialClient) {
       return NextResponse.json({ error: 'Missing PKCE code_challenge.' }, { status: 400 });
     }
 
@@ -54,10 +55,14 @@ export async function POST(req: Request) {
       userId,
       clientId,
       redirectUri,
-      codeChallenge,
+      codeChallenge: codeChallenge || undefined,
       scope,
       resource,
     });
+
+    console.info(
+      `[mcp-oauth/approve] Approved host=${callback.hostname} hasPkce=${Boolean(codeChallenge)} confidential=${isConfidentialClient} hasState=${Boolean(state)}`
+    );
 
     callback.searchParams.set('code', code);
     if (state) callback.searchParams.set('state', state);
