@@ -274,30 +274,41 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                         />
                       </div>
                     ) : null}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                      <h3
-                        data-cuzmify-field="service-name"
-                        className={tokens.headingClass}
-                        style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, color: tokens.inkVar }}
+                    {srv.tag?.trim() ? (
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          marginBottom: 6,
+                          fontSize: 9.5,
+                          fontWeight: 700,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: tokens.isDark ? 'rgba(245,158,11,0.14)' : 'rgba(13,87,113,0.08)',
+                          color: tokens.accentVar,
+                          maxWidth: '100%',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
                       >
-                        {srv.name}
-                      </h3>
-                      {srv.tag ? (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: '3px 8px',
-                            borderRadius: 999,
-                            background: tokens.isDark ? 'rgba(245,158,11,0.14)' : 'rgba(13,87,113,0.08)',
-                            color: tokens.accentVar,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {srv.tag}
-                        </span>
-                      ) : null}
-                    </div>
+                        {srv.tag.trim()}
+                      </span>
+                    ) : null}
+                    <h3
+                      data-cuzmify-field="service-name"
+                      className={tokens.headingClass}
+                      style={{
+                        fontSize: '1.1rem',
+                        fontWeight: 700,
+                        margin: 0,
+                        color: tokens.inkVar,
+                        overflowWrap: 'break-word',
+                      }}
+                    >
+                      {srv.name}
+                    </h3>
                     {srv.description ? (
                       <p
                         data-cuzmify-field="service-description"

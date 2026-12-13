@@ -108,7 +108,7 @@ export function StudioInfrastructureHub({
   const [newServicePrice, setNewServicePrice] = useState('');
   const [newServicePriceMode, setNewServicePriceMode] = useState<ServicePriceMode>('fixed');
   const [newServiceDuration, setNewServiceDuration] = useState('60');
-  const [newServiceTag, setNewServiceTag] = useState('SIGNATURE');
+  const [newServiceTag, setNewServiceTag] = useState('');
   const [newServiceDesc, setNewServiceDesc] = useState('');
   const [newServiceImageUrl, setNewServiceImageUrl] = useState('');
   const [showAddService, setShowAddService] = useState(false);
@@ -118,7 +118,7 @@ export function StudioInfrastructureHub({
   const [editServiceName, setEditServiceName] = useState('');
   const [editServiceDesc, setEditServiceDesc] = useState('');
   const [editServiceDuration, setEditServiceDuration] = useState('60');
-  const [editServiceTag, setEditServiceTag] = useState('SIGNATURE');
+  const [editServiceTag, setEditServiceTag] = useState('');
   const [editServicePriceMode, setEditServicePriceMode] = useState<ServicePriceMode>('fixed');
   const [editServicePrice, setEditServicePrice] = useState('');
   const [editServiceImageUrl, setEditServiceImageUrl] = useState('');
@@ -310,7 +310,7 @@ export function StudioInfrastructureHub({
       durationMinutes: parseInt(newServiceDuration, 10) || undefined,
       locationType: 'in_studio',
       description: newServiceDesc.trim(),
-      tag: newServiceTag,
+      tag: newServiceTag.trim() || undefined,
       imageUrl: newServiceImageUrl.trim() || undefined,
       enabled: true,
     });
@@ -334,14 +334,13 @@ export function StudioInfrastructureHub({
     setEditServiceName(srv.name);
     setEditServiceDesc(srv.description || '');
     setEditServiceDuration(srv.durationMinutes ? String(srv.durationMinutes) : '60');
-    setEditServiceTag(srv.tag || 'SIGNATURE');
+    setEditServiceTag(srv.tag || '');
     setEditServicePriceMode(mode);
     setEditServicePrice(srv.price > 0 ? String(srv.price) : '');
     setEditServiceImageUrl(srv.imageUrl || '');
   };
 
-  const handleSaveEditService = (e: React.FormEvent, id: string) => {
-    e.preventDefault();
+  const commitPendingServiceEdit = (id: string) => {
     const trimmedName = editServiceName.trim();
     if (!trimmedName) return;
     const parsedPrice = editServicePriceMode === 'quote' ? 0 : (parseFloat(editServicePrice) || 0);
@@ -350,11 +349,18 @@ export function StudioInfrastructureHub({
       name: trimmedName,
       description: editServiceDesc.trim(),
       durationMinutes: parseInt(editServiceDuration, 10) || undefined,
-      tag: editServiceTag,
+      tag: editServiceTag.trim() || undefined,
       priceMode: mode,
       price: parsedPrice,
       imageUrl: editServiceImageUrl.trim() || undefined,
     });
+  };
+
+  const handleSaveEditService = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const trimmedName = editServiceName.trim();
+    if (!trimmedName) return;
+    commitPendingServiceEdit(id);
     setEditingServiceId(null);
     setSaveToast(`✓ Updated Service: ${trimmedName}`);
     setTimeout(() => setSaveToast(null), 2500);
@@ -464,6 +470,10 @@ export function StudioInfrastructureHub({
   const testWhatsAppUrl = service.generateWhatsAppLink({ type: 'booking' });
 
   const handleCloseAndSync = () => {
+    if (editingServiceId) {
+      commitPendingServiceEdit(editingServiceId);
+      setEditingServiceId(null);
+    }
     onClose();
     requestAnimationFrame(() => void handleSave(true));
   };
@@ -762,17 +772,20 @@ export function StudioInfrastructureHub({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-700">Badge Tag</label>
+                      <label className="text-[11px] font-bold text-slate-700">Badge Tag (Optional)</label>
                       <select
                         value={newServiceTag}
                         onChange={(e) => setNewServiceTag(e.target.value)}
                         className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
                       >
-                        <option value="SIGNATURE">SIGNATURE</option>
-                        <option value="BRIDAL">BRIDAL</option>
-                        <option value="VIP">VIP</option>
+                        <option value="">None (No Badge)</option>
                         <option value="POPULAR">POPULAR</option>
                         <option value="NEW">NEW</option>
+                        <option value="SIGNATURE">SIGNATURE</option>
+                        <option value="VIP">VIP</option>
+                        <option value="BRIDAL">BRIDAL</option>
+                        <option value="EDITORIAL">EDITORIAL</option>
+                        <option value="BESTSELLER">BESTSELLER</option>
                       </select>
                     </div>
                     <div className="space-y-1">
@@ -940,17 +953,24 @@ export function StudioInfrastructureHub({
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-[11px] font-bold text-slate-700">Badge Tag</label>
+                            <label className="text-[11px] font-bold text-slate-700">Badge Tag (Optional)</label>
                             <select
                               value={editServiceTag}
                               onChange={(e) => setEditServiceTag(e.target.value)}
                               className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
                             >
-                              <option value="SIGNATURE">SIGNATURE</option>
-                              <option value="BRIDAL">BRIDAL</option>
-                              <option value="VIP">VIP</option>
+                              <option value="">None (No Badge)</option>
                               <option value="POPULAR">POPULAR</option>
                               <option value="NEW">NEW</option>
+                              <option value="SIGNATURE">SIGNATURE</option>
+                              <option value="VIP">VIP</option>
+                              <option value="BRIDAL">BRIDAL</option>
+                              <option value="EDITORIAL">EDITORIAL</option>
+                              <option value="BESTSELLER">BESTSELLER</option>
+                              {editServiceTag &&
+                                !['POPULAR', 'NEW', 'SIGNATURE', 'VIP', 'BRIDAL', 'EDITORIAL', 'BESTSELLER'].includes(
+                                  editServiceTag
+                                ) && <option value={editServiceTag}>{editServiceTag}</option>}
                             </select>
                           </div>
                           <div className="space-y-1">
