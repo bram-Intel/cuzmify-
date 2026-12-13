@@ -232,7 +232,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               data-cuzmify-field="headline"
               className={`${tokens.headingClass} cz-hero-title`}
               style={{
-                fontSize: 'clamp(2.5rem, 6.2vw, 4.75rem)',
+                fontSize: 'clamp(2.5rem, 6.2cqw, 4.75rem)',
                 fontWeight: templateId === 'editorial-atelier' ? 600 : 800,
                 lineHeight: 1.02,
                 margin: '0 0 18px',
@@ -245,7 +245,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             <p
               data-cuzmify-field="subheadline"
               style={{
-                fontSize: 'clamp(0.98rem, 1.5vw, 1.15rem)',
+                fontSize: 'clamp(0.98rem, 1.5cqw, 1.15rem)',
                 color: textMuted,
                 lineHeight: 1.72,
                 margin: '0 0 30px',
@@ -350,7 +350,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               data-cuzmify-field="headline"
               className={`${tokens.headingClass} cz-hero-title`}
               style={{
-                fontSize: 'clamp(2.4rem, 5.8vw, 4.4rem)',
+                fontSize: 'clamp(2.4rem, 5.8cqw, 4.4rem)',
                 fontWeight: templateId === 'editorial-atelier' ? 600 : 800,
                 lineHeight: 1.04,
                 margin: '0 0 18px',
@@ -473,7 +473,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               data-cuzmify-field="headline"
               className={`${tokens.headingClass} cz-hero-title`}
               style={{
-                fontSize: 'clamp(2.35rem, 5.4vw, 4.15rem)',
+                fontSize: 'clamp(2.35rem, 5.4cqw, 4.15rem)',
                 fontWeight: templateId === 'editorial-atelier' ? 600 : 800,
                 lineHeight: 1.05,
                 margin: '0 0 18px',
@@ -619,7 +619,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                 data-cuzmify-field="headline"
                 className="cz-nr-display cz-hero-title"
                 style={{
-                  fontSize: 'clamp(2.1rem,5vw,3.6rem)',
+                  fontSize: 'clamp(2.1rem,5cqw,3.6rem)',
                   fontWeight: 800,
                   lineHeight: 1.06,
                   margin: '0 0 16px',
@@ -743,7 +743,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               data-cuzmify-field="headline"
               className="cz-ms-heading cz-hero-title"
               style={{
-                fontSize: 'clamp(1.75rem,4.2vw,2.75rem)',
+                fontSize: 'clamp(1.75rem,4.2cqw,2.75rem)',
                 fontWeight: 800,
                 lineHeight: 1.15,
                 margin: '0 0 12px',
@@ -865,7 +865,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             data-cuzmify-field="headline"
             className="cz-ea-serif cz-hero-title"
             style={{
-              fontSize: 'clamp(2.25rem,5.2vw,3.8rem)',
+              fontSize: 'clamp(2.25rem,5.2cqw,3.8rem)',
               fontWeight: 600,
               lineHeight: 1.08,
               margin: '0 0 18px',

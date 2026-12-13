@@ -69,7 +69,7 @@ export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               className={tokens.headingClass}
               data-cuzmify-field="portfolio-headline"
               style={{
-                fontSize: 'clamp(1.5rem,3.5vw,2.35rem)',
+                fontSize: 'clamp(1.5rem,3.5cqw,2.35rem)',
                 fontWeight: templateId === 'editorial-atelier' ? 600 : 800,
                 margin: 0,
                 lineHeight: 1.15,

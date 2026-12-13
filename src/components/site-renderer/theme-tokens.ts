@@ -51,7 +51,7 @@ const TEMPLATE_BASE_CSS: Record<TemplateEngineId, string> = {
     .cz-ea-container { max-width:1080px; margin:0 auto; padding:0 20px; box-sizing:border-box; }
     .cz-ea-hero-grid { display:grid; grid-template-columns:1fr; gap:32px; align-items:center; padding-top:36px; padding-bottom:52px; }
     .cz-ea-gallery { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
-    @media (min-width:768px) {
+    @container cz-site (min-width:768px) {
       .cz-ea-container { padding:0 40px; }
       .cz-ea-hero-grid { grid-template-columns:1.05fr 0.95fr; gap:56px; padding-top:64px; padding-bottom:80px; }
       .cz-ea-gallery { grid-template-columns:repeat(3,1fr); gap:20px; }
@@ -64,7 +64,7 @@ const TEMPLATE_BASE_CSS: Record<TemplateEngineId, string> = {
     .cz-nr-container { max-width:1160px; margin:0 auto; padding:0 20px; box-sizing:border-box; }
     .cz-nr-gallery { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
     .cz-nr-services { display:grid; grid-template-columns:1fr; gap:16px; }
-    @media (min-width:768px) {
+    @container cz-site (min-width:768px) {
       .cz-nr-container { padding:0 40px; }
       .cz-nr-gallery { grid-template-columns:repeat(3,1fr); gap:16px; }
       .cz-nr-services { grid-template-columns:repeat(2,1fr); gap:20px; }
@@ -77,7 +77,7 @@ const TEMPLATE_BASE_CSS: Record<TemplateEngineId, string> = {
     .cz-ms-container { max-width:1080px; margin:0 auto; padding:0 18px; box-sizing:border-box; }
     .cz-ms-services { display:grid; grid-template-columns:1fr; gap:16px; }
     .cz-ms-gallery { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
-    @media (min-width:768px) {
+    @container cz-site (min-width:768px) {
       .cz-ms-container { padding:0 36px; }
       .cz-ms-services { grid-template-columns:repeat(3,1fr); gap:20px; }
       .cz-ms-gallery { grid-template-columns:repeat(4,1fr); gap:14px; }
@@ -208,7 +208,7 @@ export function resolveSiteRenderContext(
     return sanitizeInjectableHtml(raw, maxLen, blueprint);
   };
 
-  const overrideCss = buildDesignOverrideCss(templateId, blueprint);
+  const overrideCss = buildDesignOverrideCss(templateId, blueprint, { useContainerQueries: true });
   const combinedCss = [ENGINE_PRIMITIVES_CSS, TEMPLATE_BASE_CSS[templateId], overrideCss]
     .filter(Boolean)
     .join('\n');

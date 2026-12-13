@@ -812,4 +812,46 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(deletedBody.ok).toBe(true);
     expect(deletedBody.blueprint.customSections?.some((s) => s.id === bespokeSectionId)).toBe(false);
   });
+
+  it('uses CSS Container Queries (@container cz-site) and cqw units so Desktop Studio mobile preview matches real phones', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Matamat Beauty Atelier',
+      nicheId: 'beauty_salon',
+      whatsapp: '2348012345678',
+    });
+    bp.templateDesignOverrides = {
+      'editorial-atelier': {
+        heroLayout: 'split',
+        fontScale: 'large',
+        customCss:
+          '@media (min-width: 768px) { .custom-card { padding: 32px; } } @media (prefers-reduced-motion: reduce) { .custom-card { transition: none; } }',
+        responsive: {
+          mobile: { galleryColumns: 2 },
+          desktop: { galleryColumns: 3 },
+        },
+      },
+    };
+
+    const html = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="editorial-atelier" enableTelemetry={false} />
+    );
+
+    // Root establishes inline-size container `cz-site`
+    expect(html).toContain('container-type:inline-size');
+    expect(html).toContain('container-name:cz-site');
+
+    // Template grids, split hero base, and responsive breakpoints use @container cz-site
+    expect(html).toContain('@container cz-site (min-width:768px)');
+    expect(html).toContain('@container cz-site (max-width:767px)');
+    expect(html).toContain('@container cz-site (min-width:1024px)');
+
+    // Fluid typography uses container-width cqw units instead of viewport vw
+    expect(html).toContain('clamp(2.25rem,5.2cqw,3.8rem)');
+    expect(html).toContain('clamp(2.5rem,6cqw,4.3rem)');
+    expect(html).not.toMatch(/\dvw\b/);
+
+    // Width-based customCss @media rules convert to @container cz-site while preserving prefers-reduced-motion
+    expect(html).toContain('@container cz-site (min-width: 768px){[data-cuzmify-template="editorial-atelier"] .custom-card');
+    expect(html).toContain('@media (prefers-reduced-motion: reduce){[data-cuzmify-template="editorial-atelier"] .custom-card');
+  });
 });

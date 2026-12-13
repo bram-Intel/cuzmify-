@@ -35,7 +35,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           <h2
             data-cuzmify-field="products-heading"
             className={tokens.headingClass}
-            style={{ fontSize: 'clamp(1.5rem,3.2vw,2.2rem)', fontWeight: 700, margin: 0 }}
+            style={{ fontSize: 'clamp(1.5rem,3.2cqw,2.2rem)', fontWeight: 700, margin: 0 }}
           >
             {heading}
           </h2>

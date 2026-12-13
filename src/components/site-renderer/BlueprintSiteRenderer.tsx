@@ -162,6 +162,8 @@ export function BlueprintSiteRenderer({
           minHeight: '100vh',
           position: 'relative',
           overflowX: 'clip',
+          containerType: 'inline-size',
+          containerName: 'cz-site',
         }}
       >
         {motionPreset === 'cinematic' ? (
@@ -213,7 +215,7 @@ export function BlueprintSiteRenderer({
                   data-cuzmify-page-slug={matchedSubPage.slug}
                   className={tokens.headingClass}
                   style={{
-                    fontSize: 'clamp(2rem, 4.5vw, 3.2rem)',
+                    fontSize: 'clamp(1.85rem, 4.5cqw, 3.2rem)',
                     fontWeight: 800,
                     lineHeight: 1.08,
                     margin: '0 0 12px',

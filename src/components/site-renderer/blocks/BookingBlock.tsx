@@ -102,7 +102,7 @@ export function BookingBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               data-cuzmify-field="enquiry-heading"
               className={tokens.headingClass}
               style={{
-                fontSize: 'clamp(1.5rem,3.5vw,2.1rem)',
+                fontSize: 'clamp(1.5rem,3.5cqw,2.1rem)',
                 fontWeight: templateId === 'editorial-atelier' ? 600 : 800,
                 margin: '6px 0',
               }}

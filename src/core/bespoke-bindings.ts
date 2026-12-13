@@ -173,5 +173,7 @@ export function compileScopedBespokeCss(
     .replace(/javascript:|expression\s*\(|@import|behavior\s*:|-moz-binding/gi, '');
 
   if (!sanitized) return '';
-  return scopeCssToTemplate(sanitized, `[data-cuzmify-template="${templateId}"] #${safeDomId}`);
+  return scopeCssToTemplate(sanitized, `[data-cuzmify-template="${templateId}"] #${safeDomId}`, {
+    useContainerQueries: true,
+  });
 }

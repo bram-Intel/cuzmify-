@@ -52,7 +52,7 @@ export function TestimonialsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         <h2
           data-cuzmify-field="testimonials-heading"
           className={tokens.headingClass}
-          style={{ fontSize: 'clamp(1.45rem,3vw,2rem)', fontWeight: 700, margin: '0 0 24px' }}
+          style={{ fontSize: 'clamp(1.45rem,3cqw,2rem)', fontWeight: 700, margin: '0 0 24px' }}
         >
           {heading}
         </h2>

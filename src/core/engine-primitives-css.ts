@@ -365,7 +365,7 @@ export const ENGINE_PRIMITIVES_CSS = `
     gap: 28px;
     align-items: center;
   }
-  @media (min-width: 768px) {
+  @container cz-site (min-width: 768px) {
     .cz-split-grid {
       grid-template-columns: 1fr 1fr;
       gap: 44px;
@@ -430,7 +430,7 @@ export const ENGINE_PRIMITIVES_CSS = `
     align-items: center;
     gap: 12px;
   }
-  @media (max-width: 767px) {
+  @container cz-site (max-width: 767px) {
     .cz-nav-desktop-only {
       display: none !important;
     }
@@ -468,7 +468,7 @@ export const ENGINE_PRIMITIVES_CSS = `
     position: relative;
     display: block;
     width: 100%;
-    height: clamp(34px, 5.2vw, 76px);
+    height: clamp(34px, 5.2cqw, 76px);
     overflow: hidden;
     line-height: 0;
     pointer-events: none;
@@ -578,7 +578,7 @@ export const ENGINE_PRIMITIVES_CSS = `
     align-items: center;
     padding: 56px 0 56px;
   }
-  @media (min-width: 768px) {
+  @container cz-site (min-width: 768px) {
     .cz-hero-asym-grid {
       grid-template-columns: 1.18fr 0.82fr;
       gap: 52px;
@@ -661,7 +661,7 @@ export const ENGINE_PRIMITIVES_CSS = `
     grid-column: span 2;
     aspect-ratio: 16 / 10;
   }
-  @media (min-width: 768px) {
+  @container cz-site (min-width: 768px) {
     .cz-gallery--bento {
       grid-template-columns: repeat(4, 1fr) !important;
       grid-auto-rows: 220px;
@@ -690,7 +690,7 @@ export const ENGINE_PRIMITIVES_CSS = `
   .cz-gallery--staggered .cz-gallery-tile {
     border-radius: 22px;
   }
-  @media (min-width: 768px) {
+  @container cz-site (min-width: 768px) {
     .cz-gallery--staggered {
       grid-template-columns: repeat(3, 1fr) !important;
       gap: 24px !important;
@@ -721,7 +721,7 @@ export const ENGINE_PRIMITIVES_CSS = `
     display: none;
   }
   .cz-gallery--filmstrip .cz-gallery-tile {
-    flex: 0 0 min(78vw, 340px);
+    flex: 0 0 min(78cqw, 340px);
     scroll-snap-align: start;
     border-radius: 24px;
     aspect-ratio: 4 / 5;
@@ -810,15 +810,15 @@ export const ENGINE_PRIMITIVES_CSS = `
     will-change: transform;
   }
   .cz-ambient-orb--a {
-    width: min(56vw, 560px);
-    height: min(56vw, 560px);
+    width: min(56cqw, 560px);
+    height: min(56cqw, 560px);
     top: -12%;
     left: -8%;
     animation: czOrbFloatA 18s ease-in-out infinite alternate;
   }
   .cz-ambient-orb--b {
-    width: min(48vw, 480px);
-    height: min(48vw, 480px);
+    width: min(48cqw, 480px);
+    height: min(48cqw, 480px);
     bottom: 8%;
     right: -10%;
     opacity: 0.16;

@@ -21,7 +21,7 @@ export function FaqBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         <h2
           data-cuzmify-field="faq-heading"
           className={tokens.headingClass}
-          style={{ fontSize: 'clamp(1.45rem,3vw,2rem)', fontWeight: 700, margin: '0 0 22px' }}
+          style={{ fontSize: 'clamp(1.45rem,3cqw,2rem)', fontWeight: 700, margin: '0 0 22px' }}
         >
           {heading}
         </h2>

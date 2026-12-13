@@ -106,7 +106,7 @@ function SectionHeader({
         <h2
           data-cuzmify-field="custom-title"
           className={tokens.headingClass}
-          style={{ fontSize: 'clamp(1.5rem,3vw,2.1rem)', fontWeight: 700, margin: '0 0 8px' }}
+          style={{ fontSize: 'clamp(1.5rem,3cqw,2.1rem)', fontWeight: 700, margin: '0 0 8px' }}
         >
           {sec.title}
         </h2>
@@ -303,7 +303,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                   data-cuzmify-field="custom-item-label"
                   data-cuzmify-item-index={rawIdx}
                   className={tokens.headingClass}
-                  style={{ fontSize: 'clamp(1.5rem,3vw,2.1rem)', fontWeight: 800, lineHeight: 1.1, color: tokens.accentVar }}
+                  style={{ fontSize: 'clamp(1.5rem,3cqw,2.1rem)', fontWeight: 800, lineHeight: 1.1, color: tokens.accentVar }}
                 >
                   {it.label}
                 </strong>
@@ -459,7 +459,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
           <h2
             data-cuzmify-field="custom-title"
             className={tokens.headingClass}
-            style={{ fontSize: 'clamp(1.45rem,3vw,2rem)', fontWeight: 700, margin: 0 }}
+            style={{ fontSize: 'clamp(1.45rem,3cqw,2rem)', fontWeight: 700, margin: 0 }}
           >
             {sec.title}
           </h2>
@@ -540,7 +540,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
           <h2
             data-cuzmify-field="custom-title"
             className={tokens.headingClass}
-            style={{ fontSize: 'clamp(1.45rem,3vw,2rem)', fontWeight: 700, margin: 0 }}
+            style={{ fontSize: 'clamp(1.45rem,3cqw,2rem)', fontWeight: 700, margin: 0 }}
           >
             {sec.title}
           </h2>

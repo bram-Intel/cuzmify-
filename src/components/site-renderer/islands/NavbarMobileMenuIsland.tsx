@@ -81,7 +81,7 @@ export function NavbarMobileMenuIsland({
             top: 'calc(100% + 10px)',
             right: 0,
             minWidth: 230,
-            maxWidth: 'calc(100vw - 32px)',
+            maxWidth: 'calc(100cqw - 32px)',
             padding: 12,
             borderRadius: 16,
             border: `1px solid ${borderVar}`,

@@ -69,7 +69,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             data-cuzmify-field="services-heading"
             className={tokens.headingClass}
             style={{
-              fontSize: 'clamp(1.75rem,4vw,2.6rem)',
+              fontSize: 'clamp(1.75rem,4cqw,2.6rem)',
               fontWeight: templateId === 'editorial-atelier' ? 600 : 800,
               margin: '8px 0 0',
               lineHeight: 1.15,

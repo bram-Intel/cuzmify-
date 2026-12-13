@@ -174,9 +174,13 @@ export function getActiveDesignOverrides(templateId: TemplateEngineId, bp: Busin
   return bp.templateDesignOverrides ? bp.templateDesignOverrides[templateId] : bp.designOverrides;
 }
 
-function compileDeviceDesignRules(dev?: DeviceDesignOverrides): string {
+function compileDeviceDesignRules(
+  dev?: DeviceDesignOverrides,
+  opts?: { useContainerQueries?: boolean; isBase?: boolean }
+): string {
   if (!dev) return '';
   const rules: string[] = [];
+  const vwUnit = opts?.useContainerQueries ? 'cqw' : 'vw';
 
   const pxVal =
     dev.pagePaddingX === 'compact' ? '14px' : dev.pagePaddingX === 'spacious' ? '32px' : dev.pagePaddingX === 'normal' ? '22px' : null;
@@ -193,7 +197,11 @@ function compileDeviceDesignRules(dev?: DeviceDesignOverrides): string {
   if (dev.heroLayout === 'centered') {
     rules.push(`.cz-ea-hero-grid{grid-template-columns:1fr !important;text-align:center !important;justify-items:center;}.cz-ea-hero-grid > div:first-child,.cz-hero-text{text-align:center !important;display:flex;flex-direction:column;align-items:center;}.cz-hero-actions{justify-content:center !important;}`);
   } else if (dev.heroLayout === 'split') {
-    rules.push(`.cz-ea-hero-grid{grid-template-columns:1.05fr 0.95fr !important;text-align:left !important;}.cz-hero-text{text-align:left !important;align-items:flex-start !important;}.cz-hero-actions{justify-content:flex-start !important;}`);
+    if (opts?.isBase && opts?.useContainerQueries) {
+      rules.push(`@container cz-site (min-width:768px){.cz-ea-hero-grid{grid-template-columns:1.05fr 0.95fr !important;}}.cz-ea-hero-grid{text-align:left !important;}.cz-hero-text{text-align:left !important;align-items:flex-start !important;}.cz-hero-actions{justify-content:flex-start !important;}`);
+    } else {
+      rules.push(`.cz-ea-hero-grid{grid-template-columns:1.05fr 0.95fr !important;text-align:left !important;}.cz-hero-text{text-align:left !important;align-items:flex-start !important;}.cz-hero-actions{justify-content:flex-start !important;}`);
+    }
   }
 
   if (dev.heroTextAlign === 'center') {
@@ -241,15 +249,19 @@ function compileDeviceDesignRules(dev?: DeviceDesignOverrides): string {
   }
 
   if (dev.fontScale === 'compact') {
-    rules.push(`.cz-hero-title{font-size:clamp(1.65rem,3.6vw,2.6rem) !important;}`);
+    rules.push(`.cz-hero-title{font-size:clamp(1.65rem,3.6${vwUnit},2.6rem) !important;}`);
   } else if (dev.fontScale === 'large') {
-    rules.push(`.cz-hero-title{font-size:clamp(2.5rem,6vw,4.3rem) !important;}`);
+    rules.push(`.cz-hero-title{font-size:clamp(2.5rem,6${vwUnit},4.3rem) !important;}`);
   }
 
   return rules.join('');
 }
 
-export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: BusinessBlueprint): string {
+export function buildDesignOverrideCss(
+  templateId: TemplateEngineId,
+  bp: BusinessBlueprint,
+  options?: { useContainerQueries?: boolean }
+): string {
   const ov = getActiveDesignOverrides(templateId, bp);
   if (!ov) return '';
 
@@ -291,11 +303,13 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
     ? `.cz-ea-root a[href="#booking"],.cz-ea-root a[href="#services"],.cz-nr-root a[href="#booking"],.cz-nr-root a[href="#portfolio"],.cz-ms-root a[href="#booking"],.cz-submit-btn{border-radius:${radius} !important;}`
     : '';
 
+  const useCq = Boolean(options?.useContainerQueries);
+  const vwUnit = useCq ? 'cqw' : 'vw';
   const varsCss = varLines.length > 0 ? `[data-cuzmify-template="${templateId}"]{${varLines.join('')}}` : '';
-  const baseDeviceCss = compileDeviceDesignRules(ov);
-  const mobileCss = compileDeviceDesignRules(ov.responsive?.mobile);
-  const tabletCss = compileDeviceDesignRules(ov.responsive?.tablet);
-  const desktopCss = compileDeviceDesignRules(ov.responsive?.desktop);
+  const baseDeviceCss = compileDeviceDesignRules(ov, { useContainerQueries: useCq, isBase: true });
+  const mobileCss = compileDeviceDesignRules(ov.responsive?.mobile, { useContainerQueries: useCq });
+  const tabletCss = compileDeviceDesignRules(ov.responsive?.tablet, { useContainerQueries: useCq });
+  const desktopCss = compileDeviceDesignRules(ov.responsive?.desktop, { useContainerQueries: useCq });
   const sanitizedCustomCss =
     typeof ov.customCss === 'string' && ov.customCss.trim()
       ? ov.customCss
@@ -306,7 +320,7 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
           .replace(/javascript:|expression\s*\(|@import|behavior\s*:|-moz-binding/gi, '')
       : '';
   const safeCustomCss = sanitizedCustomCss
-    ? scopeCssToTemplate(sanitizedCustomCss, `[data-cuzmify-template="${templateId}"]`)
+    ? scopeCssToTemplate(sanitizedCustomCss, `[data-cuzmify-template="${templateId}"]`, { useContainerQueries: useCq })
     : '';
 
   const sharedSectionLayoutCss = [
@@ -316,7 +330,7 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
     `[data-cuzmify-template="${templateId}"] .cz-testimonials-marquee{overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);}`,
     `[data-cuzmify-template="${templateId}"] .cz-testimonials-track{display:flex;gap:16px;width:max-content;animation:czTestiMarquee 28s linear infinite;}`,
     `[data-cuzmify-template="${templateId}"] .cz-testimonials-marquee:hover .cz-testimonials-track{animation-play-state:paused;}`,
-    `[data-cuzmify-template="${templateId}"] .cz-testimonials-track .cz-testimonial-card{flex:0 0 340px;width:340px;max-width:82vw;}`,
+    `[data-cuzmify-template="${templateId}"] .cz-testimonials-track .cz-testimonial-card{flex:0 0 340px;width:340px;max-width:82${vwUnit};}`,
     `@keyframes czTestiMarquee{0%{transform:translate3d(0,0,0);}100%{transform:translate3d(-50%,0,0);}}`,
     `@media (prefers-reduced-motion:reduce){[data-cuzmify-template="${templateId}"] .cz-testimonials-marquee{overflow-x:auto;-webkit-mask-image:none;mask-image:none;}[data-cuzmify-template="${templateId}"] .cz-testimonials-track{animation:none;}}`,
     `[data-cuzmify-template="${templateId}"] .cz-testimonial-card{margin:0;padding:22px;border-radius:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;}`,
@@ -386,6 +400,7 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
   }
   const cinematicCss = cinematicCssParts.join('\n');
 
+  const bpQuery = options?.useContainerQueries ? '@container cz-site' : '@media';
   return [
     varsCss,
     fontOverrideCss,
@@ -393,9 +408,9 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
     sharedSectionLayoutCss,
     cinematicCss,
     baseDeviceCss,
-    mobileCss ? `@media (max-width:767px){${mobileCss}}` : '',
-    tabletCss ? `@media (min-width:768px) and (max-width:1023px){${tabletCss}}` : '',
-    desktopCss ? `@media (min-width:1024px){${desktopCss}}` : '',
+    mobileCss ? `${bpQuery} (max-width:767px){${mobileCss}}` : '',
+    tabletCss ? `${bpQuery} (min-width:768px) and (max-width:1023px){${tabletCss}}` : '',
+    desktopCss ? `${bpQuery} (min-width:1024px){${desktopCss}}` : '',
     safeCustomCss,
   ]
     .filter(Boolean)
@@ -406,7 +421,11 @@ export function buildDesignOverrideCss(templateId: TemplateEngineId, bp: Busines
  * Scopes arbitrary AI/user CSS strictly inside `[data-cuzmify-template="<id>"]` so global
  * selectors (`button`, `h1`, `body`, `*`, `:root`, etc.) can never leak into Studio UI or chrome.
  */
-export function scopeCssToTemplate(rawCss: string, scopeSelector: string): string {
+export function scopeCssToTemplate(
+  rawCss: string,
+  scopeSelector: string,
+  options?: { useContainerQueries?: boolean }
+): string {
   const clean = rawCss.replace(/\/\*[\s\S]*?\*\//g, '').trim();
   if (!clean) return '';
 
@@ -491,8 +510,19 @@ export function scopeCssToTemplate(rawCss: string, scopeSelector: string): strin
       const lowerHeader = header.toLowerCase();
 
       if (lowerHeader.startsWith('@media') || lowerHeader.startsWith('@supports') || lowerHeader.startsWith('@container')) {
+        let finalHeader = header;
+        if (options?.useContainerQueries && lowerHeader.startsWith('@media')) {
+          const mediaQueryBody = header.slice(6).trim().replace(/^screen\s+and\s+/i, '');
+          if (
+            /^\(\s*(?:min|max)-width\s*:[^)]+\)(?:\s+and\s+\(\s*(?:min|max)-width\s*:[^)]+\))*$/i.test(
+              mediaQueryBody
+            )
+          ) {
+            finalHeader = `@container cz-site ${mediaQueryBody}`;
+          }
+        }
         const scopedInner = scopeBlock(inner);
-        if (scopedInner) out += `${header}{${scopedInner}}`;
+        if (scopedInner) out += `${finalHeader}{${scopedInner}}`;
       } else if (lowerHeader.startsWith('@')) {
         // Keep @keyframes / @font-face / @property intact
         out += `${header}{${inner}}`;
