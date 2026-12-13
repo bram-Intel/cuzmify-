@@ -738,10 +738,13 @@ export function ReactBlockCanvas() {
 
   const viewportWidthClass =
     breakpoint === 'mobile'
-      ? 'w-[390px] max-w-full mx-auto shadow-[0_12px_40px_rgba(15,23,42,0.16)] rounded-b-2xl border-x border-slate-200'
+      ? 'w-[390px] min-w-[390px] mx-auto shadow-[0_12px_40px_rgba(15,23,42,0.16)] rounded-b-2xl border-x border-slate-200'
       : breakpoint === 'tablet'
-        ? 'w-[768px] max-w-full mx-auto shadow-[0_12px_40px_rgba(15,23,42,0.12)] rounded-b-2xl border-x border-slate-200'
-        : 'w-full';
+        ? 'w-[820px] min-w-[820px] mx-auto shadow-[0_12px_40px_rgba(15,23,42,0.12)] rounded-b-2xl border-x border-slate-200'
+        : 'w-full min-w-[1280px] shadow-[0_12px_40px_rgba(15,23,42,0.08)]';
+
+  const viewportLabel =
+    breakpoint === 'mobile' ? 'Mobile · 390px' : breakpoint === 'tablet' ? 'Tablet · 820px' : 'Desktop · 1280px';
 
   const vaultImages = (blueprint?.mediaVault || []).filter((m) => {
     const src = getAssetRenderSource(m) || m.url;
@@ -751,14 +754,11 @@ export function ReactBlockCanvas() {
   if (!blueprint) return null;
 
   return (
-    <div
-      ref={scrollWrapRef}
-      className="relative flex-1 w-full h-full overflow-y-auto overflow-x-hidden bg-[#E2E8F0]/55"
-    >
-      {/* Compact Multi-Page Switcher Bar */}
+    <div className="relative flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden bg-[#E2E8F0]/55">
+      {/* Compact Multi-Page Switcher Bar (pinned cleanly above scroll stage so it never overlaps the site's sticky navbar) */}
       <div
         data-cuzmify-canvas-chrome="true"
-        className="sticky top-0 z-40 px-3 py-1.5 bg-white/92 backdrop-blur-md border-b border-slate-200/90 flex items-center justify-between gap-2"
+        className="shrink-0 z-30 px-3 py-1.5 bg-white border-b border-slate-200/90 flex items-center justify-between gap-2"
       >
         <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
           <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0">
@@ -814,50 +814,60 @@ export function ReactBlockCanvas() {
           })}
         </div>
 
-        {!isPreviewMode && (
-          <div className="shrink-0">
-            {addingPage ? (
-              <form onSubmit={handleQuickAddSubPage} className="flex items-center gap-1">
-                <input
-                  type="text"
-                  autoFocus
-                  value={newPageTitle}
-                  onChange={(e) => setNewPageTitle(e.target.value)}
-                  placeholder="e.g. About, Pricing"
-                  className="w-36 px-2 py-1 rounded-lg text-[11px] bg-slate-50 border border-slate-300 focus:outline-none focus:border-[#0D5771]"
-                />
-                <button
-                  type="submit"
-                  className="px-2 py-1 rounded-lg bg-[#0D5771] text-white text-[10px] font-bold cursor-pointer"
-                >
-                  Add
-                </button>
+        <div className="shrink-0 flex items-center gap-2">
+          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500">
+            {viewportLabel}
+          </span>
+          {!isPreviewMode && (
+            <div>
+              {addingPage ? (
+                <form onSubmit={handleQuickAddSubPage} className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newPageTitle}
+                    onChange={(e) => setNewPageTitle(e.target.value)}
+                    placeholder="e.g. About, Pricing"
+                    className="w-36 px-2 py-1 rounded-lg text-[11px] bg-slate-50 border border-slate-300 focus:outline-none focus:border-[#0D5771]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-2 py-1 rounded-lg bg-[#0D5771] text-white text-[10px] font-bold cursor-pointer"
+                  >
+                    Add
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingPage(false);
+                      setNewPageTitle('');
+                    }}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setAddingPage(false);
-                    setNewPageTitle('');
-                  }}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                  onClick={() => setAddingPage(true)}
+                  className="px-2.5 py-1 rounded-lg bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <FilePlus2 className="w-3 h-3" />
+                  <span>Add Page</span>
                 </button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAddingPage(true)}
-                className="px-2.5 py-1 rounded-lg bg-[#0D5771]/10 hover:bg-[#0D5771]/18 text-[#0D5771] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                <FilePlus2 className="w-3 h-3" />
-                <span>Add Page</span>
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Responsive Viewport Frame (transform traps any fixed-position injected elements inside canvas) */}
+      {/* Scrollable True-Width Viewport Stage (horizontal scroll preserves exact live Desktop 1280px & Tablet 820px layouts) */}
+      <div
+        ref={scrollWrapRef}
+        className="relative flex-1 w-full min-h-0 overflow-y-auto overflow-x-auto bg-[#E2E8F0]/55"
+      >
+        {/* Responsive Viewport Frame (transform traps any fixed-position injected elements inside canvas) */}
       <div
         ref={stageRef}
         onMouseMove={handleMouseMove}
@@ -1157,12 +1167,13 @@ export function ReactBlockCanvas() {
           </div>
         )}
       </div>
+      </div>
 
-      {/* Floating Click-to-Swap Media Bar (when user clicks a Hero, Gallery, or Service photo) */}
+      {/* Floating Click-to-Swap Media Bar (pinned cleanly inside outer canvas so horizontal scroll never hides it) */}
       {!isPreviewMode && swapMediaTarget && (
         <div
           data-cuzmify-canvas-chrome="true"
-          className="sticky bottom-3 z-50 mx-auto w-[calc(100%-24px)] max-w-[680px] p-3 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl space-y-2.5"
+          className="absolute bottom-3 inset-x-3 z-50 mx-auto max-w-[680px] p-3 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-2xl space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
