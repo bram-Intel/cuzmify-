@@ -6,6 +6,7 @@ import { InstagramImporter } from '@/services/importer/instagram-importer';
 import { createDefaultBlueprint, type CurrencyCode, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { renderTemplateEngine } from '@/core/template-engines';
 import { resolveUniqueSubdomain } from '@/lib/subdomain';
+import { hasUnpublishedDraftChanges } from '@/lib/publish-state';
 
 async function resolveUserId() {
   const session = await auth();
@@ -43,6 +44,8 @@ const DASHBOARD_SITE_SELECT = {
 const STUDIO_SITE_SELECT = {
   ...DASHBOARD_SITE_SELECT,
   blueprintData: true,
+  publishedBlueprintData: true,
+  publishedAt: true,
 } as const;
 
 export async function GET(req: Request) {
@@ -92,9 +95,14 @@ export async function GET(req: Request) {
       }
 
       if (site) {
+        const hasUnpublishedChanges = hasUnpublishedDraftChanges(site);
+        const hasPublishedSnapshot = Boolean(site.publishedBlueprintData);
+        const { publishedBlueprintData: _omitPublishedBlob, ...safeStudioSite } = site;
         site = {
-          ...site,
+          ...safeStudioSite,
           plan: site.plan === 'pro' || owner?.plan === 'pro' ? 'pro' : 'free',
+          hasUnpublishedChanges,
+          hasPublishedSnapshot,
         };
       }
 

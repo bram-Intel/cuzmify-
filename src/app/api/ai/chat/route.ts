@@ -516,6 +516,26 @@ VENDOR REQUEST: "${message}"`;
                 .slice(0, 30) ||
               'studio';
             liveUrl = dbSite.liveUrl || `/s/${cleanSub}`;
+            const nextBpStr = JSON.stringify(bpCursor);
+            const aiPublishFields = shouldPublish
+              ? {
+                  status: 'live',
+                  subdomain: cleanSub,
+                  liveUrl,
+                  publishedBlueprintData: nextBpStr,
+                  publishedHtmlContent: rendered.fullHtml,
+                  publishedTemplateId: rendered.templateId,
+                  publishedAt: new Date(),
+                }
+              : dbSite.status === 'live' && !dbSite.publishedBlueprintData && dbSite.blueprintData
+                ? {
+                    // Freeze pre-migration live snapshot before saving new AI draft edits
+                    publishedBlueprintData: dbSite.blueprintData,
+                    publishedHtmlContent: dbSite.htmlContent,
+                    publishedTemplateId: dbSite.templateId,
+                    publishedAt: dbSite.updatedAt || new Date(),
+                  }
+                : {};
             await prisma.site.update({
               where: { id: dbSite.id },
               data: {
@@ -527,9 +547,9 @@ VENDOR REQUEST: "${message}"`;
                 currency: bpCursor.profile.currency || dbSite.currency,
                 whatsappPhone: bpCursor.modules?.whatsapp?.phoneNumber || dbSite.whatsappPhone,
                 instagramHandle: bpCursor.profile.instagramHandle || dbSite.instagramHandle,
-                blueprintData: JSON.stringify(bpCursor),
+                blueprintData: nextBpStr,
                 htmlContent: rendered.fullHtml,
-                ...(shouldPublish ? { status: 'live', subdomain: cleanSub, liveUrl } : {}),
+                ...aiPublishFields,
                 ...(shouldUnpublish ? { status: 'draft' } : {}),
                 updatedAt: new Date(),
               },

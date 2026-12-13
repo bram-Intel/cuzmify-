@@ -106,7 +106,9 @@ export async function GET(
       plan: true,
       status: true,
       templateId: true,
+      publishedTemplateId: true,
       blueprintData: true,
+      publishedBlueprintData: true,
     },
   });
 
@@ -115,12 +117,13 @@ export async function GET(
   }
 
   let bp: Partial<BusinessBlueprint> | null = null;
-  if (site.blueprintData) {
+  const activeRawBp = site.publishedBlueprintData || site.blueprintData;
+  if (activeRawBp) {
     try {
       bp =
-        typeof site.blueprintData === 'string'
-          ? (JSON.parse(site.blueprintData) as Partial<BusinessBlueprint>)
-          : (site.blueprintData as Partial<BusinessBlueprint>);
+        typeof activeRawBp === 'string'
+          ? (JSON.parse(activeRawBp) as Partial<BusinessBlueprint>)
+          : (activeRawBp as Partial<BusinessBlueprint>);
     } catch {
       bp = null;
     }

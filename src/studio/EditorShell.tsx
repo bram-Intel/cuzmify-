@@ -50,6 +50,10 @@ function EditorShellInner() {
   } = useEditor();
 
   const [liveSiteUrl, setLiveSiteUrl] = useState<string | null>(null);
+  const [siteStatus, setSiteStatus] = useState<'draft' | 'live'>('draft');
+  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(false);
+  const [hasPublishedSnapshot, setHasPublishedSnapshot] = useState(false);
+  const initialHydratedRef = React.useRef(false);
   const [sitePlan, setSitePlan] = useState<'free' | 'pro' | undefined>(() => getCachedDomainPlan(projectId));
   const [showMobileSections, setShowMobileSections] = useState(false);
   const [mobileInitialSectionKey, setMobileInitialSectionKey] = useState<string | null>(null);
@@ -94,7 +98,12 @@ function EditorShellInner() {
           customDomain: site.customDomain || null,
           verified: Boolean(site.domainVerified),
         });
-        if (site.status === 'live') {
+        const resolvedStatus: 'draft' | 'live' = site.status === 'live' ? 'live' : 'draft';
+        setSiteStatus(resolvedStatus);
+        setHasUnpublishedChanges(Boolean(site.hasUnpublishedChanges));
+        setHasPublishedSnapshot(Boolean(site.hasPublishedSnapshot));
+        initialHydratedRef.current = true;
+        if (resolvedStatus === 'live') {
           setLiveSiteUrl(
             resolveLiveSiteHref({
               subdomain: site.subdomain,
@@ -223,6 +232,23 @@ function EditorShellInner() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPreviewMode, handlePreviewToggle, handleSave, handleUndo, handleRedo, service]);
 
+  useEffect(() => {
+    if (!service || siteStatus !== 'live') return;
+    let armed = false;
+    const armTimer = window.setTimeout(() => {
+      armed = true;
+    }, 900);
+    const unsub = service.onBlueprintChange(() => {
+      if (armed && initialHydratedRef.current) {
+        setHasUnpublishedChanges(true);
+      }
+    });
+    return () => {
+      window.clearTimeout(armTimer);
+      unsub();
+    };
+  }, [service, siteStatus]);
+
   const handlePublish = async (): Promise<string> => {
     setIsPublishing(true);
     const cleanSubdomain = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) || 'studio';
@@ -241,11 +267,39 @@ function EditorShellInner() {
         throw new Error('Failed to publish website');
       }
       service.saveToLocalStorage(projectId);
+      setSiteStatus('live');
+      setHasUnpublishedChanges(false);
+      setHasPublishedSnapshot(true);
       setLiveSiteUrl(resolveLiveSiteHref({ subdomain: cleanSubdomain, liveUrl: publicUrl }));
     }
 
     setIsPublishing(false);
     return publicUrl;
+  };
+
+  const handleDiscardDraft = async (): Promise<void> => {
+    if (!service || !projectId) return;
+    const res = await fetch('/api/sites/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ siteId: projectId, discardDraft: true }),
+    });
+    if (!res.ok) {
+      setSaveToast('Could not restore live version.');
+      setTimeout(() => setSaveToast(null), 2600);
+      return;
+    }
+    const data = await res.json();
+    if (data?.blueprintData) {
+      try {
+        const parsed = typeof data.blueprintData === 'string' ? JSON.parse(data.blueprintData) : data.blueprintData;
+        service.applyExternalBlueprint(parsed, projectId);
+        service.saveToLocalStorage(projectId);
+      } catch {}
+    }
+    setHasUnpublishedChanges(false);
+    setSaveToast('✓ Draft discarded — restored your live published site');
+    setTimeout(() => setSaveToast(null), 3000);
   };
 
   return (
@@ -260,6 +314,10 @@ function EditorShellInner() {
           onPublish={() => setShowPublish(true)}
           isPublishing={isPublishing}
           liveUrl={liveSiteUrl}
+          isLive={siteStatus === 'live'}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          hasPublishedSnapshot={hasPublishedSnapshot}
+          onDiscardDraft={handleDiscardDraft}
           isRightPanelOpen={isRightPanelOpen}
           onToggleRightPanel={() => setIsRightPanelOpen(!isRightPanelOpen)}
         />
@@ -439,6 +497,13 @@ function EditorShellInner() {
         <PublishModal
           onClose={() => setShowPublish(false)}
           onPublish={handlePublish}
+          isLive={siteStatus === 'live'}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          hasPublishedSnapshot={hasPublishedSnapshot}
+          onDiscardDraft={async () => {
+            await handleDiscardDraft();
+            setShowPublish(false);
+          }}
         />
       )}
     </div>

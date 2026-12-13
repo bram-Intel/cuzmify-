@@ -11,6 +11,7 @@ import {
   getSiteUnavailableDateKeys,
   resolvePublicSiteBasePath,
 } from '@/lib/public-site-loader';
+import { resolvePublishedSiteSnapshot } from '@/lib/publish-state';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 
 interface SubPageProps {
@@ -21,10 +22,11 @@ export async function generateMetadata({ params }: SubPageProps): Promise<Metada
   const { domain, slug } = await params;
   const site = await getPublicSiteByDomain(domain);
   const baseMeta = buildPublicSiteMetadata(site as any, domain);
-  if (!site || !(site as any).blueprintData) return baseMeta;
+  const published = resolvePublishedSiteSnapshot(site as any);
+  if (!site || !published.isLive || !published.blueprintRaw) return baseMeta;
 
   try {
-    const bp = JSON.parse((site as any).blueprintData) as BusinessBlueprint;
+    const bp = JSON.parse(published.blueprintRaw) as BusinessBlueprint;
     const targetSlug = decodeURIComponent(slug).toLowerCase().trim();
     const matched = (bp.pages || []).find((p) => p.slug.toLowerCase() === targetSlug);
     if (!matched) return baseMeta;
@@ -59,12 +61,13 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
     resolvePublicSiteBasePath(domain),
   ]);
 
+  const published = resolvePublishedSiteSnapshot(site as any);
   let parsedBlueprint: BusinessBlueprint | null = null;
-  let resolvedTplId = resolveTemplateEngineId((site as any)?.templateId || site?.template);
+  let resolvedTplId = resolveTemplateEngineId(published.templateId || (site as any)?.templateId || site?.template);
 
-  if (site && (site as any).blueprintData) {
+  if (site && published.isLive && published.blueprintRaw) {
     try {
-      const bp = JSON.parse((site as any).blueprintData) as BusinessBlueprint;
+      const bp = JSON.parse(published.blueprintRaw) as BusinessBlueprint;
       if (bp && bp.profile) {
         parsedBlueprint = bp;
         resolvedTplId = resolveTemplateEngineId(bp.templateId || resolvedTplId);

@@ -297,6 +297,7 @@ export async function POST(req: Request) {
           (bp.profile.name || site.name).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) ||
           'studio';
         const liveUrl = `/s/${cleanSlug}`;
+        const publishedBpStr = JSON.stringify(bp);
         await prisma.site.update({
           where: { id: site.id },
           data: {
@@ -304,6 +305,10 @@ export async function POST(req: Request) {
             subdomain: cleanSlug,
             liveUrl,
             htmlContent: rendered.fullHtml,
+            publishedBlueprintData: publishedBpStr,
+            publishedHtmlContent: rendered.fullHtml,
+            publishedTemplateId: rendered.templateId,
+            publishedAt: new Date(),
             updatedAt: new Date(),
           },
         });
@@ -390,6 +395,15 @@ export async function POST(req: Request) {
 
       if (toolName !== 'get_site_blueprint' && toolName !== 'inspect_rendered_page') {
         const rendered = renderTemplateEngine(exec.blueprint.templateId, exec.blueprint, { siteId: site.id });
+        const freezeLegacyLive =
+          site.status === 'live' && !site.publishedBlueprintData && site.blueprintData
+            ? {
+                publishedBlueprintData: site.blueprintData,
+                publishedHtmlContent: site.htmlContent,
+                publishedTemplateId: site.templateId,
+                publishedAt: site.updatedAt || new Date(),
+              }
+            : {};
         await prisma.site.update({
           where: { id: site.id },
           data: {
@@ -401,11 +415,13 @@ export async function POST(req: Request) {
             whatsappPhone: exec.blueprint.modules.whatsapp.phoneNumber || site.whatsappPhone,
             blueprintData: JSON.stringify(exec.blueprint),
             htmlContent: rendered.fullHtml,
+            ...freezeLegacyLive,
             updatedAt: new Date(),
           },
         });
       }
 
+      const isReadOnlyMcp = toolName === 'get_site_blueprint' || toolName === 'inspect_rendered_page';
       const contentBlocks: Array<{ type: string; text?: string; data?: string; mimeType?: string }> = [
         {
           type: 'text',
@@ -413,6 +429,13 @@ export async function POST(req: Request) {
             success: true,
             siteId: site.id,
             summary: exec.changeSummary,
+            ...(!isReadOnlyMcp
+              ? {
+                  savedToDraft: true,
+                  liveStatusNote:
+                    'Saved to Studio Draft. Your live public site remains unchanged until you call publish_site or click Publish Updates in Studio.',
+                }
+              : {}),
             ...(exec.data ? { data: exec.data } : {}),
           }),
         },

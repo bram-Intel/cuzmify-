@@ -10,6 +10,7 @@ import {
   getSiteUnavailableDateKeys,
   resolvePublicSiteBasePath,
 } from '@/lib/public-site-loader';
+import { resolvePublishedSiteSnapshot } from '@/lib/publish-state';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
@@ -29,15 +30,15 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
   const { domain } = await params;
   const site = await getPublicSiteByDomain(domain);
 
-  // Canonical Phase 2 React Renderer: render modern blueprintData sites directly via
-  // React Server Components + lightweight Client Islands (legacy grapesData sites fall back cleanly to HTML).
+  // Serve strictly the Published Snapshot to live visitors (draft edits stay isolated in Studio until Publish).
+  const published = resolvePublishedSiteSnapshot(site as any);
   let parsedBlueprint: BusinessBlueprint | null = null;
   let finalHtml = '';
-  let resolvedTplId = resolveTemplateEngineId((site as any)?.templateId || site?.template);
+  let resolvedTplId = resolveTemplateEngineId(published.templateId || (site as any)?.templateId || site?.template);
 
-  if (site && (site as any).blueprintData && !(site as any).grapesData) {
+  if (site && published.isLive && published.blueprintRaw && !(site as any).grapesData) {
     try {
-      const bp = JSON.parse((site as any).blueprintData) as BusinessBlueprint;
+      const bp = JSON.parse(published.blueprintRaw) as BusinessBlueprint;
       if (bp && bp.profile) {
         parsedBlueprint = bp;
         resolvedTplId = resolveTemplateEngineId(bp.templateId || resolvedTplId);
@@ -45,8 +46,8 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
     } catch {}
   }
 
-  if (!parsedBlueprint && site?.htmlContent) {
-    finalHtml = site.htmlContent;
+  if (!parsedBlueprint && published.isLive && published.htmlContent) {
+    finalHtml = published.htmlContent;
   }
 
   // If site not published yet or not found, show elegant placeholder

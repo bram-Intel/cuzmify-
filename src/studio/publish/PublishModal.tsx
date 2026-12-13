@@ -19,11 +19,22 @@ import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
 interface PublishModalProps {
   onClose: () => void;
   onPublish: () => Promise<string>;
+  isLive?: boolean;
+  hasUnpublishedChanges?: boolean;
+  hasPublishedSnapshot?: boolean;
+  onDiscardDraft?: () => Promise<void>;
 }
 
 type PublishState = 'ready' | 'publishing' | 'success' | 'error';
 
-export function PublishModal({ onClose, onPublish }: PublishModalProps) {
+export function PublishModal({
+  onClose,
+  onPublish,
+  isLive = false,
+  hasUnpublishedChanges = false,
+  hasPublishedSnapshot = false,
+  onDiscardDraft,
+}: PublishModalProps) {
   const { businessName } = useEditor();
   const [mounted, setMounted] = useState(false);
   const [state, setState] = useState<PublishState>('ready');
@@ -83,10 +94,16 @@ export function PublishModal({ onClose, onPublish }: PublishModalProps) {
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-[#1A202C] font-display">
                 {state === 'success'
-                  ? '🎉 Your Website is Live!'
+                  ? isLive
+                    ? '🎉 Live Site Updated!'
+                    : '🎉 Your Website is Live!'
                   : state === 'publishing'
-                    ? 'Publishing Your Site…'
-                    : 'Publish Your Website'}
+                    ? 'Publishing Your Updates…'
+                    : isLive && hasUnpublishedChanges
+                      ? 'Publish Latest Updates'
+                      : isLive
+                        ? 'Your Website is Live'
+                        : 'Publish Your Website'}
               </h2>
               <p className="text-[11px] text-[#64748B] font-mono truncate">
                 {activeShareUrl.replace(/^https?:\/\//, '')}
@@ -119,14 +136,21 @@ export function PublishModal({ onClose, onPublish }: PublishModalProps) {
                 </div>
               </div>
 
+              {isLive && hasUnpublishedChanges && (
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                  <strong>Draft mode active:</strong> Visitors still see your previous published version until you click{' '}
+                  <strong>Publish Updates</strong> below.
+                </div>
+              )}
+
               <div className="space-y-2 text-xs text-[#475569]">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Saves your latest portfolio photos, rates &amp; look</span>
+                  <span>Pushes your latest draft photos, services &amp; design live</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Enables live client enquiries &amp; WhatsApp booking</span>
+                  <span>Future edits stay safely in Draft until you publish again</span>
                 </div>
               </div>
 
@@ -142,9 +166,29 @@ export function PublishModal({ onClose, onPublish }: PublishModalProps) {
                   className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#0D5771] to-[#3498E3] hover:opacity-95 text-white font-bold text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Rocket className="w-4 h-4" />
-                  <span>Publish Now</span>
+                  <span>
+                    {isLive && hasUnpublishedChanges
+                      ? 'Publish Updates'
+                      : isLive
+                        ? 'Republish Live'
+                        : 'Publish Now'}
+                  </span>
                 </button>
               </div>
+
+              {isLive && hasUnpublishedChanges && hasPublishedSnapshot && onDiscardDraft && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm('Discard unpublished draft edits and restore your live site?')) {
+                      void onDiscardDraft();
+                    }
+                  }}
+                  className="w-full py-2 text-[11px] font-semibold text-amber-700 hover:text-amber-900 hover:underline cursor-pointer"
+                >
+                  Discard draft &amp; restore currently live version
+                </button>
+              )}
             </>
           )}
 

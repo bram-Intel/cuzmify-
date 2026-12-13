@@ -9,6 +9,8 @@ export interface PublicSiteRecord {
   category?: string | null;
   whatsappPhone?: string | null;
   blueprintData?: string | null;
+  publishedBlueprintData?: string | null;
+  publishedAt?: Date | string | null;
   updatedAt?: Date | string | null;
 }
 
@@ -30,7 +32,7 @@ export function buildPublicSiteMetadata(site: PublicSiteRecord | null, fallbackS
     };
   }
 
-  const bp = parseSiteBlueprint(site.blueprintData);
+  const bp = parseSiteBlueprint(site.publishedBlueprintData || site.blueprintData);
   const seo = bp?.seo || {};
   const profile = bp?.profile;
 
@@ -49,7 +51,8 @@ export function buildPublicSiteMetadata(site: PublicSiteRecord | null, fallbackS
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     (rootDomain ? `https://${rootDomain}` : 'https://cuzmify.com');
 
-  const versionTag = site.updatedAt ? Math.floor(new Date(site.updatedAt).getTime() / 1000) : 1;
+  const versionTs = site.publishedAt || site.updatedAt;
+  const versionTag = versionTs ? Math.floor(new Date(versionTs).getTime() / 1000) : 1;
   const dynamicPreviewUrl = `${appOrigin}/api/sites/${encodeURIComponent(site.id)}/preview-image?v=${versionTag}`;
 
   // Prefer explicit user-configured ogImageUrl; otherwise always serve our dynamic 1200x630
@@ -102,7 +105,7 @@ export function buildPublicSiteJsonLd(
   site: PublicSiteRecord,
   baseOrigin = process.env.NEXT_PUBLIC_ROOT_DOMAIN ? `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN}` : 'https://cuzmify.com'
 ) {
-  const bp = parseSiteBlueprint(site.blueprintData);
+  const bp = parseSiteBlueprint(site.publishedBlueprintData || site.blueprintData);
   const seo = bp?.seo || {};
   const profile = bp?.profile;
   const services = (bp?.modules?.services?.items || []).filter((s) => s.enabled !== false);

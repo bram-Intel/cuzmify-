@@ -5,6 +5,7 @@ import { auth } from '@/auth';
 import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import { isSubdomainUniqueError, resolveUniqueSubdomain } from '@/lib/subdomain';
+import { hasUnpublishedDraftChanges } from '@/lib/publish-state';
 
 async function readOnboardingIgToken(): Promise<{ accessToken?: string; expiresAt?: Date; handle?: string }> {
   try {
@@ -27,6 +28,8 @@ export async function POST(req: Request) {
     const session = await auth();
     const body = await req.json();
     const { siteId, name, template, templateId, nicheId, category, htmlContent, grapesData, theme, domain, status, liveUrl } = body;
+    const isPublishing = status === 'live' || body.publish === true;
+    const isDiscardingDraft = body.discardDraft === true;
 
     let userId = session?.user?.id;
     if (!userId && session?.user?.email) {
@@ -114,12 +117,72 @@ export async function POST(req: Request) {
           );
         }
 
+        if (isDiscardingDraft) {
+          if (!existing.publishedBlueprintData) {
+            return NextResponse.json(
+              { error: 'No published live snapshot found to restore.' },
+              { status: 400 }
+            );
+          }
+          const restoredTplId = resolveTemplateEngineId(existing.publishedTemplateId || existing.templateId);
+          savedSite = await prisma.site.update({
+            where: { id: targetId },
+            data: {
+              blueprintData: existing.publishedBlueprintData,
+              htmlContent: existing.publishedHtmlContent || existing.htmlContent,
+              templateId: restoredTplId,
+              template: TEMPLATE_ENGINES[restoredTplId]?.name || existing.template,
+              updatedAt: new Date(),
+            },
+          });
+          return NextResponse.json({
+            success: true,
+            restored: true,
+            blueprintData: savedSite.blueprintData,
+            site: {
+              id: savedSite.id,
+              name: savedSite.name,
+              subdomain: savedSite.subdomain,
+              domain: savedSite.domain,
+              status: savedSite.status,
+              liveUrl: savedSite.liveUrl,
+              publishedAt: savedSite.publishedAt,
+              hasUnpublishedChanges: false,
+              hasPublishedSnapshot: Boolean(savedSite.publishedBlueprintData),
+              updatedAt: savedSite.updatedAt,
+            },
+          });
+        }
+
         const requestedSubdomain = typeof body.subdomain === 'string' ? body.subdomain.trim() : '';
         const activeSubdomain =
           requestedSubdomain && requestedSubdomain !== existing.subdomain
             ? await resolveUniqueSubdomain(requestedSubdomain, existing.id)
             : existing.subdomain || (await resolveUniqueSubdomain(desiredSubdomainInput, existing.id));
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId || existing.templateId);
+        const nextBlueprintStr =
+          body.blueprintData !== undefined
+            ? typeof body.blueprintData === 'string'
+              ? body.blueprintData
+              : JSON.stringify(body.blueprintData)
+            : existing.blueprintData;
+        const nextHtml = resolveHtmlForSave(targetId, existing.htmlContent);
+        const publishFields = isPublishing
+          ? {
+              publishedBlueprintData: nextBlueprintStr,
+              publishedHtmlContent: nextHtml,
+              publishedTemplateId: resolvedTplId,
+              publishedAt: new Date(),
+            }
+          : existing.status === 'live' && !existing.publishedBlueprintData && existing.blueprintData
+            ? {
+                // Freeze pre-migration live snapshot before writing new draft edits
+                publishedBlueprintData: existing.blueprintData,
+                publishedHtmlContent: existing.htmlContent,
+                publishedTemplateId: existing.templateId,
+                publishedAt: existing.updatedAt || new Date(),
+              }
+            : {};
 
         savedSite = await prisma.site.update({
           where: { id: targetId },
@@ -131,14 +194,10 @@ export async function POST(req: Request) {
             templateId: resolvedTplId,
             template: template || TEMPLATE_ENGINES[resolvedTplId]?.name || existing.template,
             category: category || parsedBlueprint?.profile?.category || existing.category,
-            htmlContent: resolveHtmlForSave(targetId, existing.htmlContent),
+            htmlContent: nextHtml,
             grapesData: resolveGrapesDataForSave(existing.grapesData),
-            blueprintData:
-              body.blueprintData !== undefined
-                ? typeof body.blueprintData === 'string'
-                  ? body.blueprintData
-                  : JSON.stringify(body.blueprintData)
-                : existing.blueprintData,
+            blueprintData: nextBlueprintStr,
+            ...publishFields,
             theme: theme || existing.theme,
             instagramHandle: body.instagramHandle !== undefined ? body.instagramHandle : existing.instagramHandle || igCookieToken.handle,
             ...(igCookieToken.accessToken && !existing.instagramToken
@@ -172,6 +231,18 @@ export async function POST(req: Request) {
               htmlContent: resolveHtmlForSave(targetId),
               grapesData: grapesData ? (typeof grapesData === 'string' ? grapesData : JSON.stringify(grapesData)) : undefined,
               blueprintData: body.blueprintData ? (typeof body.blueprintData === 'string' ? body.blueprintData : JSON.stringify(body.blueprintData)) : undefined,
+              ...(isPublishing
+                ? {
+                    publishedBlueprintData: body.blueprintData
+                      ? typeof body.blueprintData === 'string'
+                        ? body.blueprintData
+                        : JSON.stringify(body.blueprintData)
+                      : undefined,
+                    publishedHtmlContent: resolveHtmlForSave(targetId),
+                    publishedTemplateId: resolvedTplId,
+                    publishedAt: new Date(),
+                  }
+                : {}),
               theme: theme || 'bram-light',
               instagramHandle: body.instagramHandle || igCookieToken.handle || undefined,
               ...(igCookieToken.accessToken
@@ -202,6 +273,29 @@ export async function POST(req: Request) {
             ? await resolveUniqueSubdomain(requestedSubdomain, existing.id)
             : existing.subdomain || (await resolveUniqueSubdomain(desiredSubdomainInput, existing.id));
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId || existing.templateId);
+        const nextBlueprintStr =
+          body.blueprintData !== undefined
+            ? typeof body.blueprintData === 'string'
+              ? body.blueprintData
+              : JSON.stringify(body.blueprintData)
+            : existing.blueprintData;
+        const nextHtml = resolveHtmlForSave(existing.id, existing.htmlContent);
+        const publishFields = isPublishing
+          ? {
+              publishedBlueprintData: nextBlueprintStr,
+              publishedHtmlContent: nextHtml,
+              publishedTemplateId: resolvedTplId,
+              publishedAt: new Date(),
+            }
+          : existing.status === 'live' && !existing.publishedBlueprintData && existing.blueprintData
+            ? {
+                publishedBlueprintData: existing.blueprintData,
+                publishedHtmlContent: existing.htmlContent,
+                publishedTemplateId: existing.templateId,
+                publishedAt: existing.updatedAt || new Date(),
+              }
+            : {};
+
         savedSite = await prisma.site.update({
           where: { id: existing.id },
           data: {
@@ -212,14 +306,10 @@ export async function POST(req: Request) {
             templateId: resolvedTplId,
             template: template || TEMPLATE_ENGINES[resolvedTplId]?.name || existing.template,
             category: category || parsedBlueprint?.profile?.category || existing.category,
-            htmlContent: resolveHtmlForSave(existing.id, existing.htmlContent),
+            htmlContent: nextHtml,
             grapesData: resolveGrapesDataForSave(existing.grapesData),
-            blueprintData:
-              body.blueprintData !== undefined
-                ? typeof body.blueprintData === 'string'
-                  ? body.blueprintData
-                  : JSON.stringify(body.blueprintData)
-                : existing.blueprintData,
+            blueprintData: nextBlueprintStr,
+            ...publishFields,
             theme: theme || existing.theme,
             instagramHandle: body.instagramHandle !== undefined ? body.instagramHandle : existing.instagramHandle || igCookieToken.handle,
             ...(igCookieToken.accessToken && !existing.instagramToken
@@ -252,6 +342,18 @@ export async function POST(req: Request) {
               htmlContent: resolveHtmlForSave(undefined),
               grapesData: grapesData ? (typeof grapesData === 'string' ? grapesData : JSON.stringify(grapesData)) : undefined,
               blueprintData: body.blueprintData ? (typeof body.blueprintData === 'string' ? body.blueprintData : JSON.stringify(body.blueprintData)) : undefined,
+              ...(isPublishing
+                ? {
+                    publishedBlueprintData: body.blueprintData
+                      ? typeof body.blueprintData === 'string'
+                        ? body.blueprintData
+                        : JSON.stringify(body.blueprintData)
+                      : undefined,
+                    publishedHtmlContent: resolveHtmlForSave(targetId),
+                    publishedTemplateId: resolvedTplId,
+                    publishedAt: new Date(),
+                  }
+                : {}),
               theme: theme || 'bram-light',
               instagramHandle: body.instagramHandle || igCookieToken.handle || undefined,
               ...(igCookieToken.accessToken
@@ -280,6 +382,9 @@ export async function POST(req: Request) {
         domain: savedSite.domain,
         status: savedSite.status,
         liveUrl: savedSite.liveUrl,
+        publishedAt: savedSite.publishedAt,
+        hasUnpublishedChanges: hasUnpublishedDraftChanges(savedSite),
+        hasPublishedSnapshot: Boolean(savedSite.publishedBlueprintData),
         updatedAt: savedSite.updatedAt,
       },
     });

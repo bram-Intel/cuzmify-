@@ -103,6 +103,10 @@ model Site {
   htmlContent             String?
   grapesData              String?
   blueprintData           String?
+  publishedBlueprintData  String?
+  publishedHtmlContent    String?
+  publishedTemplateId     String?
+  publishedAt             DateTime?
   theme                   String?   @default("bram-light")
   instagramHandle         String?
   instagramToken          String?
