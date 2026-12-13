@@ -310,9 +310,10 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   <div
                     style={{
                       display: 'flex',
+                      flexWrap: 'wrap',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: 12,
+                      gap: 8,
                       paddingTop: 12,
                       borderTop: `1px solid ${tokens.borderVar}`,
                     }}

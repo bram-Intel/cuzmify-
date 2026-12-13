@@ -810,6 +810,10 @@ export const ENGINE_PRIMITIVES_CSS = `
     grid-template-columns: 1fr;
     gap: 16px;
   }
+  .cz-services-cards .cz-service-card {
+    min-width: 0;
+    box-sizing: border-box;
+  }
   @container cz-site (min-width: 640px) {
     .cz-services-cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -825,7 +829,6 @@ export const ENGINE_PRIMITIVES_CSS = `
     gap: 12px !important;
   }
   section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-services-cards .cz-service-card {
-    max-width: 340px;
     width: 100%;
     padding: 13px 14px !important;
     border-radius: 14px !important;

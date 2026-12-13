@@ -826,6 +826,7 @@ export function SectionSettingsPanel({
     const currentLayout =
       overrides.servicesLayout || (activeTpl === 'editorial-atelier' ? 'editorial_list' : 'card_grid');
     const currentCols = overrides.servicesColumns || (activeTpl === 'modern-studio' ? 3 : 2);
+    const mobileServiceCols = overrides.responsive?.mobile?.servicesColumns || 1;
     const currentLimit = overrides.servicesLimit || Math.max(6, totalServices || 6);
 
     return (
@@ -856,17 +857,30 @@ export function SectionSettingsPanel({
           />
 
           {currentLayout === 'card_grid' ? (
-            <SegmentedChoice
-              label="Cards Per Row (Desktop)"
-              columns={3}
-              value={currentCols}
-              options={[
-                { value: 1, label: '1' },
-                { value: 2, label: '2' },
-                { value: 3, label: '3' },
-              ]}
-              onChange={(val) => patchDesign({ servicesColumns: val })}
-            />
+            <>
+              <SegmentedChoice
+                label="Cards Per Row (Desktop)"
+                columns={3}
+                value={currentCols}
+                options={[
+                  { value: 1, label: '1' },
+                  { value: 2, label: '2' },
+                  { value: 3, label: '3' },
+                ]}
+                onChange={(val) => patchDesign({ servicesColumns: val })}
+              />
+              <SegmentedChoice
+                label="Cards Per Row (Phone)"
+                columns={3}
+                value={mobileServiceCols}
+                options={[
+                  { value: 1, label: '1' },
+                  { value: 2, label: '2' },
+                  { value: 3, label: '3' },
+                ]}
+                onChange={(val) => patchMobileDesign({ servicesColumns: val })}
+              />
+            </>
           ) : null}
 
           <ToggleRow

@@ -63,15 +63,15 @@ function SaveIndicator({ isLive, hasUnpublishedChanges }: { isLive?: boolean; ha
   if (saveState === 'saved') {
     if (isLive && hasUnpublishedChanges) {
       return (
-        <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-          <span>Draft saved · Unpublished</span>
+        <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600 whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+          <span>Draft saved</span>
         </span>
       );
     }
     return (
-      <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-600">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+      <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-600 whitespace-nowrap">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
         <span>{isLive ? 'Live & synced' : 'Draft saved'}</span>
       </span>
     );

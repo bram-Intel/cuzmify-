@@ -251,8 +251,12 @@ function compileDeviceDesignRules(
 
   if (typeof dev.servicesColumns === 'number' && dev.servicesColumns >= 1 && dev.servicesColumns <= 3) {
     const sCols = Math.round(dev.servicesColumns);
-    if (opts?.isBase && opts?.useContainerQueries) {
-      rules.push(`@container cz-site (min-width:768px){.cz-services-cards{display:grid !important;grid-template-columns:repeat(${sCols},minmax(0,1fr)) !important;gap:16px !important;}}`);
+    if (opts?.useContainerQueries) {
+      if (opts?.isBase) {
+        rules.push(`@container cz-site (min-width:768px){.cz-services-cards{display:grid !important;grid-template-columns:repeat(${sCols},minmax(0,1fr)) !important;gap:16px !important;}}`);
+      } else {
+        rules.push(`.cz-services-cards{display:grid !important;grid-template-columns:repeat(${sCols},minmax(0,1fr)) !important;gap:12px !important;}`);
+      }
     } else {
       rules.push(`.services-grid{display:grid !important;grid-template-columns:repeat(${sCols},1fr) !important;gap:16px !important;}`);
     }
