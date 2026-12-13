@@ -13,7 +13,6 @@ import {
   Trash2,
   CheckCircle2,
   ExternalLink,
-  MessageCircle,
   Clock,
   Crown,
   ShieldCheck,
@@ -32,6 +31,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { useEditor } from '../engine/EditorContext';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { SUPPORTED_CURRENCIES, type CurrencyCode, type ServiceItem, type ServicePriceMode, type ProductItem, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { NICHE_LIST, resolveNicheBlueprint } from '@/core/niche-blueprints';
 import { uploadMediaFile } from '@/lib/media-upload';
@@ -598,25 +598,30 @@ export function StudioInfrastructureHub({
           {/* ── 1. WHATSAPP TAB ── */}
           {activeTab === 'whatsapp' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm font-bold text-emerald-950 font-display">
-                    <MessageCircle className="w-5 h-5 text-emerald-600" />
-                    <span>WhatsApp Conversational Booking &amp; Order Engine</span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-emerald-50/90 border border-emerald-200/90">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <WhatsAppIcon className="w-5 h-5" />
                   </div>
-                  <p className="text-xs text-emerald-800 max-w-2xl leading-relaxed">
-                    Changing your phone number or message formulas here updates all booking buttons across your website automatically.
-                  </p>
+                  <div className="space-y-1 min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-emerald-950 font-display leading-snug">
+                      WhatsApp Booking &amp; Order Link
+                    </h3>
+                    <p className="text-xs text-emerald-800 max-w-2xl leading-relaxed">
+                      Changing your phone number or message templates here updates every booking button across your website automatically.
+                    </p>
+                  </div>
                 </div>
 
                 <a
                   href={testWhatsAppUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm shrink-0"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold transition-all shadow-sm shrink-0"
                 >
+                  <WhatsAppIcon className="w-4 h-4 shrink-0" />
                   <span>Test WhatsApp Link</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 </a>
               </div>
 

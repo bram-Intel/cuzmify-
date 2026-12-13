@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Eye, MessageCircle, Inbox, TrendingUp, BarChart3 } from 'lucide-react';
+import { Eye, Inbox, TrendingUp, BarChart3 } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 
 export interface DailyMetricPoint {
   dateKey: string; // YYYY-MM-DD
@@ -37,19 +38,20 @@ export function SiteAnalyticsSection({ analytics }: { analytics: DashboardAnalyt
 
   return (
     <section className="space-y-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-[#1A202C] font-display flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-[#0D5771]" />
-            <span>Live Site Performance</span>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base sm:text-lg font-bold text-[#1A202C] font-display flex items-center gap-2 min-w-0">
+            <BarChart3 className="w-4 h-4 text-[#0D5771] shrink-0" />
+            <span className="truncate">Live Site Performance</span>
           </h2>
-          <p className="text-xs text-[#64748B]">
-            Real-time visitor views and WhatsApp booking taps across your published sites.
-          </p>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#0D5771]/8 text-[#0D5771] border border-[#0D5771]/15 whitespace-nowrap shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#0D5771]" />
+            <span>Last 30 Days</span>
+          </span>
         </div>
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]">
-          Last 30 Days
-        </span>
+        <p className="text-xs text-[#64748B]">
+          Real-time visitor views and WhatsApp booking taps across your published sites.
+        </p>
       </div>
 
       {/* 4 KPI Cards */}
@@ -72,8 +74,8 @@ export function SiteAnalyticsSection({ analytics }: { analytics: DashboardAnalyt
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-2xs space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-[#64748B]">WhatsApp Taps</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <MessageCircle className="w-3.5 h-3.5" />
+            <div className="w-7 h-7 rounded-lg bg-[#25D366]/12 text-[#16A34A] flex items-center justify-center">
+              <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
             </div>
           </div>
           <div className="text-2xl font-black text-[#0F172A] font-display tabular-nums">

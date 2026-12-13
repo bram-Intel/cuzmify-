@@ -739,7 +739,10 @@ export function MobilePreviewPane() {
 
       {/* Floating Post-AI Result Pill (Shows live confirmation + 1-tap Undo & Reply above mobile dock) */}
       {!mobileAiOpen && mobileAiBanner && (
-        <div className="lg:hidden fixed bottom-[76px] inset-x-3 z-[68] flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-[#071A24]/95 text-white border border-sky-400/30 shadow-[0_12px_36px_rgba(2,6,23,0.45)] backdrop-blur-md animate-in fade-in duration-200">
+        <div
+          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 90px)' }}
+          className="lg:hidden fixed inset-x-3 z-[68] flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-[#071A24]/95 text-white border border-sky-400/30 shadow-[0_12px_36px_rgba(2,6,23,0.45)] backdrop-blur-md animate-in fade-in duration-200"
+        >
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="text-xs font-semibold truncate">{mobileAiBanner.summary}</span>
@@ -1071,7 +1074,10 @@ export function MobilePreviewPane() {
         };
 
         return (
-          <div className="fixed inset-x-3 bottom-[74px] z-[68] flex justify-center pointer-events-none animate-in slide-in-from-bottom-2 duration-150">
+          <div
+            style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 88px)' }}
+            className="fixed inset-x-3 z-[68] flex justify-center pointer-events-none animate-in slide-in-from-bottom-2 duration-150"
+          >
             <div className="w-full max-w-md pointer-events-auto rounded-2xl bg-[#071A24]/95 text-white border border-white/15 shadow-[0_14px_38px_rgba(7,26,36,0.42)] backdrop-blur-md px-3 py-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">

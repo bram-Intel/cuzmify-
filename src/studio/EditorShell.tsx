@@ -380,7 +380,7 @@ function EditorShellInner() {
 
       {/* Floating Toast */}
       {saveToast && (
-        <div className="fixed bottom-20 lg:bottom-12 right-4 sm:right-6 z-[100005] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#071A24] text-white shadow-2xl border border-white/15 backdrop-blur-md font-sans text-xs font-semibold max-w-[90vw]">
+        <div className="fixed bottom-[94px] lg:bottom-12 right-4 sm:right-6 z-[100005] flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-[#071A24] text-white shadow-2xl border border-white/15 backdrop-blur-md font-sans text-xs font-semibold max-w-[90vw]">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
           <span className="truncate">{saveToast}</span>
         </div>
@@ -393,9 +393,12 @@ function EditorShellInner() {
         </div>
       )}
 
-      {/* Mobile Bottom Thumb Dock (<1024px) — Clean 5-Tab Creator Navigation */}
+      {/* Mobile Bottom Thumb Dock (<1024px) — Clean 5-Tab Creator Navigation with safe-area lift above phone gesture bar */}
       {!isPreviewMode && !activeModuleModal && !showPublish && (
-        <nav className="lg:hidden h-16 bg-white border-t border-slate-200 px-1.5 flex items-center justify-between gap-0.5 shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none">
+        <nav
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)' }}
+          className="lg:hidden pt-2 bg-white border-t border-slate-200 px-1.5 flex items-center justify-between gap-0.5 shrink-0 z-[60] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] select-none touch-none overscroll-none"
+        >
           <button
             type="button"
             onClick={() => {
@@ -466,7 +469,8 @@ function EditorShellInner() {
             type="button"
             data-tour="sections-trigger"
             onClick={() => setShowMobileSections(true)}
-            className="lg:hidden fixed bottom-20 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
+            style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 88px)' }}
+            className="lg:hidden fixed left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
             aria-label="Open page sections manager"
           >
             <Layers className="w-3.5 h-3.5 text-[#0D5771]" />

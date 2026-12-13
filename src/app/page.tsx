@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { HeroCanvasBackground } from '@/components/ui/HeroCanvasBackground';
 import { HeroVisualAccents } from '@/components/ui/HeroVisualAccents';
+import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { NICHE_LIST } from '@/core/niche-blueprints';
 import { TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
 import {
@@ -15,7 +16,6 @@ import {
   ArrowRight,
   Instagram,
   Crown,
-  MessageCircle,
   Smartphone,
   Palette,
   Layers,
@@ -53,9 +53,14 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 xl:grid-cols-12 gap-12 xl:gap-10 items-center relative z-10">
           {/* Left Column: Brand Narrative & CTAs */}
           <div className="xl:col-span-7 space-y-6 text-center xl:text-left max-w-2xl mx-auto xl:mx-0">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[11px] font-mono font-bold text-[#0D5771] shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-[#3498E3] animate-pulse" />
-              <span>BUILT FOR SERVICE BUSINESSES • LAUNCH IN 3 MINUTES</span>
+            <div className="inline-flex items-center gap-2 p-1 pr-3.5 rounded-full bg-white/95 backdrop-blur-md border border-[#0D5771]/18 shadow-[0_6px_22px_rgba(13,87,113,0.09)] max-w-full">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#0D5771] to-[#2176AE] text-white text-[10px] sm:text-[11px] font-bold tracking-wide whitespace-nowrap shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                <span>3-Min Launch</span>
+              </span>
+              <span className="text-[11px] sm:text-xs font-semibold text-[#0F172A] tracking-tight whitespace-nowrap truncate">
+                Built for service businesses
+              </span>
             </div>
 
             <h1 className="text-[32px] sm:text-5xl lg:text-[56px] font-extrabold tracking-[-0.03em] font-display text-[#0F172A] leading-[1.12]">
@@ -161,8 +166,8 @@ export default function HomePage() {
             </SpotlightCard>
 
             <SpotlightCard className="p-6 sm:p-7 space-y-3.5 bg-white">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                <MessageCircle className="w-5 h-5" />
+              <div className="w-11 h-11 rounded-2xl bg-[#25D366]/12 border border-[#25D366]/25 flex items-center justify-center text-[#25D366]">
+                <WhatsAppIcon className="w-5 h-5" />
               </div>
               <h3 className="text-lg font-bold text-[#0F172A] font-display">Structured WhatsApp Bookings</h3>
               <p className="text-[14px] sm:text-[15px] text-[#475569] leading-[1.65]">

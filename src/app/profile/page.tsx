@@ -53,9 +53,6 @@ export default async function ProfilePage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Active Account
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771] font-mono text-[10px] font-bold border border-[#0D5771]/20">
-                  Bram Intel OS
-                </span>
               </div>
             </div>
 
