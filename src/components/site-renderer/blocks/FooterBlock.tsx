@@ -9,12 +9,23 @@ export function FooterBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
 
   const customFooterHtml = getSlotHtml('footer', 6000);
   if (customFooterHtml) {
+    const hasOwnContainer = /cz-(?:ea|nr|ms)-container/i.test(customFooterHtml);
     return (
       <footer
         data-cuzmify-type="footer"
         data-cuzmify-slot="footer"
-        dangerouslySetInnerHTML={{ __html: customFooterHtml }}
-      />
+        style={{ width: '100%', boxSizing: 'border-box' }}
+      >
+        {hasOwnContainer ? (
+          <div dangerouslySetInnerHTML={{ __html: customFooterHtml }} />
+        ) : (
+          <div
+            className={tokens.containerClass}
+            style={{ paddingTop: 12, paddingBottom: 12 }}
+            dangerouslySetInnerHTML={{ __html: customFooterHtml }}
+          />
+        )}
+      </footer>
     );
   }
 
@@ -27,10 +38,10 @@ export function FooterBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   return (
     <footer data-cuzmify-type="footer" data-cuzmify-slot="footer">
       <div
+        className={tokens.containerClass}
         style={{
-          maxWidth: 1080,
-          margin: '0 auto',
-          padding: '24px 20px',
+          paddingTop: 24,
+          paddingBottom: 24,
           borderTop: `1px solid ${tokens.borderVar}`,
           display: 'flex',
           flexWrap: 'wrap',

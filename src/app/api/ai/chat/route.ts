@@ -31,6 +31,18 @@ export async function POST(req: Request) {
     const currentTheme: ThemeName = body.currentTheme || body.theme || 'bram-light';
     const targetElement = (body.targetElement || null) as AiTargetElementPayload | null;
     const blueprint = body.blueprint;
+    const recentHistory: Array<{ role: string; content: string }> = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (m: any) =>
+              m &&
+              (m.role === 'user' || m.role === 'assistant') &&
+              typeof m.content === 'string' &&
+              m.content.trim().length > 0
+          )
+          .slice(-6)
+          .map((m: any) => ({ role: m.role, content: m.content.trim().slice(0, 500) }))
+      : [];
 
     if (!message) {
       return NextResponse.json({ error: 'Message or prompt is required' }, { status: 400 });
@@ -154,7 +166,7 @@ ACTIVE TEMPLATE AWARENESS:
   * Unset social link fallback: If a requested platform is NOT in "Configured Social Links", {{social_url:<platform>}} (and social_bar items without a url) automatically resolve to "#" — NEVER invent a link! Instead, explicitly tell the vendor in your reply which platform(s) are currently linked to "#" and let them know they can paste their real handle/URL in Business Setup → Logo & Socials and the icon will link automatically.
   * Inline icons inside inject_slot or custom_html: NEVER hand-write raw <svg> paths! Use {{icon:instagram}}, {{icon:tiktok:18:brand}}, {{icon:chevron-down:16}}, or <span data-cz-icon="map-pin" data-size="16"></span> (all 18 social icons + 44 UI icons auto-expand to crisp inline SVG).
   * Interactive behaviors inside inject_slot or custom_html: NEVER write <script> tags! Use Cuzmify's built-in declarative runtime attributes: data-cz-tabs / data-cz-tab / data-cz-tab-panel, data-cz-filter-group / data-cz-filter-btn / data-cz-filter-item, data-cz-compare, data-cz-countdown="<ISO>", data-cz-copy="<text>", data-cz-carousel / data-cz-carousel-track / data-cz-carousel-prev / data-cz-carousel-next, data-cz-accordion="single", data-cz-drawer-toggle.
-- Immutable Injection Slots & SEO: inject_slot injects sanitized HTML (with {{icon:...}} and data-cz-* support) into any named template slot (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer); configure_seo configures search title, description, keywords, canonical URL, ogImageUrl OR ogPhotoNumber (from mediaItems), OpenGraph & LocalBusiness/Service JSON-LD schema (note: live sites also auto-generate a branded share card when ogImageMode="auto_preview_card").
+- Immutable Injection Slots & SEO: inject_slot injects sanitized HTML (with {{icon:...}} and data-cz-* support) into any named template slot (top_bar, nav_actions, hero_above, hero_cta_after, hero_below, services_above, services_below, booking_above, submit_button_prefix, submit_button_suffix, booking_below, footer). Whenever injecting into "footer" or any full-width slot, ALWAYS wrap inner content with generous horizontal padding (or class="cz-ea-container" / "cz-nr-container" / "cz-ms-container") so text never touches screen edges, and when the vendor asks to adjust spacing/margins/layout of an existing injected slot (e.g. footer), update it via inject_slot or customize_template_design(customCss); configure_seo configures search title, description, keywords, canonical URL, ogImageUrl OR ogPhotoNumber (from mediaItems), OpenGraph & LocalBusiness/Service JSON-LD schema (note: live sites also auto-generate a branded share card when ogImageMode="auto_preview_card").
 - Service Images: upsert_service_package supports imageUrl, mediaAssetId, or photoNumber (from mediaItems) so any service package can display a photo across all templates and layouts.
 - Editable template copy slots (customize_template_copy): heroBadge, primaryCta, submitButtonText, servicesEyebrow, servicesHeading, serviceItemCta, portfolioEyebrow, portfolioHeading, enquiryEyebrow, enquiryHeading, enquirySubheading, testimonialsHeading, faqHeading (plus headline/bio/name via update_business_profile).
 
@@ -218,6 +230,13 @@ ${entitiesSummary}
 - Media Inventory (${workingBlueprint.mediaVault?.length || 0} items):
 ${JSON.stringify(siteInspection.mediaInventory)}
 ${targetedFocusBlock ? `\n${targetedFocusBlock}` : ''}
+${
+  recentHistory.length > 0
+    ? `\nRECENT CONVERSATION (for follow-up context):\n${recentHistory
+        .map((m) => `${m.role === 'user' ? 'Vendor' : 'Assistant'}: ${m.content}`)
+        .join('\n')}`
+    : ''
+}
 
 VENDOR REQUEST: "${message}"`;
 
@@ -233,7 +252,7 @@ VENDOR REQUEST: "${message}"`;
             toolConfig: { functionCallingConfig: { mode: FunctionCallingMode.AUTO } },
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 2048,
+              maxOutputTokens: 8192,
             },
             systemInstruction: mcpSystemInstruction,
           });
@@ -256,6 +275,13 @@ VENDOR REQUEST: "${message}"`;
           let shouldUnpublish = false;
           let finalTextReply = '';
 
+          let nudgedForToolCall = false;
+          const looksLikeEditRequest =
+            Boolean(targetElement) ||
+            /\b(add|fix|change|update|make|set|adjust|increase|decrease|margin|padding|spacing|color|colour|font|remove|delete|hide|show|move|swap|replace|rewrite|redesign|upgrade|center|align|left|right)\b/i.test(
+              message
+            );
+
           const maxRounds = copilotMode === 'full-redesign-mcp' ? 5 : 4;
           for (let round = 0; round < maxRounds; round++) {
             const timeoutPromise = new Promise((_, reject) =>
@@ -267,7 +293,9 @@ VENDOR REQUEST: "${message}"`;
               timeoutPromise,
             ]);
 
-            const candidateContent = result?.response?.candidates?.[0]?.content as Content | undefined;
+            const firstCandidate = result?.response?.candidates?.[0];
+            const finishReason = firstCandidate?.finishReason;
+            const candidateContent = firstCandidate?.content as Content | undefined;
             const fnCalls =
               typeof result?.response?.functionCalls === 'function'
                 ? result.response.functionCalls() || []
@@ -279,6 +307,39 @@ VENDOR REQUEST: "${message}"`;
               } catch {
                 finalTextReply = '';
               }
+
+              // Never silently swallow an empty model output (e.g. MAX_TOKENS during thinking) —
+              // force a retry / fallback to the next candidate model.
+              if (!finalTextReply && toolCalls.length === 0) {
+                throw new Error(
+                  `Empty model response from ${modelName} (finishReason=${String(finishReason || 'unknown')})`
+                );
+              }
+
+              // If the vendor clearly requested an edit (especially with a targeted element)
+              // and the model answered without invoking any tool on round 0, nudge once to act.
+              if (
+                round === 0 &&
+                toolCalls.length === 0 &&
+                looksLikeEditRequest &&
+                !nudgedForToolCall
+              ) {
+                nudgedForToolCall = true;
+                if (candidateContent && Array.isArray(candidateContent.parts)) {
+                  contents.push(candidateContent);
+                }
+                contents.push({
+                  role: 'user',
+                  parts: [
+                    {
+                      text: 'Please apply the requested website change now by calling the appropriate Cuzmify MCP tool(s) (such as inject_slot, customize_template_design, customize_template_copy, or upsert_custom_section), then briefly confirm what you updated.',
+                    },
+                  ],
+                });
+                finalTextReply = '';
+                continue;
+              }
+
               break;
             }
 

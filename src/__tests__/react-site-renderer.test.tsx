@@ -946,4 +946,25 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(html).toContain('data-cz-countdown="2027-01-01T18:00:00.000Z"');
     expect(html).toContain('data-expired-text="Holiday slots filled!"');
   });
+
+  it('automatically wraps custom footer slot HTML in the active template container when it lacks container classes', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Matamat',
+      nicheId: 'beauty_salon',
+      whatsapp: '2348012345678',
+    });
+    bp.templateInjections = {
+      'noir-showcase': {
+        footer: '<div style="padding:36px 0;"><strong>MATAMAT</strong><p>Lagos, Nigeria</p></div>',
+      },
+    };
+
+    const html = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+
+    const footerHtml = html.match(/<footer[\s\S]*?<\/footer>/)?.[0] || '';
+    expect(footerHtml).toContain('class="cz-nr-container"');
+    expect(footerHtml).toContain('MATAMAT');
+  });
 });

@@ -295,6 +295,14 @@ export function AIPanel({
     ];
 
     try {
+      const recentHistory = messages
+        .filter((m) => m.id !== 'welcome' && typeof m.content === 'string' && m.content.trim())
+        .slice(-6)
+        .map((m) => ({
+          role: m.role,
+          content: m.content.trim().slice(0, 500),
+        }));
+
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -302,6 +310,7 @@ export function AIPanel({
           siteId: projectId,
           prompt: cleanPrompt,
           targetElement: activeTarget,
+          history: recentHistory,
           currentHtml,
           theme,
           plan: (session?.user as any)?.plan === 'pro' ? 'pro' : 'free',
@@ -415,12 +424,14 @@ export function AIPanel({
       const executionSteps =
         appliedList.length > 0
           ? appliedList
-          : [
-              activeTarget?.id
-                ? `Updated <${activeTarget.tagName} id="${activeTarget.id}">`
-                : 'Reviewed active website blueprint',
-              'Synced changes to studio & cloud storage',
-            ];
+          : didMutateSite
+            ? [
+                activeTarget?.id
+                  ? `Updated <${activeTarget.tagName} id="${activeTarget.id}">`
+                  : 'Applied website updates',
+                'Synced changes to studio & cloud storage',
+              ]
+            : ['Reviewed active website blueprint (no site mutations applied)'];
 
       const assistantMsg: ChatMessage = {
         id: `assistant-${Date.now()}`,
