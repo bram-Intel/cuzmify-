@@ -19,9 +19,11 @@ import {
   Crosshair,
   Copy,
   ArrowUp,
+  ArrowDown,
   Play,
   RotateCcw,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
@@ -54,6 +56,7 @@ import {
   type CapturedElementSnapshot,
 } from './mcp-target-clipboard';
 import { AIPanel, type AIPanelAppliedPayload } from './ai/AIPanel';
+import { buildCanonicalPageSections, type CanonicalSectionItem } from './sections-catalog';
 
 /**
  * Memoized canonical React site renderer so local modal/drawer/input state updates never re-render preview nodes.
@@ -205,6 +208,10 @@ export function MobilePreviewPane() {
   const [textDraft, setTextDraft] = useState('');
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
+  // Direct mobile tap-to-select section bar (mirrors Desktop Studio's click-to-select toolbar)
+  const [selectedMobileSection, setSelectedMobileSection] = useState<CanonicalSectionItem | null>(null);
+  const selectedMobileSectionElRef = useRef<HTMLElement | null>(null);
+
   // Mobile Pick-to-Copy Element mode (for copying ANY div, section, button, img, or text for external MCP agents)
   const [pickToCopyMode, setPickToCopyMode] = useState(false);
   const [pickedDomEl, setPickedDomEl] = useState<HTMLElement | null>(null);
@@ -346,6 +353,100 @@ export function MobilePreviewPane() {
     return null;
   };
 
+  const clearSelectedMobileSection = () => {
+    const prev = selectedMobileSectionElRef.current;
+    if (prev) {
+      prev.style.outline = '';
+      prev.style.outlineOffset = '';
+      selectedMobileSectionElRef.current = null;
+    }
+    setSelectedMobileSection(null);
+  };
+
+  const resolveMobileCanonicalSection = (rawEl: HTMLElement): { secEl: HTMLElement; item: CanonicalSectionItem } | null => {
+    const secEl = rawEl.closest<HTMLElement>(
+      'section[data-cuzmify-type], nav[data-cuzmify-type], footer[data-cuzmify-type], [data-cuzmify-slot]'
+    );
+    if (!secEl || !previewRootRef.current?.contains(secEl)) return null;
+
+    const rawType = secEl.getAttribute('data-cuzmify-type') || '';
+    const rawSlot = secEl.getAttribute('data-cuzmify-slot') || '';
+    const secId = secEl.getAttribute('id') || '';
+
+    // Check sub-page sections when browsing a sub-page
+    if (activePageSlug) {
+      const pg = (activeBp.pages || []).find((p) => p.slug === activePageSlug);
+      if (pg) {
+        if (rawType === 'subpage-hero' || secId === 'subpage-hero') {
+          return {
+            secEl,
+            item: {
+              key: `subpage-hero:${pg.slug}`,
+              sectionKey: 'subpage-hero',
+              domId: 'subpage-hero',
+              label: `${pg.title || pg.slug} Header`,
+              badge: 'Page',
+              reorderable: false,
+            },
+          };
+        }
+        if (rawType === 'custom-section' && secId) {
+          const subSec = (pg.sections || []).find((s) => s.id === secId);
+          if (subSec) {
+            return {
+              secEl,
+              item: {
+                key: `custom:${subSec.id}`,
+                sectionKey: 'custom',
+                customSectionId: subSec.id,
+                domId: subSec.id,
+                label: subSec.title || 'Page Section',
+                badge: subSec.layout.replace(/_/g, ' '),
+                reorderable: false,
+              },
+            };
+          }
+        }
+      }
+    }
+
+    const sections = buildCanonicalPageSections(activeBp);
+    if (rawType === 'custom-section' && secId) {
+      const match = sections.find((s) => s.customSectionId === secId || s.domId === secId);
+      if (match) return { secEl, item: match };
+    }
+    if (rawSlot && (!rawType || rawType === 'slot')) {
+      const match = sections.find((s) => s.slotId === rawSlot);
+      if (match) return { secEl, item: match };
+    }
+    const mappedKey = rawType === 'gallery' ? 'portfolio' : rawType;
+    const byKey = sections.find((s) => s.sectionKey === mappedKey);
+    if (byKey) return { secEl, item: byKey };
+    return null;
+  };
+
+  const selectMobileSectionFromElement = (rawEl: HTMLElement) => {
+    const resolved = resolveMobileCanonicalSection(rawEl);
+    if (!resolved) {
+      clearSelectedMobileSection();
+      return;
+    }
+    if (selectedMobileSectionElRef.current && selectedMobileSectionElRef.current !== resolved.secEl) {
+      selectedMobileSectionElRef.current.style.outline = '';
+      selectedMobileSectionElRef.current.style.outlineOffset = '';
+    }
+    resolved.secEl.style.outline = '2px solid #0D5771';
+    resolved.secEl.style.outlineOffset = '-2px';
+    selectedMobileSectionElRef.current = resolved.secEl;
+    setSelectedMobileSection(resolved.item);
+  };
+
+  useEffect(() => {
+    if (isPreviewMode || pickToCopyMode || activeModuleModal) {
+      clearSelectedMobileSection();
+    }
+  }, [isPreviewMode, pickToCopyMode, activeModuleModal, activePageSlug]);
+
   const handlePreviewTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) {
       touchStartRef.current = null;
@@ -389,6 +490,7 @@ export function MobilePreviewPane() {
       lastTouchTapRef.current = { el: null, x: 0, y: 0, time: 0 };
       lastTapRef.current = { el: null, time: 0 };
       lastTouchEditOpenedAtRef.current = now;
+      clearSelectedMobileSection();
       openTextEditorForElement(fieldEl, point);
     } else {
       lastTouchTapRef.current = { el: fieldEl, x: t.clientX, y: t.clientY, time: now };
@@ -455,6 +557,7 @@ export function MobilePreviewPane() {
     if (imgEl) {
       e.preventDefault();
       e.stopPropagation();
+      clearSelectedMobileSection();
       const target = resolveMobileImageTarget(imgEl, activeBp);
       setActiveTextTarget(null);
       setActiveTextEl(null);
@@ -463,22 +566,26 @@ export function MobilePreviewPane() {
       return;
     }
 
-    // 2. Click double-tap detection (<500ms on same editable element) for desktop/mouse/stylus
+    // 2. Click double-tap detection (<500ms on same editable element) + direct tap-to-select section toolbar
     const point = { clientX: e.clientX, clientY: e.clientY };
     const fieldEl = findEditableMobileTextElement(rawTarget, point);
-    if (!fieldEl) return;
+    if (fieldEl) {
+      const now = Date.now();
+      const isSameField = lastTapRef.current.el === fieldEl;
+      const withinWindow = now - lastTapRef.current.time <= 500;
 
-    const now = Date.now();
-    const isSameField = lastTapRef.current.el === fieldEl;
-    const withinWindow = now - lastTapRef.current.time <= 500;
-
-    if (isSameField && withinWindow) {
-      lastTapRef.current = { el: null, time: 0 };
-      e.stopPropagation();
-      openTextEditorForElement(fieldEl, point);
-    } else {
+      if (isSameField && withinWindow) {
+        lastTapRef.current = { el: null, time: 0 };
+        e.stopPropagation();
+        clearSelectedMobileSection();
+        openTextEditorForElement(fieldEl, point);
+        return;
+      }
       lastTapRef.current = { el: fieldEl, time: now };
     }
+
+    // Single-tap anywhere inside a section highlights it & reveals the floating Section Settings / AI / Reorder bar
+    selectMobileSectionFromElement(rawTarget);
   };
 
   const handlePreviewDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -985,6 +1092,129 @@ export function MobilePreviewPane() {
         </div>
       </div>
 
+      {/* ── DIRECT MOBILE TAP-TO-SELECT SECTION ACTION BAR (matches Desktop Studio) ── */}
+      {!pickToCopyMode && !activeImageTarget && !activeTextTarget && !mobileAiOpen && selectedMobileSection && (() => {
+        const canonicalFlow = buildCanonicalPageSections(activeBp);
+        const reorderable = canonicalFlow.filter((s) => s.reorderable);
+        const rIdx = selectedMobileSection.reorderable
+          ? reorderable.findIndex((s) => s.key === selectedMobileSection.key)
+          : -1;
+        const canUp = selectedMobileSection.reorderable && rIdx > 0;
+        const canDown = selectedMobileSection.reorderable && rIdx >= 0 && rIdx < reorderable.length - 1;
+
+        const moveMobileSection = (dir: -1 | 1) => {
+          if (!service || !selectedMobileSection.reorderable) return;
+          const target = reorderable[rIdx + dir];
+          if (!target) return;
+          service.moveCanonicalSection(selectedMobileSection.key, target.key);
+          setSaveToast(`✓ Moved ${selectedMobileSection.label} ${dir < 0 ? 'up' : 'down'}`);
+          setTimeout(() => setSaveToast(null), 1800);
+        };
+
+        const removeMobileSection = () => {
+          if (!service || selectedMobileSection.sectionKey === 'subpage-hero') return;
+          const label = selectedMobileSection.label;
+          service.removeSectionByDescriptor({
+            sectionKey: selectedMobileSection.sectionKey,
+            customSectionId: selectedMobileSection.customSectionId,
+            slotId: selectedMobileSection.slotId,
+          });
+          clearSelectedMobileSection();
+          setSaveToast(`Removed ${label}`);
+          setTimeout(() => setSaveToast(null), 2000);
+        };
+
+        return (
+          <div className="fixed inset-x-3 bottom-[74px] z-[68] flex justify-center pointer-events-none animate-in slide-in-from-bottom-2 duration-150">
+            <div className="w-full max-w-md pointer-events-auto rounded-2xl bg-[#071A24]/95 text-white border border-white/15 shadow-[0_14px_38px_rgba(7,26,36,0.42)] backdrop-blur-md px-3 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
+                  <p className="text-xs font-bold truncate">{selectedMobileSection.label}</p>
+                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/10 text-sky-200 shrink-0">
+                    {selectedMobileSection.badge}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearSelectedMobileSection}
+                  aria-label="Dismiss section bar"
+                  className="w-6 h-6 rounded-lg hover:bg-white/10 flex items-center justify-center text-white/70 cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const key = selectedMobileSection.key;
+                    clearSelectedMobileSection();
+                    window.dispatchEvent(
+                      new CustomEvent('cuzmify:mobile-open-section-settings', {
+                        detail: { sectionKey: key, activePageSlug },
+                      })
+                    );
+                  }}
+                  className="flex-1 py-2 px-3 rounded-xl bg-[#0D5771] hover:bg-[#116988] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Settings</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = selectedMobileSectionElRef.current;
+                    clearSelectedMobileSection();
+                    targetDomElementInAiChat(el);
+                  }}
+                  className="py-2 px-3 rounded-xl bg-white/12 hover:bg-white/20 text-amber-300 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <CuzmifyAiIcon className="w-3.5 h-3.5" />
+                  <span>AI</span>
+                </button>
+
+                {selectedMobileSection.reorderable && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!canUp}
+                      onClick={() => moveMobileSection(-1)}
+                      aria-label="Move section up"
+                      className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 flex items-center justify-center text-white cursor-pointer shrink-0"
+                    >
+                      <ArrowUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canDown}
+                      onClick={() => moveMobileSection(1)}
+                      aria-label="Move section down"
+                      className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 flex items-center justify-center text-white cursor-pointer shrink-0"
+                    >
+                      <ArrowDown className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+
+                {selectedMobileSection.sectionKey !== 'subpage-hero' && (
+                  <button
+                    type="button"
+                    onClick={removeMobileSection}
+                    aria-label={`Remove ${selectedMobileSection.label}`}
+                    className="w-9 h-9 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ── SLICK MOBILE TRAY: PICKED ELEMENT COPY FOR EXTERNAL MCP ── */}
       {pickToCopyMode && pickedSnapshot && (
         <div className="fixed inset-x-0 bottom-16 z-[100000] p-3 pointer-events-none flex justify-center">
@@ -1177,6 +1407,43 @@ export function MobilePreviewPane() {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {(() => {
+                  const key =
+                    activeImageTarget.role === 'gallery'
+                      ? 'portfolio'
+                      : activeImageTarget.role === 'hero'
+                        ? 'hero'
+                        : activeImageTarget.role === 'service'
+                          ? 'services'
+                          : activeImageTarget.role === 'product'
+                            ? 'products'
+                            : activeImageTarget.role === 'subpage_hero'
+                              ? 'subpage-hero'
+                              : activeImageTarget.customSectionId
+                                ? `custom:${activeImageTarget.customSectionId}`
+                                : null;
+                  if (!key) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const slug = activeImageTarget.pageSlug || activePageSlug;
+                        setActiveImageTarget(null);
+                        setActiveImageEl(null);
+                        window.dispatchEvent(
+                          new CustomEvent('cuzmify:mobile-open-section-settings', {
+                            detail: { sectionKey: key, activePageSlug: slug },
+                          })
+                        );
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      title="Open section settings"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#0D5771]" />
+                      <span>Settings</span>
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() => targetDomElementInAiChat(activeImageEl)}
