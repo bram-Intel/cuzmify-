@@ -17,7 +17,6 @@ export default function LoginContent() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
@@ -49,10 +48,11 @@ export default function LoginContent() {
     setInlineError(null);
     setLoading(true);
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const res = await signIn('credentials', {
-        email: email.trim().toLowerCase(),
+        email: cleanEmail,
         password,
-        name: name.trim() || email.split('@')[0],
+        name: cleanEmail.split('@')[0],
         redirect: false,
         callbackUrl,
       });
@@ -116,12 +116,14 @@ export default function LoginContent() {
 
         <form onSubmit={handleEmailSignIn} className="space-y-3" suppressHydrationWarning>
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#1A202C] block">Email Address</label>
+            <label htmlFor="login-email" className="text-[11px] font-bold text-[#1A202C] block">Email Address</label>
             <div className="relative">
               <input
                 type="email"
                 id="login-email"
                 name="email"
+                autoComplete="email"
+                inputMode="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@yourbrand.com"
@@ -135,7 +137,7 @@ export default function LoginContent() {
 
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-bold text-[#1A202C] block">Password (min 6 characters)</label>
+              <label htmlFor="login-password" className="text-[11px] font-bold text-[#1A202C] block">Password (min 6 characters)</label>
               <Link href="/forgot-password" className="text-[11px] font-semibold text-[#0D5771] hover:underline">
                 Forgot password?
               </Link>
@@ -164,20 +166,6 @@ export default function LoginContent() {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#1A202C] block">Your Name (for new accounts)</label>
-            <input
-              type="text"
-              id="login-name"
-              name="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Tolu Adeyemi"
-              suppressHydrationWarning
-              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] focus:border-[#0D5771] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs text-[#1A202C] outline-none transition-all"
-            />
           </div>
 
           <button

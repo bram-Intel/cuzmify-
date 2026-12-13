@@ -162,6 +162,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
               type="email"
               id="authgate-email"
               name="email"
+              autoComplete="email"
+              inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email"
