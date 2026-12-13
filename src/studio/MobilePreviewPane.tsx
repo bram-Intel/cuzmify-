@@ -173,28 +173,19 @@ export function MobilePreviewPane() {
   const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
   const [mobileAiBanner, setMobileAiBanner] = useState<AIPanelAppliedPayload | null>(null);
-  const aiSheetTouchStartYRef = useRef<number | null>(null);
-  const aiAutoCloseTimerRef = useRef<number | null>(null);
   const aiBannerTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
-      if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
       if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
     };
   }, []);
 
   const handleMobileAiApplied = (payload: AIPanelAppliedPayload) => {
-    if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
     if (aiBannerTimerRef.current) window.clearTimeout(aiBannerTimerRef.current);
     setMobileAiBanner(payload);
 
-    // Smoothly auto-collapse the AI sheet so the user immediately sees their updated site live
-    aiAutoCloseTimerRef.current = window.setTimeout(() => {
-      setMobileAiOpen(false);
-    }, 1050);
-
-    // Keep the quick Undo / Reply pill visible above the dock for 8 seconds
+    // Keep the quick Undo / Reply pill visible above the dock for 8 seconds once user closes AI chat
     aiBannerTimerRef.current = window.setTimeout(() => {
       setMobileAiBanner(null);
     }, 8500);
@@ -346,9 +337,13 @@ export function MobilePreviewPane() {
     if (target.tagName === 'IMG' || target.tagName === 'VIDEO') {
       return target as HTMLImageElement | HTMLVideoElement;
     }
-    const mediaChild = target.querySelector('img, video');
-    if (mediaChild && target.children.length <= 2) {
-      return mediaChild as HTMLImageElement | HTMLVideoElement;
+    // Only match a direct gallery tile card wrapping a single photo/video — never empty section/container space
+    const galleryTile = target.closest<HTMLElement>('.cz-gallery-tile');
+    if (galleryTile) {
+      const tileMedia = galleryTile.querySelector<HTMLImageElement | HTMLVideoElement>(
+        ':scope > img, :scope > video'
+      );
+      if (tileMedia) return tileMedia;
     }
     return null;
   };
@@ -752,44 +747,19 @@ export function MobilePreviewPane() {
         </button>
       </div>
 
-      {/* Mobile AI Frosted Bottom Sheet (Auto-collapses on edit to reveal live site) */}
+      {/* Mobile AI Frosted Bottom Sheet (Steady — only closes via explicit X / View button) */}
       {mobileAiOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-[95] flex flex-col justify-end bg-slate-950/45 backdrop-blur-[2px] animate-in fade-in duration-150"
-          onClick={() => {
-            if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
-            setMobileAiOpen(false);
-          }}
-        >
+        <div className="lg:hidden fixed inset-0 z-[95] flex flex-col justify-end bg-slate-950/45 backdrop-blur-[2px] animate-in fade-in duration-150">
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Cuzmify AI Assistant"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => {
-              aiSheetTouchStartYRef.current = e.touches[0]?.clientY ?? null;
-            }}
-            onTouchEnd={(e) => {
-              if (aiSheetTouchStartYRef.current === null) return;
-              const delta = (e.changedTouches[0]?.clientY ?? 0) - aiSheetTouchStartYRef.current;
-              aiSheetTouchStartYRef.current = null;
-              if (delta > 75) {
-                if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
-                setMobileAiOpen(false);
-              }
-            }}
-            className="w-full h-[78dvh] max-h-[680px] bg-white rounded-t-[28px] shadow-[0_-16px_50px_rgba(15,23,42,0.28)] border-t border-slate-200 flex flex-col overflow-hidden"
+            className="w-full h-[80dvh] max-h-[700px] bg-white rounded-t-[28px] shadow-[0_-16px_50px_rgba(15,23,42,0.28)] border-t border-slate-200 flex flex-col overflow-hidden"
           >
-            {/* Tactile Drag Handle */}
-            <div className="pt-2.5 pb-1 bg-gradient-to-r from-[#F8FAFC] via-white to-[#F0F9FF]/60 shrink-0 flex justify-center">
-              <div className="w-10 h-1.5 rounded-full bg-slate-300" />
-            </div>
-
-            <div className="flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-0 flex flex-col pt-1">
               <AIPanel
                 variant="mobile"
                 onRequestClose={() => {
-                  if (aiAutoCloseTimerRef.current) window.clearTimeout(aiAutoCloseTimerRef.current);
                   setMobileAiOpen(false);
                 }}
                 onChangesApplied={handleMobileAiApplied}
@@ -1360,21 +1330,10 @@ export function MobilePreviewPane() {
         </div>
       )}
 
-      {/* ── SLICK MOBILE BOTTOM SHEET 1: VAULT IMAGE PICKER ── */}
+      {/* ── SLICK MOBILE BOTTOM SHEET 1: VAULT IMAGE PICKER (closes via X button) ── */}
       {activeImageTarget && (
-        <div
-          className="fixed inset-0 z-[100001] bg-slate-950/60 backdrop-blur-[2px] flex items-end justify-center animate-in fade-in duration-150"
-          onClick={() => {
-            setActiveImageTarget(null);
-            setActiveImageEl(null);
-          }}
-        >
-          <div
-            className="w-full max-w-lg bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-6 space-y-4 animate-in slide-in-from-bottom duration-200 max-h-[82vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Drag Pill & Header */}
-            <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto shrink-0" />
+        <div className="fixed inset-0 z-[100001] bg-slate-950/60 backdrop-blur-[2px] flex items-end justify-center animate-in fade-in duration-150">
+          <div className="w-full max-w-lg bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-6 space-y-4 animate-in slide-in-from-bottom duration-200 max-h-[82vh] flex flex-col">
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
@@ -1618,22 +1577,13 @@ export function MobilePreviewPane() {
         </div>
       )}
 
-      {/* ── SLICK MOBILE BOTTOM SHEET 2: DOUBLE-TAP TEXT EDITOR ── */}
+      {/* ── SLICK MOBILE BOTTOM SHEET 2: DOUBLE-TAP TEXT EDITOR (closes via X / Cancel / Save) ── */}
       {activeTextTarget && (
-        <div
-          className="fixed inset-0 z-[100001] bg-slate-950/60 backdrop-blur-[2px] flex items-end justify-center animate-in fade-in duration-150"
-          onClick={() => {
-            if (Date.now() - lastTouchEditOpenedAtRef.current < 400) return;
-            setActiveTextTarget(null);
-            setActiveTextEl(null);
-          }}
-        >
+        <div className="fixed inset-0 z-[100001] bg-slate-950/60 backdrop-blur-[2px] flex items-end justify-center animate-in fade-in duration-150">
           <form
             onSubmit={handleSaveTextEdit}
             className="w-full max-w-lg bg-white rounded-t-3xl border-t border-slate-200 shadow-2xl p-4 pb-6 space-y-3 animate-in slide-in-from-bottom duration-200"
-            onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto" />
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-[#0D5771] font-bold">

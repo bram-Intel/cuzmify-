@@ -664,7 +664,7 @@ export function AIPanel({
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="text-xs font-bold text-emerald-900 truncate">
-              Updated — showing your site…
+              Changes applied live!
             </span>
           </div>
           {onRequestClose && (
@@ -673,7 +673,7 @@ export function AIPanel({
               onClick={onRequestClose}
               className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
             >
-              View Now
+              View Site
             </button>
           )}
         </div>

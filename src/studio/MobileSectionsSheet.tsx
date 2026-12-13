@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Layers,
   Plus,
@@ -95,7 +95,6 @@ export function MobileSectionsSheet({
   const [tab, setTab] = useState<'flow' | 'add'>('flow');
   const [editingSectionKey, setEditingSectionKey] = useState<string | null>(initialSectionKey);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const touchStartY = useRef<number | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -198,29 +197,15 @@ export function MobileSectionsSheet({
   };
 
   return (
-    <div
-      className="lg:hidden fixed inset-0 z-[90] flex flex-col justify-end bg-slate-950/45 backdrop-blur-[2px] animate-in fade-in duration-150"
-      onClick={onClose}
-    >
+    <div className="lg:hidden fixed inset-0 z-[90] flex flex-col justify-end bg-slate-950/45 backdrop-blur-[2px] animate-in fade-in duration-150">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Page Sections"
-        onClick={(e) => e.stopPropagation()}
-        onTouchStart={(e) => {
-          touchStartY.current = e.touches[0]?.clientY ?? null;
-        }}
-        onTouchEnd={(e) => {
-          if (touchStartY.current === null) return;
-          const delta = (e.changedTouches[0]?.clientY ?? 0) - touchStartY.current;
-          touchStartY.current = null;
-          if (delta > 75) onClose();
-        }}
-        className="w-full max-h-[82dvh] bg-white rounded-t-[28px] shadow-[0_-16px_50px_rgba(15,23,42,0.24)] border-t border-slate-200 flex flex-col overflow-hidden"
+        className="w-full max-h-[84dvh] bg-white rounded-t-[28px] shadow-[0_-16px_50px_rgba(15,23,42,0.24)] border-t border-slate-200 flex flex-col overflow-hidden"
       >
-        {/* Drag Handle + Header */}
-        <div className="pt-2.5 pb-3 px-4 border-b border-slate-100 shrink-0">
-          <div className="w-10 h-1.5 rounded-full bg-slate-300 mx-auto mb-3" />
+        {/* Steady Header (closes only via explicit X / Done button) */}
+        <div className={`px-4 border-b border-slate-100 shrink-0 ${editingSection ? 'pt-3 pb-0 border-b-0' : 'pt-4 pb-3'}`}>
           {!editingSection && (
             <>
               <div className="flex items-center justify-between gap-3">

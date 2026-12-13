@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import type {
   BlueprintCustomSection,
@@ -2124,13 +2125,23 @@ export function SectionSettingsPanel({
           </div>
         </div>
         {variant === 'mobile' && onClose ? (
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-xl bg-[#0D5771] text-white text-[11px] font-bold cursor-pointer shrink-0"
-          >
-            Done
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-xl bg-[#0D5771] text-white text-[11px] font-bold cursor-pointer"
+            >
+              Done
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close section settings"
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         ) : null}
       </div>
 
