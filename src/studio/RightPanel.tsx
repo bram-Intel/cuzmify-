@@ -44,7 +44,7 @@ import {
   copyTextToClipboard,
   formatMcpElementReference,
 } from './mcp-target-clipboard';
-import { buildCanonicalPageSections, type CanonicalSectionItem } from './sections-catalog';
+import { buildPageSectionsForSlug, type CanonicalSectionItem } from './sections-catalog';
 import { SectionSettingsPanel } from './SectionSettingsPanel';
 import type { BlueprintSlotId } from '@/core/blueprint-schema';
 import type { ThemeName } from '@/core/project-schema';
@@ -1194,9 +1194,20 @@ function AdvancedDrawer({ service }: { service: ReturnType<typeof useEditor>['se
 
 // ── No Selection Panel ──────────────────────────────────────────────────────
 function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
-  const { theme, handleThemeChange, templateId, handleTemplateSwitch, setActiveModuleModal, blueprint, service } =
-    useEditor();
-  const activeSections = React.useMemo(() => buildCanonicalPageSections(blueprint), [blueprint]);
+  const {
+    theme,
+    handleThemeChange,
+    templateId,
+    handleTemplateSwitch,
+    setActiveModuleModal,
+    blueprint,
+    service,
+    activePageSlug,
+  } = useEditor();
+  const activeSections = React.useMemo(
+    () => buildPageSectionsForSlug(blueprint, activePageSlug),
+    [blueprint, activePageSlug]
+  );
 
   const THEMES: { id: ThemeName; label: string }[] = [
     { id: 'bram-light', label: 'Bram Light' },
@@ -1233,7 +1244,10 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
               <Sliders className="w-3.5 h-3.5 text-[#0D5771]" />
               <span>Section Settings</span>
             </span>
-            <span className="text-slate-400">{activeSections.length}</span>
+            <span className="text-slate-400">
+              {activePageSlug ? `/${activePageSlug} · ` : ''}
+              {activeSections.length}
+            </span>
           </div>
           <div className="space-y-1 max-h-56 overflow-y-auto pr-0.5">
             {activeSections.map((sec) => (
@@ -1359,16 +1373,25 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
 
 // ── Main Streamlined RightPanel ─────────────────────────────────────────────
 export function RightPanel() {
-  const { selectedComponent, service, attachSelectedToChat, blueprint, projectId, breakpoint, setSaveToast } = useEditor();
+  const {
+    selectedComponent,
+    service,
+    attachSelectedToChat,
+    blueprint,
+    projectId,
+    breakpoint,
+    setSaveToast,
+    activePageSlug: ctxActivePageSlug,
+  } = useEditor();
   const [copiedMcpTarget, setCopiedMcpTarget] = useState(false);
   const [showGlobalBelow, setShowGlobalBelow] = useState(false);
   const type = selectedComponent.type?.toLowerCase() ?? null;
 
-  const activePageSlug = selectedComponent.traits?.activePageSlug || null;
+  const activePageSlug = selectedComponent.traits?.activePageSlug || ctxActivePageSlug || null;
   const activeSection: CanonicalSectionItem | null = React.useMemo(() => {
     const tr = selectedComponent.traits || {};
     if (!tr.sectionKey && !type) return null;
-    const sections = buildCanonicalPageSections(blueprint);
+    const sections = buildPageSectionsForSlug(blueprint, activePageSlug);
 
     if (tr.customSectionId) {
       const found = sections.find((s) => s.customSectionId === tr.customSectionId);

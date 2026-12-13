@@ -37,7 +37,7 @@ import {
   type MediaVaultAsset,
 } from '@/core/blueprint-schema';
 import {
-  buildCanonicalPageSections,
+  buildPageSectionsForSlug,
   buildSlotSectionLabel,
   type CanonicalSectionItem,
 } from './sections-catalog';
@@ -121,14 +121,16 @@ function matchCanonicalSection(
     };
   }
   if (czType === 'subpage-hero') {
+    const existing = canonicalList.find((s) => s.sectionKey === 'subpage-hero');
+    if (existing) return existing;
     const slug = el.getAttribute('data-cuzmify-page-slug') || activePageSlug || '';
     const pg = (blueprint?.pages || []).find((p) => p.slug.toLowerCase() === slug.toLowerCase());
     return {
-      key: `subpage-hero:${slug}`,
+      key: 'subpage-hero',
       sectionKey: 'subpage-hero',
-      domId: `subpage-hero:${slug}`,
+      domId: 'subpage-hero',
       label: pg ? `${pg.title} Header` : 'Page Header',
-      badge: 'Header',
+      badge: 'Page',
       reorderable: false,
     };
   }
@@ -219,6 +221,8 @@ export function ReactBlockCanvas() {
     attachSelectedToChat,
     handleSave,
     setSaveToast,
+    activePageSlug,
+    setActivePageSlug,
   } = useEditor();
 
   const scrollWrapRef = useRef<HTMLDivElement>(null);
@@ -239,7 +243,6 @@ export function ReactBlockCanvas() {
 
   const [swapMediaTarget, setSwapMediaTarget] = useState<MobileImageTarget | null>(null);
   const [isUploadingSwap, setIsUploadingSwap] = useState(false);
-  const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
   const [addingPage, setAddingPage] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState('');
   const [zoomMode, setZoomMode] = useState<'fit' | 'actual'>('fit');
@@ -286,69 +289,42 @@ export function ReactBlockCanvas() {
     if (!service || !blueprint) return;
     const rawTitle = newPageTitle.trim();
     if (!rawTitle) return;
-    const slug = normalizePageSlug(rawTitle);
-    if (!slug) {
-      setSaveToast('Choose a different page name (e.g. About, Pricing, Lookbook).');
-      setTimeout(() => setSaveToast(null), 2400);
-      return;
-    }
-    const latestBp = JSON.parse(JSON.stringify(service.getBlueprint()));
-    const existingPages: BlueprintPage[] = latestBp.pages || [];
-    if (existingPages.some((p) => p.slug === slug)) {
-      setActivePageSlug(slug);
+    const existingMatch = (blueprint.pages || []).find(
+      (p) => p.slug.toLowerCase() === normalizePageSlug(rawTitle)
+    );
+    if (existingMatch) {
+      setActivePageSlug(existingMatch.slug);
       setAddingPage(false);
       setNewPageTitle('');
       return;
     }
-    const firstImg = (latestBp.mediaVault || [])[0];
-    const newPage: BlueprintPage = {
-      id: `page-${slug}-${Date.now().toString(36)}`,
-      slug,
-      title: rawTitle,
-      navLabel: rawTitle,
-      showInNav: true,
-      eyebrow: latestBp.profile?.name || 'Studio',
-      subtitle: `Learn more about ${rawTitle.toLowerCase()} at ${latestBp.profile?.name || 'our studio'}.`,
-      sections: [
-        {
-          id: `sec-${slug}-intro`,
-          eyebrow: rawTitle,
-          title: `${rawTitle} — ${latestBp.profile?.name || 'Our Story'}`,
-          subtitle: 'Edit this page with Cuzmify AI or add custom blocks anytime.',
-          body: 'Share your story, policies, team, or detailed showcase here. Every page inherits your active theme, navbar, and footer automatically.',
-          layout: 'split_feature',
-          mediaSide: 'left',
-          imageUrl: firstImg ? getAssetRenderSource(firstImg) || firstImg.url : '',
-          ctaText: 'Book a Session',
-          ctaHref: '#booking',
-        },
-      ],
-      includeBookingForm: true,
-    };
-    latestBp.pages = [...existingPages, newPage];
-    latestBp.updatedAt = new Date().toISOString();
-    service.applyExternalBlueprint(latestBp, projectId);
-    setActivePageSlug(slug);
+    const created = service.addSubPage(rawTitle);
+    if (!created) {
+      setSaveToast('Choose a different page name (e.g. About, Pricing, Lookbook).');
+      setTimeout(() => setSaveToast(null), 2400);
+      return;
+    }
+    setActivePageSlug(created.slug);
     setAddingPage(false);
     setNewPageTitle('');
-    setSaveToast(`✓ Added /${slug} page`);
+    setSaveToast(`✓ Added /${created.slug} page`);
     setTimeout(() => setSaveToast(null), 2400);
     requestAnimationFrame(() => void handleSave(true));
   };
 
   const handleDeleteSubPage = (slug: string) => {
     if (!service) return;
-    const latestBp = JSON.parse(JSON.stringify(service.getBlueprint()));
-    latestBp.pages = (latestBp.pages || []).filter((p: BlueprintPage) => p.slug !== slug);
-    latestBp.updatedAt = new Date().toISOString();
-    service.applyExternalBlueprint(latestBp, projectId);
+    service.deleteSubPage(slug);
     if (activePageSlug === slug) setActivePageSlug(null);
     setSaveToast(`Removed /${slug} page`);
     setTimeout(() => setSaveToast(null), 2200);
     requestAnimationFrame(() => void handleSave(true));
   };
 
-  const canonicalSections = useMemo(() => buildCanonicalPageSections(blueprint), [blueprint]);
+  const canonicalSections = useMemo(
+    () => buildPageSectionsForSlug(blueprint, activePageSlug),
+    [blueprint, activePageSlug]
+  );
   const reorderableSections = useMemo(
     () => canonicalSections.filter((s) => s.reorderable),
     [canonicalSections]
@@ -448,7 +424,9 @@ export function ReactBlockCanvas() {
         const slotName = detail.domId.slice(5);
         target = stage.querySelector<HTMLElement>(`[data-cuzmify-slot="${CSS.escape(slotName)}"]`);
       } else if (detail.domId) {
-        target = stage.querySelector<HTMLElement>(`[id="${CSS.escape(detail.domId)}"]`);
+        target = stage.querySelector<HTMLElement>(
+          `[id="${CSS.escape(detail.domId)}"], [data-cuzmify-section-id="${CSS.escape(detail.domId)}"]`
+        );
       }
       if (!target && detail.sectionKey === 'navbar') {
         target = stage.querySelector<HTMLElement>('nav[data-cuzmify-type="navbar"], nav');
@@ -694,7 +672,11 @@ export function ReactBlockCanvas() {
     const rIdx = reorderableSections.findIndex((s) => s.key === selectedSection.key);
     const target = reorderableSections[rIdx + dir];
     if (!target) return;
-    service.moveCanonicalSection(selectedSection.key, target.key);
+    if (activePageSlug) {
+      service.moveSubPageSection(activePageSlug, selectedSection.key, target.key);
+    } else {
+      service.moveCanonicalSection(selectedSection.key, target.key);
+    }
     setSaveToast(`✓ Moved "${selectedSection.label}" ${dir < 0 ? 'up' : 'down'}`);
     setTimeout(() => setSaveToast(null), 2000);
   };

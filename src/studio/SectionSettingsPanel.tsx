@@ -474,9 +474,13 @@ export function SectionSettingsPanel({
     handleSave,
     setActiveModuleModal,
     setSaveToast,
+    activePageSlug: ctxActivePageSlug,
+    setActivePageSlug,
   } = useEditor();
 
+  const resolvedPageSlug = activePageSlug ?? ctxActivePageSlug;
   const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [confirmDeletePage, setConfirmDeletePage] = useState(false);
 
   // Local draft forms for inline Testimonials / FAQ / Booking Field / Custom Item additions
   const [newReview, setNewReview] = useState({ clientName: '', roleOrEvent: '', quote: '' });
@@ -540,7 +544,7 @@ export function SectionSettingsPanel({
     toastMsg?: string
   ) => {
     commitBlueprint((draft) => {
-      const sec = findCustomSectionMutable(draft, sectionId, activePageSlug);
+      const sec = findCustomSectionMutable(draft, sectionId, resolvedPageSlug);
       if (sec) mutator(sec);
     }, toastMsg);
   };
@@ -550,6 +554,7 @@ export function SectionSettingsPanel({
       sectionKey: section.sectionKey,
       customSectionId: section.customSectionId,
       slotId: section.slotId,
+      pageSlug: resolvedPageSlug || undefined,
     });
     setSaveToast(`Removed "${section.label}"`);
     setTimeout(() => setSaveToast(null), 2000);
@@ -1522,80 +1527,163 @@ export function SectionSettingsPanel({
   );
 
   const renderSubpageHeroSettings = () => {
-    const pg = activePageSlug ? (blueprint.pages || []).find((p) => p.slug === activePageSlug) : null;
+    const pg = resolvedPageSlug
+      ? (blueprint.pages || []).find((p) => p.slug.toLowerCase() === resolvedPageSlug.toLowerCase())
+      : null;
     if (!pg) return null;
 
     return (
-      <SettingGroup title={`Sub-Page Settings (/${pg.slug})`} badge="Page">
-        <TextField
-          label="Navbar Label"
-          value={pg.navLabel || pg.title || ''}
-          onChange={(val) =>
-            commitBlueprint((draft) => {
-              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
-              if (target) target.navLabel = val;
-            })
-          }
-        />
-        <TextField
-          label="Page Eyebrow"
-          value={pg.eyebrow || ''}
-          onChange={(val) =>
-            commitBlueprint((draft) => {
-              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
-              if (target) target.eyebrow = val;
-            })
-          }
-        />
-        <TextField
-          label="Page Headline"
-          value={pg.title || ''}
-          onChange={(val) =>
-            commitBlueprint((draft) => {
-              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
-              if (target) target.title = val;
-            })
-          }
-        />
-        <TextField
-          label="Subtitle"
-          multiline
-          value={pg.subtitle || ''}
-          onChange={(val) =>
-            commitBlueprint((draft) => {
-              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
-              if (target) target.subtitle = val;
-            })
-          }
-        />
-        <ToggleRow
-          label="Show in Top Navigation"
-          checked={pg.showInNav !== false}
-          onChange={(v) =>
-            commitBlueprint((draft) => {
-              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
-              if (target) target.showInNav = v;
-            })
-          }
-        />
-        <ToggleRow
-          label="Include Booking Form at Bottom"
-          checked={Boolean(pg.includeBookingForm)}
-          onChange={(v) =>
-            commitBlueprint((draft) => {
-              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
-              if (target) target.includeBookingForm = v;
-            })
-          }
-        />
-      </SettingGroup>
+      <>
+        <SettingGroup title={`Page Header & Menu (/${pg.slug})`} badge="Page">
+          <TextField
+            label="Menu Label"
+            value={pg.navLabel || pg.title || ''}
+            placeholder="About"
+            onChange={(val) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) target.navLabel = val;
+              })
+            }
+          />
+          <TextField
+            label="Small Top Label"
+            value={pg.eyebrow || ''}
+            placeholder={blueprint.profile?.name || 'Our Brand'}
+            onChange={(val) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) target.eyebrow = val;
+              })
+            }
+          />
+          <TextField
+            label="Page Title"
+            value={pg.title || ''}
+            placeholder="About Us"
+            onChange={(val) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) target.title = val;
+              })
+            }
+          />
+          <TextField
+            label="Short Intro"
+            multiline
+            value={pg.subtitle || ''}
+            placeholder="Tell visitors what this page is about..."
+            onChange={(val) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) target.subtitle = val;
+              })
+            }
+          />
+          <ToggleRow
+            label="Show in Top Menu"
+            hint="Display this page link in your navigation bar"
+            checked={pg.showInNav !== false}
+            onChange={(v) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) target.showInNav = v;
+              })
+            }
+          />
+          <ToggleRow
+            label="Show Booking Form at Bottom"
+            hint="Let visitors enquire directly from this page"
+            checked={Boolean(pg.includeBookingForm)}
+            onChange={(v) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) target.includeBookingForm = v;
+              })
+            }
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Google & Link Preview (SEO)">
+          <TextField
+            label="Page Search Title"
+            value={pg.seo?.metaTitle || ''}
+            placeholder={`${pg.title || 'Page'} | ${blueprint.profile?.name || 'Your Brand'}`}
+            onChange={(val) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) {
+                  target.seo = { ...(target.seo || {}), metaTitle: val };
+                }
+              })
+            }
+          />
+          <TextField
+            label="Page Search Description"
+            multiline
+            value={pg.seo?.metaDescription || ''}
+            placeholder="Short summary shown when someone shares this page link on WhatsApp or finds it on Google."
+            onChange={(val) =>
+              commitBlueprint((draft) => {
+                const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+                if (target) {
+                  target.seo = { ...(target.seo || {}), metaDescription: val };
+                }
+              })
+            }
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Danger Zone">
+          {confirmDeletePage ? (
+            <div className="space-y-2">
+              <p className="text-[11px] text-rose-700 font-medium leading-relaxed">
+                Delete <strong>{pg.title}</strong> (/{pg.slug}) and all sections on this page?
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeletePage(false)}
+                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-[11px] font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    service.deleteSubPage(pg.slug);
+                    setActivePageSlug(null);
+                    setConfirmDeletePage(false);
+                    setSaveToast(`Deleted "${pg.title}" page`);
+                    setTimeout(() => setSaveToast(null), 2200);
+                    void handleSave(true);
+                    onBack?.();
+                  }}
+                  className="py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  Yes, Delete Page
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDeletePage(true)}
+              className="w-full py-2 px-3 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete {pg.title} Page</span>
+            </button>
+          )}
+        </SettingGroup>
+      </>
     );
   };
 
   const renderCustomSectionSettings = () => {
     const secId = section.customSectionId || section.domId;
     if (!secId) return null;
-    const sec = findCustomSectionMutable(blueprint, secId, activePageSlug);
+    const sec = findCustomSectionMutable(blueprint, secId, resolvedPageSlug);
     if (!sec) return null;
 
     const layout = sec.layout;
@@ -2275,7 +2363,7 @@ export function SectionSettingsPanel({
       {/* Custom Section Scale Control (applies directly to this custom block: Countdown, Before/After, Split, Cards, etc.) */}
       {section.sectionKey === 'custom' && (section.customSectionId || section.domId) ? (() => {
         const secId = section.customSectionId || section.domId || '';
-        const customSec = findCustomSectionMutable(blueprint, secId, activePageSlug);
+        const customSec = findCustomSectionMutable(blueprint, secId, resolvedPageSlug);
         if (!customSec) return null;
         return (
           <SettingGroup title="Section Size">

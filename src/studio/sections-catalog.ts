@@ -235,6 +235,57 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
   },
 ];
 
+const SUBPAGE_BLOCK_ORDER = [
+  'cuzmify-split-feature',
+  'cuzmify-before-after',
+  'cuzmify-process-steps',
+  'cuzmify-stats-strip',
+  'cuzmify-tabs',
+  'cuzmify-media-embed',
+  'cuzmify-countdown',
+  'cuzmify-social-bar',
+  'cuzmify-ticker-strip',
+  'cuzmify-cta',
+  'cuzmify-booking',
+] as const;
+
+export const SUBPAGE_INSERT_BLOCKS: InsertableSectionDef[] = SUBPAGE_BLOCK_ORDER.map((id) => {
+  const base = CANONICAL_INSERT_BLOCKS.find((b) => b.id === id)!;
+  if (id === 'cuzmify-booking') {
+    return { ...base, desc: 'Include WhatsApp booking form on this page' };
+  }
+  return base;
+}).filter(Boolean);
+
+function getCustomSectionBadge(layout?: string): string {
+  switch (layout) {
+    case 'bespoke':
+      return 'Bespoke';
+    case 'social_bar':
+      return 'Socials';
+    case 'before_after':
+      return 'Compare';
+    case 'process_steps':
+      return 'Process';
+    case 'ticker_strip':
+      return 'Ribbon';
+    case 'split_feature':
+      return 'Story';
+    case 'media_embed':
+      return 'Embed';
+    case 'stats_strip':
+      return 'Stats';
+    case 'tabs':
+      return 'Tabs';
+    case 'countdown_banner':
+      return 'Timer';
+    case 'banner_cta':
+      return 'CTA';
+    default:
+      return 'Custom';
+  }
+}
+
 const BUILTIN_META: Record<string, { label: string; badge: string; domId: string }> = {
   hero: { label: 'Hero Banner', badge: 'Hero', domId: 'hero' },
   services: { label: 'Services & Rates', badge: 'Booking', domId: 'services' },
@@ -351,22 +402,7 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
           customSectionId: sec.id,
           domId: sec.id,
           label: sec.title?.trim() || 'Custom Section',
-          badge:
-            sec.layout === 'bespoke'
-              ? 'Bespoke'
-              : sec.layout === 'social_bar'
-                ? 'Socials'
-                : sec.layout === 'before_after'
-                  ? 'Compare'
-                  : sec.layout === 'process_steps'
-                    ? 'Process'
-                    : sec.layout === 'ticker_strip'
-                      ? 'Ribbon'
-                      : sec.layout === 'split_feature'
-                        ? 'Story'
-                        : sec.layout === 'media_embed'
-                          ? 'Embed'
-                          : 'Custom',
+          badge: getCustomSectionBadge(sec.layout),
           reorderable: true,
         });
       }
@@ -427,15 +463,131 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
 }
 
 /**
+ * Builds the canonical section layer list for a dedicated sub-page (e.g. /about, /pricing),
+ * mirroring the exact rendered structure: Top Nav -> Page Header -> Sub-Page Sections -> Optional Booking -> Footer.
+ */
+export function buildSubPageSections(
+  bp: BusinessBlueprint | null | undefined,
+  pageSlug: string
+): CanonicalSectionItem[] {
+  if (!bp) return [];
+  const page = (bp.pages || []).find((p) => p.slug.toLowerCase() === pageSlug.toLowerCase());
+  if (!page) return buildCanonicalPageSections(bp);
+
+  const tplId = resolveTemplateEngineId(bp.templateId);
+  const vis = bp.sectionVisibility || {};
+  const activeInj = getActiveSlotInjections(tplId, bp);
+  const result: CanonicalSectionItem[] = [];
+
+  if (vis.navbar !== false) {
+    result.push({
+      key: 'navbar',
+      sectionKey: 'navbar',
+      domId: 'navbar',
+      label: 'Navigation Bar',
+      badge: 'Top',
+      reorderable: false,
+    });
+  }
+
+  result.push({
+    key: 'subpage-hero',
+    sectionKey: 'subpage-hero',
+    domId: 'subpage-hero',
+    label: `${page.title?.trim() || 'Page'} Header`,
+    badge: 'Page',
+    reorderable: false,
+  });
+
+  const pageSections = (page.sections || []).filter((s) =>
+    Boolean(s?.id && (s?.title?.trim() || s?.html?.trim() || s?.body?.trim() || s?.layout))
+  );
+  for (const sec of pageSections.slice(0, 12)) {
+    result.push({
+      key: `custom:${sec.id}`,
+      sectionKey: 'custom',
+      customSectionId: sec.id,
+      domId: sec.id,
+      label: sec.title?.trim() || 'Section',
+      badge: getCustomSectionBadge(sec.layout),
+      reorderable: true,
+    });
+  }
+
+  if (page.includeBookingForm) {
+    result.push({
+      key: 'booking',
+      sectionKey: 'booking',
+      domId: 'booking',
+      label: 'WhatsApp Booking',
+      badge: 'Lead',
+      reorderable: false,
+    });
+  }
+
+  if (vis.footer !== false) {
+    const hasCustomFooter = Boolean(activeInj?.footer?.trim());
+    const hasSocials = Object.keys(resolveBlueprintSocialMap(bp)).length > 0;
+    const hasEmail = Boolean(bp.profile?.email?.trim());
+    const hasLoc = Boolean(bp.profile?.city?.trim() || bp.profile?.country?.trim());
+    const hasLogo = Boolean(resolveBlueprintLogoUrl(bp));
+    if (hasCustomFooter || hasSocials || hasEmail || hasLoc || hasLogo) {
+      result.push({
+        key: 'footer',
+        sectionKey: 'footer',
+        domId: 'footer',
+        label: 'Footer',
+        badge: 'Bottom',
+        reorderable: false,
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Unified helper that returns the active sections for either Home (`activePageSlug` is null/empty)
+ * or the currently selected sub-page (`activePageSlug` is e.g. 'about').
+ */
+export function buildPageSectionsForSlug(
+  bp: BusinessBlueprint | null | undefined,
+  activePageSlug?: string | null
+): CanonicalSectionItem[] {
+  if (activePageSlug && activePageSlug.trim()) {
+    return buildSubPageSections(bp, activePageSlug.trim());
+  }
+  return buildCanonicalPageSections(bp);
+}
+
+/** Returns the insertable section catalog appropriate for Home or a sub-page. */
+export function getInsertBlocksForPage(activePageSlug?: string | null): InsertableSectionDef[] {
+  return activePageSlug && activePageSlug.trim() ? SUBPAGE_INSERT_BLOCKS : CANONICAL_INSERT_BLOCKS;
+}
+
+/**
  * Returns true if the given insertable block is already active on the page
- * (works for both built-in sections and layout-typed custom primitive blocks).
+ * (works for both Home and dedicated sub-pages, for built-in sections and layout-typed custom blocks).
  */
 export function isInsertBlockActive(
   block: InsertableSectionDef,
   bp: BusinessBlueprint | null | undefined,
-  activeSectionKeys?: Set<string>
+  activeSectionKeys?: Set<string>,
+  activePageSlug?: string | null
 ): boolean {
   if (!bp) return false;
+  if (activePageSlug && activePageSlug.trim()) {
+    const page = (bp.pages || []).find((p) => p.slug.toLowerCase() === activePageSlug.trim().toLowerCase());
+    if (!page) return false;
+    if (block.customLayout) {
+      return (page.sections || []).some((s) => s.layout === block.customLayout);
+    }
+    if (block.sectionKey === 'booking') {
+      return Boolean(page.includeBookingForm);
+    }
+    const keys = activeSectionKeys || new Set(buildSubPageSections(bp, activePageSlug).map((s) => s.sectionKey));
+    return keys.has(block.sectionKey);
+  }
   if (block.customLayout) {
     if (bp.sectionVisibility?.custom === false) return false;
     return (bp.customSections || []).some((s) => s.layout === block.customLayout);

@@ -39,6 +39,10 @@ interface EditorContextValue {
   activeModuleModal: ModuleModalType;
   setActiveModuleModal: (m: ModuleModalType) => void;
 
+  // Multi-page active page slug (null = Home page, string = sub-page slug e.g. 'about')
+  activePageSlug: string | null;
+  setActivePageSlug: (slug: string | null) => void;
+
   // UI State
   breakpoint: Breakpoint;
   setBreakpoint: (b: Breakpoint) => void;
@@ -147,6 +151,7 @@ export function EditorProvider({
   const [targetElement, setTargetElement] = useState<TargetElementContext | null>(null);
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
   const [activeModuleModal, setActiveModuleModal] = useState<ModuleModalType>(null);
+  const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
 
   const { data: session } = useSession();
   const currentUserId = session?.user?.id || session?.user?.email || 'guest';
@@ -163,6 +168,17 @@ export function EditorProvider({
   const [isHydratingSite, setIsHydratingSite] = useState<boolean>(() => !initialCachedSnapshot);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Reset activePageSlug to Home if the currently viewed sub-page was removed
+  React.useEffect(() => {
+    if (!activePageSlug || !blueprint) return;
+    const stillExists = (blueprint.pages || []).some(
+      (p) => p.slug.toLowerCase() === activePageSlug.toLowerCase()
+    );
+    if (!stillExists) {
+      setActivePageSlug(null);
+    }
+  }, [activePageSlug, blueprint]);
 
   React.useEffect(() => {
     if (initialCachedSnapshot) {
@@ -363,6 +379,7 @@ export function EditorProvider({
     service, setService,
     blueprint,
     activeModuleModal, setActiveModuleModal,
+    activePageSlug, setActivePageSlug,
     breakpoint, setBreakpoint,
     saveState, setSaveState,
     theme, setTheme,

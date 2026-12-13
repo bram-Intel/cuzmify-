@@ -6,7 +6,7 @@ import { ComponentRegistry } from './ComponentRegistry';
 import { BlockRegistry } from './BlockRegistry';
 import { HistoryManager, type HistorySnapshot } from './HistoryManager';
 import { BlueprintManager } from './BlueprintManager';
-import { SUPPORTED_CURRENCIES, type BusinessBlueprint, type ServiceItem, type ProductItem, type BusinessProfile, type WhatsAppModuleConfig, type ActionBinding, type MediaVaultAsset } from '@/core/blueprint-schema';
+import { SUPPORTED_CURRENCIES, type BusinessBlueprint, type BlueprintCustomSection, type BlueprintPage, type ServiceItem, type ProductItem, type BusinessProfile, type WhatsAppModuleConfig, type ActionBinding, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES, type TemplateEngineId } from '@/core/template-engines';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
 import type { ThemeName } from '@/core/project-schema';
@@ -1945,21 +1945,48 @@ export class EditorService {
     slotId?: string;
     pageSlug?: string;
   }): void {
-    if (descriptor.pageSlug && descriptor.customSectionId) {
+    if (descriptor.pageSlug) {
       const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      let removed = false;
-      bp.pages = (bp.pages || []).map((pg) => {
-        if (pg.slug.toLowerCase() !== descriptor.pageSlug!.toLowerCase()) return pg;
-        const prev = pg.sections || [];
-        const next = prev.filter((s) => s.id !== descriptor.customSectionId);
-        if (next.length !== prev.length) removed = true;
-        return { ...pg, sections: next };
-      });
-      if (removed) {
-        bp.updatedAt = new Date().toISOString();
-        this.applyExternalBlueprint(bp);
+      const slugLower = descriptor.pageSlug.toLowerCase();
+
+      if (descriptor.sectionKey === 'booking') {
+        let changed = false;
+        bp.pages = (bp.pages || []).map((pg) => {
+          if (pg.slug.toLowerCase() !== slugLower) return pg;
+          if (pg.includeBookingForm) {
+            changed = true;
+            return { ...pg, includeBookingForm: false };
+          }
+          return pg;
+        });
+        if (changed) {
+          this.commitBlueprintSectionChange(bp, 'Removed Booking Form from page', 'section_reorder');
+        }
+        return;
       }
-      return;
+
+      if (descriptor.customSectionId) {
+        let removed = false;
+        let removedTitle = 'section';
+        bp.pages = (bp.pages || []).map((pg) => {
+          if (pg.slug.toLowerCase() !== slugLower) return pg;
+          const prev = pg.sections || [];
+          const found = prev.find((s) => s.id === descriptor.customSectionId);
+          if (found?.title) removedTitle = found.title;
+          const next = prev.filter((s) => s.id !== descriptor.customSectionId);
+          if (next.length !== prev.length) removed = true;
+          return { ...pg, sections: next };
+        });
+        if (removed) {
+          this.commitBlueprintSectionChange(bp, `Removed "${removedTitle}"`, 'section_reorder');
+        }
+        return;
+      }
+
+      if (descriptor.sectionKey === 'subpage-hero') {
+        // Page header cannot be removed standalone; delete the page via Page Settings instead.
+        return;
+      }
     }
 
     if (descriptor.slotId) {
@@ -2101,89 +2128,146 @@ export class EditorService {
     this.reorderBlueprintSections([...nextActive, ...remaining]);
   }
 
-  setSectionVisible(sectionKey: string, visible: boolean): void {
+  moveSubPageSection(pageSlug: string, fromKey: string, toKey: string): void {
+    if (!pageSlug || !fromKey || !toKey || fromKey === toKey) return;
+    const fromId = fromKey.startsWith('custom:') ? fromKey.slice(7) : fromKey;
+    const toId = toKey.startsWith('custom:') ? toKey.slice(7) : toKey;
+    if (!fromId || !toId || fromId === toId) return;
+
     const nextBp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-    nextBp.sectionVisibility = { ...(nextBp.sectionVisibility || {}), [sectionKey]: visible };
-    if (!visible && sectionKey === 'custom') {
-      nextBp.customSections = [];
-    }
-    this.commitBlueprintSectionChange(nextBp, `${visible ? 'Shown' : 'Hidden'} ${sectionKey} section`, 'section_reorder');
+    const page = (nextBp.pages || []).find((p) => p.slug.toLowerCase() === pageSlug.toLowerCase());
+    if (!page || !Array.isArray(page.sections)) return;
+
+    const list = [...page.sections];
+    const fIdx = list.findIndex((s) => s.id === fromId);
+    const tIdx = list.findIndex((s) => s.id === toId);
+    if (fIdx < 0 || tIdx < 0 || fIdx === tIdx) return;
+
+    const [moved] = list.splice(fIdx, 1);
+    list.splice(tIdx, 0, moved);
+    page.sections = list;
+    this.commitBlueprintSectionChange(
+      nextBp,
+      `Reordered "${moved.title || 'section'}" on ${page.title}`,
+      'section_reorder'
+    );
   }
 
-  addBlock(blockId: string): void {
-    const BUILTIN_BLOCK_MAP: Record<string, keyof NonNullable<BusinessBlueprint['sectionVisibility']>> = {
-      'cuzmify-navbar': 'navbar',
-      'cuzmify-hero': 'hero',
-      'cuzmify-gallery': 'portfolio',
-      'cuzmify-services': 'services',
-      'cuzmify-products': 'products',
-      'cuzmify-booking': 'booking',
-      'cuzmify-testimonials': 'testimonials',
-      'cuzmify-faq': 'faq',
-      'cuzmify-footer': 'footer',
+  addSubPage(rawTitle: string): BlueprintPage | null {
+    const cleanTitle = rawTitle.trim();
+    if (!cleanTitle) return null;
+    const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+    const existing = bp.pages || [];
+
+    const baseSlug = cleanTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'page';
+    const taken = new Set(['home', 'index', ...existing.map((p) => p.slug.toLowerCase())]);
+    let slug = baseSlug;
+    let suffix = 2;
+    while (taken.has(slug)) {
+      slug = `${baseSlug}-${suffix++}`;
+    }
+
+    const firstImg = (bp.mediaVault || []).find((m) => m.mediaKind !== 'video' && !isVideoMediaUrl(m.url)) || (bp.mediaVault || [])[0];
+    const imageUrl = firstImg ? getAssetRenderSource(firstImg) || firstImg.url : '';
+    const brandName = bp.profile?.name || 'Our Brand';
+
+    const newPage: BlueprintPage = {
+      id: `page_${Date.now().toString(36)}`,
+      slug,
+      title: cleanTitle,
+      navLabel: cleanTitle,
+      showInNav: true,
+      eyebrow: brandName,
+      subtitle: `Explore ${cleanTitle.toLowerCase()} from ${brandName}.`,
+      includeBookingForm: true,
+      sections: [
+        {
+          id: `sec_${slug}_story_${Date.now().toString(36)}`,
+          eyebrow: cleanTitle,
+          title: `More About ${brandName}`,
+          subtitle: 'Crafted with intention, care, and attention to every detail.',
+          body: bp.profile?.bio || 'Share your story, policies, pricing details, or philosophy here.',
+          layout: 'split_feature',
+          mediaSide: 'left',
+          imageUrl,
+          ctaText: 'Book a Session',
+          ctaHref: '#booking',
+        },
+      ],
     };
 
+    bp.pages = [...existing, newPage];
+    this.commitBlueprintSectionChange(bp, `Created "${cleanTitle}" page`, 'block_insert');
+    return newPage;
+  }
+
+  deleteSubPage(slug: string): void {
+    if (!slug) return;
+    const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+    const prev = bp.pages || [];
+    const target = prev.find((p) => p.slug.toLowerCase() === slug.toLowerCase());
+    const next = prev.filter((p) => p.slug.toLowerCase() !== slug.toLowerCase());
+    if (next.length === prev.length) return;
+    bp.pages = next;
+    this.commitBlueprintSectionChange(bp, `Deleted "${target?.title || slug}" page`, 'section_reorder');
+  }
+
+  private createStarterCustomSection(
+    blockId: string,
+    bp: BusinessBlueprint,
+    forSubPage = false
+  ): { section: BlueprintCustomSection; label: string; dedupeById?: string; dedupeByLayout?: string } | null {
+    const uid = Date.now().toString(36);
+
     if (blockId === 'cuzmify-cta') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
-      if (!existing.some((s) => s.id === 'closing-cta')) {
-        bp.customSections = [
-          ...existing,
-          {
-            id: 'closing-cta',
-            eyebrow: 'Ready When You Are',
-            title: 'Reserve Your Session Today',
-            subtitle: 'Have a specific date or custom request in mind? Message us directly on WhatsApp.',
-            layout: 'banner_cta',
-            ctaText: 'Book via WhatsApp',
-            ctaHref: '#booking',
-          },
-        ];
-      }
-      this.commitBlueprintSectionChange(bp, 'Added Closing Call-to-Action', 'block_insert');
-      return;
+      return {
+        label: 'Closing Call-to-Action',
+        dedupeById: forSubPage ? undefined : 'closing-cta',
+        section: {
+          id: forSubPage ? `closing-cta-${uid}` : 'closing-cta',
+          eyebrow: 'Ready When You Are',
+          title: 'Reserve Your Session Today',
+          subtitle: 'Have a specific date or custom request in mind? Message us directly on WhatsApp.',
+          layout: 'banner_cta',
+          ctaText: 'Book via WhatsApp',
+          ctaHref: '#booking',
+        },
+      };
     }
 
     if (blockId === 'cuzmify-social-bar') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
-      if (!existing.some((s) => s.layout === 'social_bar')) {
-        const hasAnySocial =
-          (bp.profile.socialLinks?.length || 0) > 0 ||
-          Boolean(bp.profile.instagramHandle || bp.profile.instagram) ||
-          Boolean(bp.modules.whatsapp?.phoneNumber || bp.profile.whatsapp);
-        bp.customSections = [
-          ...existing,
-          {
-            id: `sec-socials-${Date.now().toString(36)}`,
-            eyebrow: 'Stay Connected',
-            title: 'Follow Our Official Channels',
-            subtitle: 'Connect with us directly for latest work, updates, and bookings.',
-            layout: 'social_bar',
-            items: hasAnySocial
-              ? []
-              : [
-                  { label: 'Instagram', detail: '', icon: 'instagram' },
-                  { label: 'TikTok', detail: '', icon: 'tiktok' },
-                  { label: 'WhatsApp', detail: '', icon: 'whatsapp' },
-                ],
-          },
-        ];
-      }
-      this.commitBlueprintSectionChange(bp, 'Added Social Links Bar', 'block_insert');
-      return;
+      const hasAnySocial =
+        (bp.profile.socialLinks?.length || 0) > 0 ||
+        Boolean(bp.profile.instagramHandle || bp.profile.instagram) ||
+        Boolean(bp.modules.whatsapp?.phoneNumber || bp.profile.whatsapp);
+      return {
+        label: 'Social Links Bar',
+        dedupeByLayout: 'social_bar',
+        section: {
+          id: `sec-socials-${uid}`,
+          eyebrow: 'Stay Connected',
+          title: 'Follow Our Official Channels',
+          subtitle: 'Connect with us directly for latest work, updates, and bookings.',
+          layout: 'social_bar',
+          items: hasAnySocial
+            ? []
+            : [
+                { label: 'Instagram', detail: '', icon: 'instagram' },
+                { label: 'TikTok', detail: '', icon: 'tiktok' },
+                { label: 'WhatsApp', detail: '', icon: 'whatsapp' },
+              ],
+        },
+      };
     }
 
     if (blockId === 'cuzmify-stats-strip') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-stats-${Date.now().toString(36)}`,
+      return {
+        label: 'Stats & Trust Bar',
+        section: {
+          id: `sec-stats-${uid}`,
           eyebrow: 'Why Clients Choose Us',
           title: 'Trusted Experience',
           layout: 'stats_strip',
@@ -2193,19 +2277,14 @@ export class EditorService {
             { label: '24h', detail: 'Fast WhatsApp Response', icon: 'clock' },
           ],
         },
-      ];
-      this.commitBlueprintSectionChange(bp, 'Added Stats & Trust Bar', 'block_insert');
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-tabs') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-tabs-${Date.now().toString(36)}`,
+      return {
+        label: 'Interactive Tabs',
+        section: {
+          id: `sec-tabs-${uid}`,
           eyebrow: 'Before You Book',
           title: 'How It Works & Policies',
           layout: 'tabs',
@@ -2227,24 +2306,17 @@ export class EditorService {
             },
           ],
         },
-      ];
-      this.commitBlueprintSectionChange(bp, 'Added Interactive Tabs', 'block_insert');
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-before-after') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
       const imageVault = (bp.mediaVault || []).filter((m) => !isVideoMediaUrl(m.url) && m.mediaKind !== 'video');
       const beforeUrl = imageVault[0] ? getAssetRenderSource(imageVault[0]) || imageVault[0].url : '';
-      const afterUrl = imageVault[1]
-        ? getAssetRenderSource(imageVault[1]) || imageVault[1].url
-        : beforeUrl;
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-compare-${Date.now().toString(36)}`,
+      const afterUrl = imageVault[1] ? getAssetRenderSource(imageVault[1]) || imageVault[1].url : beforeUrl;
+      return {
+        label: 'Before & After Slider',
+        section: {
+          id: `sec-compare-${uid}`,
           eyebrow: 'Real Results',
           title: 'Before & After Transformation',
           subtitle: 'Drag the slider left or right to compare.',
@@ -2254,20 +2326,15 @@ export class EditorService {
           beforeLabel: 'Before',
           afterLabel: 'After',
         },
-      ];
-      this.commitBlueprintSectionChange(bp, 'Added Before & After Slider', 'block_insert');
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-split-feature') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
       const firstImg = (bp.mediaVault || [])[0];
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-story-${Date.now().toString(36)}`,
+      return {
+        label: 'About / Story Split',
+        section: {
+          id: `sec-story-${uid}`,
           eyebrow: 'Our Story',
           title: `Behind ${bp.profile?.name || 'Our Studio'}`,
           subtitle: 'Crafted with intention, precision, and an obsession for timeless detail.',
@@ -2282,40 +2349,32 @@ export class EditorService {
           ctaText: 'Book a Session',
           ctaHref: '#booking',
         },
-      ];
-      this.applyExternalBlueprint(bp, undefined);
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-media-embed') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
-      const firstMedia = (bp.mediaVault || []).find((m) => m.mediaKind === 'video' || isVideoMediaUrl(m.url)) || (bp.mediaVault || [])[0];
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-embed-${Date.now().toString(36)}`,
+      const firstMedia =
+        (bp.mediaVault || []).find((m) => m.mediaKind === 'video' || isVideoMediaUrl(m.url)) ||
+        (bp.mediaVault || [])[0];
+      return {
+        label: 'Video / Map Embed',
+        section: {
+          id: `sec-embed-${uid}`,
           eyebrow: 'Featured Reel & Location',
           title: 'Watch Our Showreel',
-          subtitle: 'Paste any YouTube, Vimeo, or Google Maps embed link via AI or showcase a Media Vault reel.',
+          subtitle: 'Paste any YouTube, Vimeo, or Google Maps link in Settings or showcase a Media Vault reel.',
           layout: 'media_embed',
           aspectRatio: '16:9',
           imageUrl: firstMedia ? getAssetRenderSource(firstMedia) || firstMedia.url : '',
         },
-      ];
-      this.applyExternalBlueprint(bp, undefined);
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-process-steps') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-process-${Date.now().toString(36)}`,
+      return {
+        label: 'How It Works Steps',
+        section: {
+          id: `sec-process-${uid}`,
           eyebrow: 'How It Works',
           title: 'From Enquiry to Final Delivery',
           subtitle: 'A calm, transparent process designed around your schedule.',
@@ -2326,20 +2385,15 @@ export class EditorService {
             { label: 'Deliver', detail: 'Receive your curated, finished work on schedule — ready to share and treasure.' },
           ],
         },
-      ];
-      this.applyExternalBlueprint(bp, undefined);
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-ticker-strip') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
       const cat = bp.profile?.category?.trim() || 'Signature Craft';
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-ticker-${Date.now().toString(36)}`,
+      return {
+        label: 'Specialty Ribbon',
+        section: {
+          id: `sec-ticker-${uid}`,
           title: 'Specialty Ribbon',
           layout: 'ticker_strip',
           items: [
@@ -2348,20 +2402,15 @@ export class EditorService {
             { label: 'Direct Bookings', detail: '' },
           ],
         },
-      ];
-      this.applyExternalBlueprint(bp, undefined);
-      return;
+      };
     }
 
     if (blockId === 'cuzmify-countdown') {
-      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
-      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
-      const existing = bp.customSections || [];
       const targetIso = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-      bp.customSections = [
-        ...existing,
-        {
-          id: `sec-countdown-${Date.now().toString(36)}`,
+      return {
+        label: 'Countdown Banner',
+        section: {
+          id: `sec-countdown-${uid}`,
           eyebrow: 'Limited Booking Window',
           title: 'Seasonal Offer Closing Soon',
           subtitle: 'Lock in your preferred date before slots fill up.',
@@ -2371,8 +2420,80 @@ export class EditorService {
           ctaText: 'Reserve Now',
           ctaHref: '#booking',
         },
-      ];
-      this.commitBlueprintSectionChange(bp, 'Added Countdown Banner', 'block_insert');
+      };
+    }
+
+    return null;
+  }
+
+  setSectionVisible(sectionKey: string, visible: boolean): void {
+    const nextBp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+    nextBp.sectionVisibility = { ...(nextBp.sectionVisibility || {}), [sectionKey]: visible };
+    if (!visible && sectionKey === 'custom') {
+      nextBp.customSections = [];
+    }
+    this.commitBlueprintSectionChange(nextBp, `${visible ? 'Shown' : 'Hidden'} ${sectionKey} section`, 'section_reorder');
+  }
+
+  addBlock(blockId: string, pageSlug?: string | null): void {
+    const BUILTIN_BLOCK_MAP: Record<string, keyof NonNullable<BusinessBlueprint['sectionVisibility']>> = {
+      'cuzmify-navbar': 'navbar',
+      'cuzmify-hero': 'hero',
+      'cuzmify-gallery': 'portfolio',
+      'cuzmify-services': 'services',
+      'cuzmify-products': 'products',
+      'cuzmify-booking': 'booking',
+      'cuzmify-testimonials': 'testimonials',
+      'cuzmify-faq': 'faq',
+      'cuzmify-footer': 'footer',
+    };
+
+    // Sub-page insertion path (e.g. inserting into /about, /pricing, /policies)
+    if (pageSlug && pageSlug.trim()) {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      const targetPage = (bp.pages || []).find((p) => p.slug.toLowerCase() === pageSlug.trim().toLowerCase());
+      if (targetPage) {
+        if (blockId === 'cuzmify-booking') {
+          targetPage.includeBookingForm = true;
+          this.commitBlueprintSectionChange(bp, `Added Booking Form to ${targetPage.title}`, 'block_insert');
+          return;
+        }
+        if (blockId === 'cuzmify-navbar' || blockId === 'cuzmify-footer') {
+          const sk = BUILTIN_BLOCK_MAP[blockId];
+          bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sk]: true };
+          this.commitBlueprintSectionChange(bp, `Shown ${sk}`, 'block_insert');
+          return;
+        }
+        const starter = this.createStarterCustomSection(blockId, bp, true);
+        if (starter) {
+          const existing = targetPage.sections || [];
+          const alreadyHasLayout =
+            starter.dedupeByLayout && existing.some((s) => s.layout === starter.dedupeByLayout);
+          if (!alreadyHasLayout) {
+            targetPage.sections = [...existing, starter.section];
+          }
+          this.commitBlueprintSectionChange(
+            bp,
+            `Added ${starter.label} to ${targetPage.title}`,
+            'block_insert'
+          );
+          return;
+        }
+      }
+    }
+
+    const homeStarter = this.createStarterCustomSection(blockId, this.blueprintManager.getBlueprint(), false);
+    if (homeStarter) {
+      const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
+      bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      const existing = bp.customSections || [];
+      const skip =
+        (homeStarter.dedupeById && existing.some((s) => s.id === homeStarter.dedupeById)) ||
+        (homeStarter.dedupeByLayout && existing.some((s) => s.layout === homeStarter.dedupeByLayout));
+      if (!skip) {
+        bp.customSections = [...existing, homeStarter.section];
+      }
+      this.commitBlueprintSectionChange(bp, `Added ${homeStarter.label}`, 'block_insert');
       return;
     }
 

@@ -47,6 +47,8 @@ function EditorShellInner() {
     setSaveToast,
     activeModuleModal,
     setActiveModuleModal,
+    activePageSlug,
+    blueprint,
   } = useEditor();
 
   const [liveSiteUrl, setLiveSiteUrl] = useState<string | null>(null);
@@ -455,18 +457,25 @@ function EditorShellInner() {
       )}
 
       {/* Floating Mobile Sections Pill (<1024px) */}
-      {!isPreviewMode && !activeModuleModal && !showPublish && !showMobileSections && (
-        <button
-          type="button"
-          data-tour="sections-trigger"
-          onClick={() => setShowMobileSections(true)}
-          className="lg:hidden fixed bottom-20 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
-          aria-label="Open page sections manager"
-        >
-          <Layers className="w-3.5 h-3.5 text-[#0D5771]" />
-          <span>Sections</span>
-        </button>
-      )}
+      {!isPreviewMode && !activeModuleModal && !showPublish && !showMobileSections && (() => {
+        const activeSubPage = activePageSlug
+          ? (blueprint?.pages || []).find((p) => p.slug.toLowerCase() === activePageSlug.toLowerCase())
+          : null;
+        return (
+          <button
+            type="button"
+            data-tour="sections-trigger"
+            onClick={() => setShowMobileSections(true)}
+            className="lg:hidden fixed bottom-20 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
+            aria-label="Open page sections manager"
+          >
+            <Layers className="w-3.5 h-3.5 text-[#0D5771]" />
+            <span>
+              {activeSubPage ? `Sections · ${activeSubPage.navLabel || activeSubPage.title}` : 'Sections'}
+            </span>
+          </button>
+        );
+      })()}
 
       <MobileSectionsSheet
         isOpen={showMobileSections}
@@ -475,6 +484,7 @@ function EditorShellInner() {
         onClose={() => {
           setShowMobileSections(false);
           setMobileInitialSectionKey(null);
+          setMobileSettingsPageSlug(null);
         }}
       />
 

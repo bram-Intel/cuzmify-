@@ -30,8 +30,8 @@ import { useEditor } from './engine/EditorContext';
 import type { PanelTab } from './engine/EditorContext';
 import { AIPanel } from './ai/AIPanel';
 import {
-  buildCanonicalPageSections,
-  CANONICAL_INSERT_BLOCKS,
+  buildPageSectionsForSlug,
+  getInsertBlocksForPage,
   isInsertBlockActive,
   type CanonicalSectionItem,
 } from './sections-catalog';
@@ -43,13 +43,13 @@ const TABS: { id: PanelTab; label: string; icon: React.ReactNode }[] = [
 ];
 
 function SectionReorderManager({ service }: { service: ReturnType<typeof useEditor>['service'] }) {
-  const { blueprint } = useEditor();
+  const { blueprint, activePageSlug } = useEditor();
   const [draggedKey, setDraggedKey] = useState<string | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<'above' | 'below'>('below');
   const [lastAction, setLastAction] = useState<string | null>(null);
 
-  const sections = buildCanonicalPageSections(blueprint);
+  const sections = buildPageSectionsForSlug(blueprint, activePageSlug);
   const reorderableSections = sections.filter((s) => s.reorderable);
 
   const flash = React.useCallback((msg: string) => {
@@ -65,25 +65,30 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
       const rIdx = reorderableSections.findIndex((s) => s.key === sec.key);
       const target = reorderableSections[rIdx + dir];
       if (!target) return;
-      service.moveCanonicalSection(sec.key, target.key);
+      if (activePageSlug) {
+        service.moveSubPageSection(activePageSlug, sec.key, target.key);
+      } else {
+        service.moveCanonicalSection(sec.key, target.key);
+      }
       flash(`Moved "${sec.label}" ${dir < 0 ? 'up' : 'down'}`);
     },
-    [service, reorderableSections, flash]
+    [service, reorderableSections, activePageSlug, flash]
   );
 
   const handleRemove = React.useCallback(
     (sec: CanonicalSectionItem, e: React.MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
-      if (!service) return;
+      if (!service || sec.sectionKey === 'subpage-hero') return;
       service.removeSectionByDescriptor({
         sectionKey: sec.sectionKey,
         customSectionId: sec.customSectionId,
         slotId: sec.slotId,
+        pageSlug: activePageSlug || undefined,
       });
       flash(`Removed "${sec.label}"`);
     },
-    [service, flash]
+    [service, activePageSlug, flash]
   );
 
   const handleSelectSection = React.useCallback(
@@ -121,13 +126,17 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
       }
       const draggedSec = reorderableSections.find((s) => s.key === draggedKey);
       if (draggedSec) {
-        service.moveCanonicalSection(draggedSec.key, targetSec.key);
+        if (activePageSlug) {
+          service.moveSubPageSection(activePageSlug, draggedSec.key, targetSec.key);
+        } else {
+          service.moveCanonicalSection(draggedSec.key, targetSec.key);
+        }
         flash(`Reordered "${draggedSec.label}"`);
       }
       setDraggedKey(null);
       setDragOverKey(null);
     },
-    [draggedKey, service, reorderableSections, flash]
+    [draggedKey, service, reorderableSections, activePageSlug, flash]
   );
 
   if (sections.length === 0) return null;
@@ -138,7 +147,9 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
         <span className="text-[10px] font-bold uppercase tracking-wider text-[#0D5771] font-mono flex items-center gap-1.5">
           <Layers className="w-3.5 h-3.5" /> Page Sections ({sections.length})
         </span>
-        <span className="text-[10px] text-slate-400">Drag or arrows</span>
+        <span className="text-[10px] font-mono font-bold text-slate-400">
+          {activePageSlug ? `/${activePageSlug}` : 'Home'}
+        </span>
       </div>
 
       {lastAction && (
@@ -224,14 +235,16 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={(e) => handleRemove(sec, e)}
-                  title="Remove Section"
-                  className="p-1 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {sec.sectionKey !== 'subpage-hero' ? (
+                  <button
+                    type="button"
+                    onClick={(e) => handleRemove(sec, e)}
+                    title="Remove Section"
+                    className="p-1 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                ) : null}
               </div>
             </div>
           );
@@ -250,27 +263,127 @@ function AddTab() {
 }
 
 function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['service'] }) {
-  const { blueprint } = useEditor();
-  const activeKeySet = new Set(buildCanonicalPageSections(blueprint).map((s) => s.sectionKey));
+  const { blueprint, activePageSlug, setActivePageSlug, setSaveToast, handleSave } = useEditor();
+  const [addingPage, setAddingPage] = useState(false);
+  const [newPageTitle, setNewPageTitle] = useState('');
+
+  const subPages = blueprint?.pages || [];
+  const currentSections = buildPageSectionsForSlug(blueprint, activePageSlug);
+  const activeKeySet = new Set(currentSections.map((s) => s.sectionKey));
+  const insertBlocks = getInsertBlocksForPage(activePageSlug);
+
+  const handleAddPageSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!service) return;
+    const created = service.addSubPage(newPageTitle);
+    if (!created) return;
+    service.deselect();
+    setActivePageSlug(created.slug);
+    setNewPageTitle('');
+    setAddingPage(false);
+    setSaveToast(`✓ Added /${created.slug} page`);
+    setTimeout(() => setSaveToast(null), 2200);
+    requestAnimationFrame(() => void handleSave(true));
+  };
 
   return (
     <div className="space-y-4 w-full max-w-full overflow-hidden">
+      {/* Compact Page Selector so sections & inserts clearly match the active page */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
+            Editing Page
+          </span>
+          <button
+            type="button"
+            onClick={() => setAddingPage((v) => !v)}
+            className="text-[10px] font-bold text-[#0D5771] hover:underline flex items-center gap-0.5 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> New Page
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              service?.deselect();
+              setActivePageSlug(null);
+            }}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              !activePageSlug
+                ? 'bg-[#0D5771] text-white shadow-2xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Home
+          </button>
+          {subPages.map((pg) => {
+            const active = activePageSlug?.toLowerCase() === pg.slug.toLowerCase();
+            return (
+              <button
+                key={pg.id || pg.slug}
+                type="button"
+                onClick={() => {
+                  service?.deselect();
+                  setActivePageSlug(pg.slug);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer truncate max-w-[130px] ${
+                  active
+                    ? 'bg-[#0D5771] text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+                title={`/${pg.slug}`}
+              >
+                {pg.navLabel || pg.title}
+              </button>
+            );
+          })}
+        </div>
+        {addingPage && (
+          <form onSubmit={handleAddPageSubmit} className="flex items-center gap-1 pt-1">
+            <input
+              type="text"
+              value={newPageTitle}
+              onChange={(e) => setNewPageTitle(e.target.value)}
+              placeholder="e.g. About, Pricing, Policies"
+              autoFocus
+              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-900 bg-white focus:outline-none focus:border-[#0D5771]"
+            />
+            <button
+              type="submit"
+              className="px-2.5 py-1.5 rounded-lg bg-[#0D5771] text-white text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              Add
+            </button>
+          </form>
+        )}
+      </div>
+
+      <div className="h-px bg-slate-200" />
+
       <SectionReorderManager service={service} />
 
       <div className="h-px bg-slate-200" />
 
       <div className="space-y-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono block px-1">
-          + Insert Section
-        </span>
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
+            + Insert Section
+          </span>
+          {activePageSlug ? (
+            <span className="text-[10px] font-mono text-[#0D5771] font-semibold">
+              into /{activePageSlug}
+            </span>
+          ) : null}
+        </div>
         <div className="grid grid-cols-2 gap-1.5">
-          {CANONICAL_INSERT_BLOCKS.map((block) => {
-            const isActive = isInsertBlockActive(block, blueprint, activeKeySet);
+          {insertBlocks.map((block) => {
+            const isActive = isInsertBlockActive(block, blueprint, activeKeySet, activePageSlug);
             return (
               <button
                 key={block.id}
                 type="button"
-                onClick={() => service?.addBlock(block.id)}
+                onClick={() => service?.addBlock(block.id, activePageSlug)}
                 title={block.desc}
                 className={`flex items-center justify-between gap-1 p-2 rounded-xl border text-[11px] font-semibold transition-all text-left cursor-pointer ${
                   isActive

@@ -56,7 +56,7 @@ import {
   type CapturedElementSnapshot,
 } from './mcp-target-clipboard';
 import { AIPanel, type AIPanelAppliedPayload } from './ai/AIPanel';
-import { buildCanonicalPageSections, type CanonicalSectionItem } from './sections-catalog';
+import { buildPageSectionsForSlug, type CanonicalSectionItem } from './sections-catalog';
 
 /**
  * Memoized canonical React site renderer so local modal/drawer/input state updates never re-render preview nodes.
@@ -167,10 +167,11 @@ export function MobilePreviewPane() {
     setActiveModuleModal,
     setSaveToast,
     setTargetElement,
+    activePageSlug,
+    setActivePageSlug,
   } = useEditor();
 
   const [checklistCollapsed, setChecklistCollapsed] = useState(false);
-  const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
   const [mobileAiBanner, setMobileAiBanner] = useState<AIPanelAppliedPayload | null>(null);
   const aiBannerTimerRef = useRef<number | null>(null);
@@ -366,46 +367,13 @@ export function MobilePreviewPane() {
 
     const rawType = secEl.getAttribute('data-cuzmify-type') || '';
     const rawSlot = secEl.getAttribute('data-cuzmify-slot') || '';
-    const secId = secEl.getAttribute('id') || '';
+    const secId = secEl.getAttribute('id') || secEl.getAttribute('data-cuzmify-section-id') || '';
 
-    // Check sub-page sections when browsing a sub-page
-    if (activePageSlug) {
-      const pg = (activeBp.pages || []).find((p) => p.slug === activePageSlug);
-      if (pg) {
-        if (rawType === 'subpage-hero' || secId === 'subpage-hero') {
-          return {
-            secEl,
-            item: {
-              key: `subpage-hero:${pg.slug}`,
-              sectionKey: 'subpage-hero',
-              domId: 'subpage-hero',
-              label: `${pg.title || pg.slug} Header`,
-              badge: 'Page',
-              reorderable: false,
-            },
-          };
-        }
-        if (rawType === 'custom-section' && secId) {
-          const subSec = (pg.sections || []).find((s) => s.id === secId);
-          if (subSec) {
-            return {
-              secEl,
-              item: {
-                key: `custom:${subSec.id}`,
-                sectionKey: 'custom',
-                customSectionId: subSec.id,
-                domId: subSec.id,
-                label: subSec.title || 'Page Section',
-                badge: subSec.layout.replace(/_/g, ' '),
-                reorderable: false,
-              },
-            };
-          }
-        }
-      }
+    const sections = buildPageSectionsForSlug(activeBp, activePageSlug);
+    if (rawType === 'subpage-hero' || secId === 'subpage-hero') {
+      const heroMatch = sections.find((s) => s.sectionKey === 'subpage-hero');
+      if (heroMatch) return { secEl, item: heroMatch };
     }
-
-    const sections = buildCanonicalPageSections(activeBp);
     if (rawType === 'custom-section' && secId) {
       const match = sections.find((s) => s.customSectionId === secId || s.domId === secId);
       if (match) return { secEl, item: match };
@@ -904,7 +872,10 @@ export function MobilePreviewPane() {
           <div className="h-9 bg-slate-50 border-b border-slate-200 px-2.5 flex items-center justify-between gap-1.5">
             <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-mono text-slate-600 truncate min-w-0">
               <Lock className="w-3 h-3 text-emerald-600 shrink-0" />
-              <span className="truncate">{previewDomainLabel}</span>
+              <span className="truncate">
+                {previewDomainLabel}
+                {activePageSlug ? `/${activePageSlug}` : ''}
+              </span>
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
@@ -1064,7 +1035,7 @@ export function MobilePreviewPane() {
 
       {/* ── DIRECT MOBILE TAP-TO-SELECT SECTION ACTION BAR (matches Desktop Studio) ── */}
       {!pickToCopyMode && !activeImageTarget && !activeTextTarget && !mobileAiOpen && selectedMobileSection && (() => {
-        const canonicalFlow = buildCanonicalPageSections(activeBp);
+        const canonicalFlow = buildPageSectionsForSlug(activeBp, activePageSlug);
         const reorderable = canonicalFlow.filter((s) => s.reorderable);
         const rIdx = selectedMobileSection.reorderable
           ? reorderable.findIndex((s) => s.key === selectedMobileSection.key)
@@ -1076,7 +1047,11 @@ export function MobilePreviewPane() {
           if (!service || !selectedMobileSection.reorderable) return;
           const target = reorderable[rIdx + dir];
           if (!target) return;
-          service.moveCanonicalSection(selectedMobileSection.key, target.key);
+          if (activePageSlug) {
+            service.moveSubPageSection(activePageSlug, selectedMobileSection.key, target.key);
+          } else {
+            service.moveCanonicalSection(selectedMobileSection.key, target.key);
+          }
           setSaveToast(`✓ Moved ${selectedMobileSection.label} ${dir < 0 ? 'up' : 'down'}`);
           setTimeout(() => setSaveToast(null), 1800);
         };
@@ -1088,6 +1063,7 @@ export function MobilePreviewPane() {
             sectionKey: selectedMobileSection.sectionKey,
             customSectionId: selectedMobileSection.customSectionId,
             slotId: selectedMobileSection.slotId,
+            pageSlug: activePageSlug || undefined,
           });
           clearSelectedMobileSection();
           setSaveToast(`Removed ${label}`);

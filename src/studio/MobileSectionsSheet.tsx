@@ -27,8 +27,8 @@ import {
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
 import {
-  buildCanonicalPageSections,
-  CANONICAL_INSERT_BLOCKS,
+  buildPageSectionsForSlug,
+  getInsertBlocksForPage,
   isInsertBlockActive,
   type CanonicalSectionItem,
   type InsertableSectionDef,
@@ -91,64 +91,54 @@ export function MobileSectionsSheet({
   initialSectionKey?: string | null;
   activePageSlug?: string | null;
 }) {
-  const { service, blueprint } = useEditor();
+  const {
+    service,
+    blueprint,
+    activePageSlug: ctxActivePageSlug,
+    setActivePageSlug,
+    handleSave,
+  } = useEditor();
   const [tab, setTab] = useState<'flow' | 'add'>('flow');
   const [editingSectionKey, setEditingSectionKey] = useState<string | null>(initialSectionKey);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [addingPage, setAddingPage] = useState(false);
+  const [newPageTitle, setNewPageTitle] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setEditingSectionKey(initialSectionKey || null);
       if (initialSectionKey) setTab('flow');
+      setAddingPage(false);
     } else {
       setEditingSectionKey(null);
+      setAddingPage(false);
     }
   }, [isOpen, initialSectionKey]);
 
   if (!isOpen) return null;
 
-  const activeSections = buildCanonicalPageSections(blueprint);
+  const resolvedPageSlug = ctxActivePageSlug ?? activePageSlug;
+  const subPages = blueprint?.pages || [];
+  const activePageObj = resolvedPageSlug
+    ? subPages.find((p) => p.slug.toLowerCase() === resolvedPageSlug.toLowerCase()) || null
+    : null;
+  const activeSections = buildPageSectionsForSlug(blueprint, resolvedPageSlug);
   const reorderableSections = activeSections.filter((s) => s.reorderable);
   const activeKeySet = new Set(activeSections.map((s) => s.sectionKey));
+  const insertBlocks = getInsertBlocksForPage(resolvedPageSlug);
+
   const editingSection: CanonicalSectionItem | null = (() => {
     if (!editingSectionKey) return null;
-    const homeMatch = activeSections.find(
+    const match = activeSections.find(
       (s) =>
         s.key === editingSectionKey ||
         s.sectionKey === editingSectionKey ||
         s.customSectionId === editingSectionKey ||
         s.domId === editingSectionKey
     );
-    if (homeMatch) return homeMatch;
-    if (activePageSlug && blueprint) {
-      const pg = (blueprint.pages || []).find((p) => p.slug === activePageSlug);
-      if (pg) {
-        if (editingSectionKey === 'subpage-hero') {
-          return {
-            key: `subpage-hero:${pg.slug}`,
-            sectionKey: 'subpage-hero',
-            domId: 'subpage-hero',
-            label: `${pg.title || pg.slug} Header`,
-            badge: 'Page',
-            reorderable: false,
-          };
-        }
-        const rawId = editingSectionKey.startsWith('custom:')
-          ? editingSectionKey.slice(7)
-          : editingSectionKey;
-        const subSec = (pg.sections || []).find((s) => s.id === rawId);
-        if (subSec) {
-          return {
-            key: `custom:${subSec.id}`,
-            sectionKey: 'custom',
-            customSectionId: subSec.id,
-            domId: subSec.id,
-            label: subSec.title || 'Page Section',
-            badge: subSec.layout.replace(/_/g, ' '),
-            reorderable: false,
-          };
-        }
-      }
+    if (match) return match;
+    if (editingSectionKey.startsWith('subpage-hero')) {
+      return activeSections.find((s) => s.sectionKey === 'subpage-hero') || null;
     }
     return null;
   })();
@@ -158,31 +148,59 @@ export function MobileSectionsSheet({
     setTimeout(() => setFeedback(null), 2200);
   };
 
+  const handleCreatePage = (rawTitle: string) => {
+    if (!service) return;
+    const created = service.addSubPage(rawTitle);
+    if (!created) return;
+    setActivePageSlug(created.slug);
+    setEditingSectionKey(null);
+    setNewPageTitle('');
+    setAddingPage(false);
+    setTab('flow');
+    flash(`Created ${created.title} page`);
+    requestAnimationFrame(() => void handleSave(true));
+  };
+
   const moveSection = (sec: CanonicalSectionItem, dir: -1 | 1) => {
     if (!service || !sec.reorderable) return;
     const rIdx = reorderableSections.findIndex((s) => s.key === sec.key);
     const target = reorderableSections[rIdx + dir];
     if (!target) return;
-    service.moveCanonicalSection(sec.key, target.key);
+    if (resolvedPageSlug) {
+      service.moveSubPageSection(resolvedPageSlug, sec.key, target.key);
+    } else {
+      service.moveCanonicalSection(sec.key, target.key);
+    }
     flash(`Moved ${sec.label}`);
   };
 
   const removeSection = (sec: CanonicalSectionItem) => {
-    if (!service) return;
+    if (!service || sec.sectionKey === 'subpage-hero') return;
     service.removeSectionByDescriptor({
       sectionKey: sec.sectionKey,
       customSectionId: sec.customSectionId,
       slotId: sec.slotId,
+      pageSlug: resolvedPageSlug || undefined,
     });
     flash(`Removed ${sec.label}`);
   };
 
   const insertBlock = (blockId: string, label: string) => {
     if (!service) return;
-    const beforeIds = new Set((service.getBlueprint().customSections || []).map((c) => c.id));
-    service.addBlock(blockId);
-    const afterCustom = service.getBlueprint().customSections || [];
-    const addedCustom = afterCustom.find((c) => !beforeIds.has(c.id));
+    const beforeBp = service.getBlueprint();
+    const beforeList = resolvedPageSlug
+      ? (beforeBp.pages || []).find((p) => p.slug.toLowerCase() === resolvedPageSlug.toLowerCase())?.sections || []
+      : beforeBp.customSections || [];
+    const beforeIds = new Set(beforeList.map((c) => c.id));
+
+    service.addBlock(blockId, resolvedPageSlug);
+
+    const afterBp = service.getBlueprint();
+    const afterList = resolvedPageSlug
+      ? (afterBp.pages || []).find((p) => p.slug.toLowerCase() === resolvedPageSlug.toLowerCase())?.sections || []
+      : afterBp.customSections || [];
+    const addedCustom = afterList.find((c) => !beforeIds.has(c.id));
+
     flash(`Added ${label}`);
     setTab('flow');
     if (
@@ -214,9 +232,11 @@ export function MobileSectionsSheet({
                     <Layers className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-[#0F172A] leading-tight">Page Sections</h2>
+                    <h2 className="text-sm font-bold text-[#0F172A] leading-tight">
+                      {activePageObj ? `${activePageObj.title} Page` : 'Home Page Sections'}
+                    </h2>
                     <p className="text-[11px] text-slate-500 leading-tight">
-                      Tap any section to customize settings, reorder, or add
+                      Switch pages, tap any section for settings, reorder, or add
                     </p>
                   </div>
                 </div>
@@ -228,6 +248,94 @@ export function MobileSectionsSheet({
                 >
                   <X className="w-4 h-4" />
                 </button>
+              </div>
+
+              {/* Unified Pages Switcher + Quick Add Page */}
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePageSlug(null);
+                      setEditingSectionKey(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer transition-all ${
+                      !resolvedPageSlug
+                        ? 'bg-[#0D5771] text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    Home
+                  </button>
+                  {subPages.map((pg) => {
+                    const isCurrent = resolvedPageSlug?.toLowerCase() === pg.slug.toLowerCase();
+                    return (
+                      <button
+                        key={pg.id || pg.slug}
+                        type="button"
+                        onClick={() => {
+                          setActivePageSlug(pg.slug);
+                          setEditingSectionKey(null);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer transition-all ${
+                          isCurrent
+                            ? 'bg-[#0D5771] text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {pg.navLabel || pg.title}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setAddingPage((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer border border-dashed border-[#0D5771]/40 text-[#0D5771] bg-[#0D5771]/5 flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>New Page</span>
+                  </button>
+                </div>
+
+                {addingPage && (
+                  <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (newPageTitle.trim()) handleCreatePage(newPageTitle);
+                      }}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        value={newPageTitle}
+                        onChange={(e) => setNewPageTitle(e.target.value)}
+                        placeholder="Page name (e.g. About, Pricing)"
+                        autoFocus
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-[#0D5771]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!newPageTitle.trim()}
+                        className="px-3 py-1.5 rounded-xl bg-[#0D5771] text-white text-[11px] font-bold disabled:opacity-40 cursor-pointer shrink-0"
+                      >
+                        Create
+                      </button>
+                    </form>
+                    <div className="flex flex-wrap gap-1">
+                      {['About', 'Pricing', 'Policies', 'Lookbook'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleCreatePage(preset)}
+                          className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 hover:border-[#0D5771]/40 hover:text-[#0D5771] cursor-pointer"
+                        >
+                          + {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Segmented Pill Control */}
@@ -268,7 +376,7 @@ export function MobileSectionsSheet({
           {editingSection ? (
             <SectionSettingsPanel
               section={editingSection}
-              activePageSlug={activePageSlug}
+              activePageSlug={resolvedPageSlug}
               variant="mobile"
               onBack={() => setEditingSectionKey(null)}
               onClose={onClose}
@@ -336,14 +444,16 @@ export function MobileSectionsSheet({
                       >
                         <ChevronDown className="w-4 h-4" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSection(sec)}
-                        aria-label={`Remove ${sec.label}`}
-                        className="w-8 h-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-rose-500 hover:bg-rose-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {sec.sectionKey !== 'subpage-hero' ? (
+                        <button
+                          type="button"
+                          onClick={() => removeSection(sec)}
+                          aria-label={`Remove ${sec.label}`}
+                          className="w-8 h-8 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-rose-500 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -351,8 +461,8 @@ export function MobileSectionsSheet({
             )
           ) : (
             <div className="grid grid-cols-2 gap-2.5">
-              {CANONICAL_INSERT_BLOCKS.map((block) => {
-                const active = isInsertBlockActive(block, blueprint, activeKeySet);
+              {insertBlocks.map((block) => {
+                const active = isInsertBlockActive(block, blueprint, activeKeySet, resolvedPageSlug);
                 return (
                   <button
                     key={block.id}
