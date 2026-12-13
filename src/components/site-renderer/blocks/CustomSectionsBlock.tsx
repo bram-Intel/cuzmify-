@@ -11,6 +11,7 @@ import { formatArrowCta, type ResolvedSiteRenderContext } from '../theme-tokens'
 import { BeforeAfterIsland } from '../islands/BeforeAfterIsland';
 import { TabsIsland } from '../islands/TabsIsland';
 import { CountdownIsland } from '../islands/CountdownIsland';
+import { BespokeSectionContent } from './BespokeSectionContent';
 
 /** Strictly allowlisted embed URL converter for YouTube, Vimeo, Google Maps, and Spotify. */
 export function resolveSafeEmbedIframeUrl(rawUrl: string): string | null {
@@ -127,8 +128,17 @@ function SectionHeader({
 type LayoutRenderer = (sec: BlueprintCustomSection, ctx: ResolvedSiteRenderContext) => React.ReactNode;
 
 const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
+  bespoke: (sec, ctx) => {
+    if (!sec.html?.trim()) return null;
+    return <BespokeSectionContent domId={sec.id} html={sec.html} css={sec.css} ctx={ctx} />;
+  },
+
   custom_html: (sec, ctx) => {
-    const html = sec.html?.trim() ? sanitizeInjectableHtml(sec.html, 12000, ctx.blueprint) : '';
+    if (!sec.html?.trim()) return null;
+    if (sec.css?.trim() || /\{\{\s*(?:hero_media|photo:|photo_url:|brand_logo|business_name|whatsapp_cta|social_links|booking_form|services_engine|gallery_engine)/i.test(sec.html)) {
+      return <BespokeSectionContent domId={sec.id} html={sec.html} css={sec.css} ctx={ctx} />;
+    }
+    const html = sanitizeInjectableHtml(sec.html, 12000, ctx.blueprint);
     return html ? <div dangerouslySetInnerHTML={{ __html: html }} /> : null;
   },
 
@@ -990,6 +1000,7 @@ export function CustomSectionList({
       {list.slice(0, 12).map((sec) => {
         const renderer = CUSTOM_LAYOUT_REGISTRY[sec.layout] || CUSTOM_LAYOUT_REGISTRY.cards;
         const isSlimRibbon = sec.layout === 'ticker_strip';
+        const isFullBleedBespoke = sec.layout === 'bespoke' && sec.fullBleed !== false;
         return (
           <section
             key={sec.id}
@@ -999,11 +1010,15 @@ export function CustomSectionList({
             data-cuzmify-section-id={sec.id}
             data-cuzmify-page-slug={ctx.activePageSlug || undefined}
             style={{
-              padding: isSlimRibbon ? '10px 0' : '48px 0',
-              borderTop: `1px solid ${tokens.borderVar}`,
+              padding: isFullBleedBespoke ? 0 : isSlimRibbon ? '10px 0' : '48px 0',
+              borderTop: isFullBleedBespoke ? undefined : `1px solid ${tokens.borderVar}`,
             }}
           >
-            <div className={tokens.containerClass}>{renderer(sec, ctx)}</div>
+            {isFullBleedBespoke ? (
+              renderer(sec, ctx)
+            ) : (
+              <div className={tokens.containerClass}>{renderer(sec, ctx)}</div>
+            )}
           </section>
         );
       })}

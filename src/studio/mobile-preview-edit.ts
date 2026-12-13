@@ -139,6 +139,14 @@ export type MobileTextTarget =
       multiline: boolean;
     }
   | {
+      kind: 'bespoke_hero';
+      originalText: string;
+      occurrenceIndex: number;
+      label: string;
+      value: string;
+      multiline: boolean;
+    }
+  | {
       kind: 'subpage';
       pageSlug: string;
       part: 'eyebrow' | 'title' | 'subtitle';
@@ -706,7 +714,7 @@ export function findEditableMobileTextElement(
   }
 
   const container = el.closest(
-    '[data-cuzmify-slot], section[data-cuzmify-type="subpage-hero"], section[data-cuzmify-type="custom-section"], section[data-cuzmify-type="faq"], section[data-cuzmify-type="testimonials"]'
+    '[data-cuzmify-slot], section[data-cuzmify-bespoke-hero="true"], section[data-cuzmify-type="subpage-hero"], section[data-cuzmify-type="custom-section"], section[data-cuzmify-type="faq"], section[data-cuzmify-type="testimonials"]'
   ) as HTMLElement | null;
   if (!container) return null;
 
@@ -1219,7 +1227,20 @@ export function resolveMobileTextTarget(
     }
   }
 
-  // 3. Structured or custom-HTML section in bp.customSections OR bp.pages[].sections
+  // 2b. Bespoke AI Hero text (`section[data-cuzmify-bespoke-hero="true"]`)
+  const bespokeHeroEl = editableEl.closest('section[data-cuzmify-bespoke-hero="true"]') as HTMLElement | null;
+  if (bespokeHeroEl && bp.bespokeHero?.html) {
+    return {
+      kind: 'bespoke_hero',
+      originalText: tappedText,
+      occurrenceIndex: getTextOccurrenceIndex(bespokeHeroEl, editableEl),
+      label: `${bp.bespokeHero.title || 'Bespoke Hero'} Text`,
+      value: tappedText,
+      multiline: tappedText.length > 60 || editableEl.tagName === 'P',
+    };
+  }
+
+  // 3. Structured, bespoke, or custom-HTML section in bp.customSections OR bp.pages[].sections
   const customSecEl = editableEl.closest('section[data-cuzmify-type="custom-section"]') as HTMLElement | null;
   if (customSecEl) {
     const sectionId =
@@ -1227,7 +1248,7 @@ export function resolveMobileTextTarget(
     const pageSlug = customSecEl.getAttribute('data-cuzmify-page-slug') || undefined;
     const sec = findCustomSectionInBlueprint(bp, sectionId, pageSlug);
     if (sec) {
-      if (sec.layout === 'custom_html' && sec.html) {
+      if ((sec.layout === 'custom_html' || sec.layout === 'bespoke') && sec.html) {
         return {
           kind: 'custom_section',
           sectionId,
@@ -1496,6 +1517,36 @@ export function applyMobileTextEdit(
     return { blueprint: bp, summary: `Updated ${target.label}`, changed: true };
   }
 
+  if (target.kind === 'bespoke_hero') {
+    if (!bp.bespokeHero?.html || !trimmed) {
+      return { blueprint: bp, summary: `Updated ${target.label}`, changed: false };
+    }
+    const nextVal = trimmed.slice(0, 520);
+    let patch = replaceTextInHtmlFragment(
+      bp.bespokeHero.html,
+      target.originalText,
+      nextVal,
+      target.occurrenceIndex || 0
+    );
+    if (!patch.replaced && /\{\{\s*(?:business_name|business_city)\s*\}\}/i.test(bp.bespokeHero.html)) {
+      const cityLine = [bp.profile?.city, bp.profile?.country].filter(Boolean).join(', ');
+      const withTextTokensExpanded = bp.bespokeHero.html
+        .replace(/\{\{\s*business_name\s*\}\}/gi, bp.profile?.name?.trim() || 'Studio')
+        .replace(/\{\{\s*business_city\s*\}\}/gi, cityLine);
+      patch = replaceTextInHtmlFragment(
+        withTextTokensExpanded,
+        target.originalText,
+        nextVal,
+        target.occurrenceIndex || 0
+      );
+    }
+    if (patch.replaced) {
+      bp.bespokeHero = { ...bp.bespokeHero, html: patch.html };
+      bp.updatedAt = new Date().toISOString();
+    }
+    return { blueprint: bp, summary: `Updated ${target.label}`, changed: patch.replaced };
+  }
+
   if (target.kind === 'subpage') {
     bp.pages = (bp.pages || []).map((pg) => {
       if (pg.slug.toLowerCase() !== target.pageSlug.toLowerCase()) return pg;
@@ -1514,14 +1565,27 @@ export function applyMobileTextEdit(
     ): NonNullable<BusinessBlueprint['customSections']>[number] => {
       if (sec.id !== target.sectionId) return sec;
       if (target.part === 'html_text' && sec.html && target.originalText) {
-        const { html: nextHtml, replaced } = replaceTextInHtmlFragment(
+        const nextVal = trimmed.slice(0, 520);
+        let patch = replaceTextInHtmlFragment(
           sec.html,
           target.originalText,
-          trimmed.slice(0, 520),
+          nextVal,
           target.occurrenceIndex || 0
         );
-        htmlReplaced = replaced;
-        return replaced ? { ...sec, html: nextHtml } : sec;
+        if (!patch.replaced && /\{\{\s*(?:business_name|business_city)\s*\}\}/i.test(sec.html)) {
+          const cityLine = [bp.profile?.city, bp.profile?.country].filter(Boolean).join(', ');
+          const withTextTokensExpanded = sec.html
+            .replace(/\{\{\s*business_name\s*\}\}/gi, bp.profile?.name?.trim() || 'Studio')
+            .replace(/\{\{\s*business_city\s*\}\}/gi, cityLine);
+          patch = replaceTextInHtmlFragment(
+            withTextTokensExpanded,
+            target.originalText,
+            nextVal,
+            target.occurrenceIndex || 0
+          );
+        }
+        htmlReplaced = patch.replaced;
+        return patch.replaced ? { ...sec, html: patch.html } : sec;
       }
       if (target.part === 'title') return { ...sec, title: trimmed.slice(0, 120) };
       if (target.part === 'eyebrow') return { ...sec, eyebrow: trimmed.slice(0, 60) };

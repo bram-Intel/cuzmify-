@@ -2,6 +2,7 @@ import React from 'react';
 import { getAssetPosterUrl, getAssetRenderSource, resolveAssetMediaKind } from '@/core/media-utils';
 import type { MediaVaultAsset } from '@/core/blueprint-schema';
 import { formatArrowCta, type ResolvedSiteRenderContext } from '../theme-tokens';
+import { BespokeSectionContent } from './BespokeSectionContent';
 
 function HeroMediaElement({
   asset,
@@ -126,6 +127,30 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   const waDirectHref = waPhone
     ? `https://wa.me/${waPhone}?text=${encodeURIComponent(`Hello ${profile.name}, I found your website and would like to enquire.`)}`
     : '';
+
+  // ── 0. BESPOKE AI HERO (1-click revertible back to standard Hero from Sections Layer) ──
+  const bespokeHero = blueprint.bespokeHero;
+  const isBespokeHeroActive =
+    Boolean(bespokeHero?.html?.trim()) &&
+    (!bespokeHero?.templateId || bespokeHero.templateId === templateId);
+  if (isBespokeHeroActive && bespokeHero) {
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-bespoke-hero="true"
+        data-cuzmify-hero-layout="bespoke"
+        style={{ position: 'relative' }}
+      >
+        <BespokeSectionContent
+          domId="hero"
+          html={bespokeHero.html}
+          css={bespokeHero.css}
+          ctx={ctx}
+        />
+      </section>
+    );
+  }
 
   // ── 1. IMMERSIVE FULL-BLEED CINEMA HERO (honors heroLayout="full_bleed") ──
   if (requestedLayout === 'full_bleed') {

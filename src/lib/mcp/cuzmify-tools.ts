@@ -500,6 +500,40 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'compose_bespoke_section',
+    description:
+      'Creates, updates, or removes a bespoke HTML and scoped CSS section (or replaces/reverts the Hero stage when placement="hero") inside the composable section layer. Supports live data bindings ({{hero_media}}, {{photo:1}}, {{photo_url:1}}, {{brand_logo}}, {{business_name}}, {{business_city}}, {{whatsapp_cta}}, {{social_links}}, {{icon:name}}, {{booking_form}}, {{services_engine}}, {{gallery_engine}}) and declarative attributes (data-cz-tabs, data-cz-carousel, data-cz-countdown, data-cz-copy). CSS is automatically scoped to the section ID; scripts are stripped.',
+    annotations: MUTATE_NON_IDEMPOTENT_ANNOTATIONS,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        siteId: { type: 'string', description: 'Optional site ID.' },
+        id: { type: 'string', description: 'Existing bespoke section ID to update or remove (matched before title).' },
+        title: { type: 'string', description: 'Human-readable section title displayed in the Studio Sections layer (e.g. "Vogue Editorial Hero", "Cinema Story Showcase").' },
+        placement: {
+          type: 'string',
+          description: 'Target layer placement: "body" (default — adds/updates a reorderable, deletable section) or "hero" (replaces the Hero visual stage; removable to restore the standard Hero).',
+          enum: ['body', 'hero'],
+        },
+        pageSlug: { type: 'string', description: 'Optional sub-page slug (e.g. "about") when placement="body".' },
+        fullBleed: { type: 'boolean', description: 'Render edge-to-edge full width without default container padding (default: true).' },
+        html: {
+          type: 'string',
+          description:
+            'Sanitized bespoke HTML markup. May include live bindings: {{hero_media}}, {{photo:1}}, {{photo_url:1}}, {{brand_logo}}, {{business_name}}, {{business_city}}, {{whatsapp_cta:Label}}, {{social_links}}, {{icon:name}}, {{booking_form}}, {{services_engine}}, {{gallery_engine}}.',
+        },
+        css: {
+          type: 'string',
+          description: 'Optional section-scoped CSS (supports CSS Grid, clip-path, animations, glassmorphism, @media queries). Automatically scoped strictly to this section ID.',
+        },
+        remove: {
+          type: 'boolean',
+          description: 'Set true to delete the matching bespoke section or revert placement="hero" back to the standard Hero.',
+        },
+      },
+    },
+  },
+  {
     name: 'delete_page',
     description: 'Permanently delete a sub-page by its slug (e.g. "about") and remove it from the Navbar.',
     annotations: DESTRUCTIVE_ANNOTATIONS,
@@ -1104,6 +1138,9 @@ export function executeBlueprintMcpTool(
           faqsCount: bp.faqs?.length || 0,
           faqs: (bp.faqs || []).slice(0, 15),
           customSections: bp.customSections || [],
+          bespokeHero: bp.bespokeHero
+            ? { id: bp.bespokeHero.id, title: bp.bespokeHero.title, templateId: bp.bespokeHero.templateId }
+            : null,
           mediaCount: bp.mediaVault.length,
           mediaSummary: inspection.mediaSummary,
           mediaItems: inspection.mediaInventory,
@@ -1787,6 +1824,150 @@ export function executeBlueprintMcpTool(
           section: entry,
           ...(targetPageSlug ? { pageSlug: targetPageSlug } : {}),
           ...(unsetPlatforms.length > 0 ? { unsetPlatforms } : {}),
+        },
+      };
+    }
+
+    case 'compose_bespoke_section': {
+      const placement = args.placement === 'hero' ? 'hero' : 'body';
+      const activeTpl = resolveTemplateEngineId(bp.templateId);
+      const rawId = typeof args.id === 'string' ? args.id.trim() : '';
+      const title = String(args.title || '').trim().slice(0, 100);
+      const html = typeof args.html === 'string' ? args.html.trim().slice(0, 20000) : '';
+      const css = typeof args.css === 'string' ? args.css.trim().slice(0, 10000) : undefined;
+      const fullBleed = typeof args.fullBleed === 'boolean' ? args.fullBleed : true;
+
+      if (placement === 'hero') {
+        if (args.remove === true) {
+          if (!bp.bespokeHero) {
+            return { ok: true, blueprint: bp, changeSummary: 'Hero is already using standard template layout' };
+          }
+          delete bp.bespokeHero;
+          bp.updatedAt = new Date().toISOString();
+          return {
+            ok: true,
+            blueprint: bp,
+            changeSummary: 'Reverted bespoke Hero back to standard Hero layout',
+            data: { revertedHero: true },
+          };
+        }
+        if (!html) {
+          return {
+            ok: false,
+            blueprint: bp,
+            changeSummary: 'Missing bespoke HTML',
+            error: 'Provide html for the bespoke Hero section (or set remove=true to revert).',
+          };
+        }
+        const heroTitle = title || bp.bespokeHero?.title || 'Bespoke Hero';
+        bp.bespokeHero = {
+          id: 'hero',
+          title: heroTitle,
+          html,
+          css: css || undefined,
+          templateId: activeTpl,
+        };
+        bp.sectionVisibility = { ...(bp.sectionVisibility || {}), hero: true };
+        bp.updatedAt = new Date().toISOString();
+        return {
+          ok: true,
+          blueprint: bp,
+          changeSummary: `Composed bespoke Hero "${heroTitle}"`,
+          data: {
+            placement: 'hero',
+            title: heroTitle,
+            templateId: activeTpl,
+          },
+        };
+      }
+
+      // placement === 'body' (Home or Sub-Page composable section layer)
+      const targetPageSlug =
+        typeof args.pageSlug === 'string' && args.pageSlug.trim()
+          ? normalizePageSlug(args.pageSlug)
+          : '';
+      let targetPageIdx = -1;
+      if (targetPageSlug) {
+        targetPageIdx = (bp.pages || []).findIndex((p) => p.slug === targetPageSlug);
+        if (targetPageIdx < 0) {
+          return {
+            ok: false,
+            blueprint: bp,
+            changeSummary: `Page "/${targetPageSlug}" not found`,
+            error: `Sub-page "/${targetPageSlug}" does not exist yet. Create it with upsert_page first.`,
+          };
+        }
+      }
+
+      const list: BlueprintCustomSection[] =
+        targetPageIdx >= 0 ? [...(bp.pages![targetPageIdx].sections || [])] : [...(bp.customSections || [])];
+
+      const idx = list.findIndex(
+        (s) => (rawId && s.id === rawId) || (title && s.title.toLowerCase() === title.toLowerCase())
+      );
+
+      if (args.remove === true) {
+        if (idx < 0) {
+          return {
+            ok: false,
+            blueprint: bp,
+            changeSummary: 'Bespoke section not found',
+            error: `No matching section found for id="${rawId}" or title="${title}".`,
+          };
+        }
+        const [removed] = list.splice(idx, 1);
+        if (targetPageIdx >= 0) {
+          bp.pages![targetPageIdx] = { ...bp.pages![targetPageIdx], sections: list };
+        } else {
+          bp.customSections = list;
+        }
+        bp.updatedAt = new Date().toISOString();
+        return {
+          ok: true,
+          blueprint: bp,
+          changeSummary: `Removed bespoke section "${removed.title}"`,
+          data: { removedId: removed.id, ...(targetPageSlug ? { pageSlug: targetPageSlug } : {}) },
+        };
+      }
+
+      if (!html) {
+        return {
+          ok: false,
+          blueprint: bp,
+          changeSummary: 'Missing bespoke HTML',
+          error: 'html is required when composing a bespoke section.',
+        };
+      }
+
+      const existing = idx >= 0 ? list[idx] : undefined;
+      const resolvedTitle = title || existing?.title || 'Bespoke Section';
+      const entry: BlueprintCustomSection = {
+        id: existing?.id || rawId || `bespoke-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        title: resolvedTitle,
+        layout: 'bespoke',
+        html,
+        css: css !== undefined ? (css || undefined) : existing?.css,
+        fullBleed,
+      };
+
+      if (idx >= 0) list[idx] = entry;
+      else list.push(entry);
+
+      if (targetPageIdx >= 0) {
+        bp.pages![targetPageIdx] = { ...bp.pages![targetPageIdx], sections: list.slice(0, 12) };
+      } else {
+        bp.customSections = list.slice(0, 12);
+        bp.sectionVisibility = { ...(bp.sectionVisibility || {}), custom: true };
+      }
+      bp.updatedAt = new Date().toISOString();
+
+      return {
+        ok: true,
+        blueprint: bp,
+        changeSummary: `${idx >= 0 ? 'Updated' : 'Added'} bespoke section "${resolvedTitle}"${targetPageSlug ? ` on /${targetPageSlug}` : ''}`,
+        data: {
+          section: { id: entry.id, title: entry.title, layout: entry.layout, fullBleed: entry.fullBleed },
+          ...(targetPageSlug ? { pageSlug: targetPageSlug } : {}),
         },
       };
     }

@@ -8,8 +8,10 @@ import { executeBlueprintMcpTool } from '@/lib/mcp/cuzmify-tools';
 import { inspectRenderedSite } from '@/lib/mcp/site-inspector';
 import {
   applyMobileImageReplacement,
+  applyMobileTextEdit,
   resolveBeforeAfterImageTarget,
 } from '@/studio/mobile-preview-edit';
+import { buildCanonicalPageSections } from '@/studio/sections-catalog';
 import {
   BlueprintSiteRenderer,
   resolveOrderedBodyKeys,
@@ -680,5 +682,134 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(asymHtml).toContain('data-cuzmify-hero-layout="asymmetric"');
     expect(asymHtml).toContain('cz-flow-glow-seam');
     expect(asymHtml).toContain('cz-gallery--filmstrip');
+  });
+
+  it('renders Bespoke AI Layout Mode with live engine bindings, scoped CSS, composable layer badges, inline text edit, and safe 1-click revert/deletion', () => {
+    let bp = createDefaultBlueprint({
+      name: 'Nivea Cinema',
+      templateId: 'noir-showcase',
+      whatsapp: '2348012345678',
+      mediaVault: [
+        { id: 'h1', url: 'https://example.com/hero.jpg', name: 'Hero Frame', type: 'hero', source: 'upload', addedAt: '' },
+        { id: 'g2', url: 'https://example.com/g2.jpg', name: 'Second Frame', type: 'gallery', source: 'upload', addedAt: '' },
+      ],
+    });
+    bp.modules.services.items = [
+      {
+        id: 'srv-1',
+        name: 'Cinema Film Session',
+        price: 75000,
+        priceMode: 'fixed',
+        locationType: 'flexible',
+        description: 'Full editorial film production.',
+        enabled: true,
+      },
+    ];
+
+    // 1. Compose a Bespoke Hero via MCP (including XSS script tag to verify stripping)
+    const heroRes = executeBlueprintMcpTool(
+      'compose_bespoke_section',
+      {
+        placement: 'hero',
+        title: 'Vogue Editorial Hero',
+        html: '<div class="vg-hero"><h1>{{business_name}} — Cinema</h1><div class="vg-frame">{{hero_media}}</div>{{whatsapp_cta:Reserve Shoot}}<script>alert(1)</script></div>',
+        css: '.vg-hero { padding: 90px 24px; } .vg-frame { clip-path: inset(0 round 32px); }',
+      },
+      bp
+    );
+    expect(heroRes.ok).toBe(true);
+    bp = heroRes.blueprint;
+
+    // 2. Compose a Bespoke Body Section embedding live photo + live Services & Booking engines
+    const bodyRes = executeBlueprintMcpTool(
+      'compose_bespoke_section',
+      {
+        placement: 'body',
+        title: 'Brutalist Poster Showcase',
+        fullBleed: true,
+        html: '<div class="brut-grid"><h2>Raw Cinema Frames</h2><div class="brut-img">{{photo:2}}</div>{{services_engine}}{{booking_form}}</div>',
+        css: '.brut-grid { background: #09090B; padding: 64px 20px; }',
+      },
+      bp
+    );
+    expect(bodyRes.ok).toBe(true);
+    bp = bodyRes.blueprint;
+    const bespokeSectionId = (bodyRes.data as any).section.id as string;
+
+    // 3. Verify SSR output: live bindings expanded, CSS strictly scoped, scripts stripped, real engines mounted
+    const html = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+    expect(html).toContain('data-cuzmify-bespoke-hero="true"');
+    expect(html).toContain('Nivea Cinema — Cinema');
+    expect(html).toContain('https://example.com/hero.jpg');
+    expect(html).toContain('data-cuzmify-img-role="hero"');
+    expect(html).toContain('Reserve Shoot');
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('[data-cuzmify-template="noir-showcase"] #hero .vg-hero');
+    expect(html).toContain(`[data-cuzmify-template="noir-showcase"] #${bespokeSectionId} .brut-grid`);
+    expect(html).toContain('https://example.com/g2.jpg');
+    expect(html).toContain('Cinema Film Session');
+    expect(html).toContain('cz-bespoke-embedded-engine');
+
+    // 4. Verify Composable Section Layer shows both Bespoke Hero and Bespoke Body section with "Bespoke" badges
+    const flow = buildCanonicalPageSections(bp);
+    const heroLayer = flow.find((s) => s.sectionKey === 'hero');
+    const bodyLayer = flow.find((s) => s.customSectionId === bespokeSectionId);
+    expect(heroLayer?.badge).toBe('Bespoke');
+    expect(heroLayer?.label).toBe('Vogue Editorial Hero');
+    expect(bodyLayer?.badge).toBe('Bespoke');
+    expect(bodyLayer?.label).toBe('Brutalist Poster Showcase');
+    expect(bodyLayer?.reorderable).toBe(true);
+
+    // 5. Inline text editing works inside both Bespoke Hero and Bespoke Body section
+    const heroEdit = applyMobileTextEdit(
+      bp,
+      {
+        kind: 'bespoke_hero',
+        originalText: 'Nivea Cinema — Cinema',
+        occurrenceIndex: 0,
+        label: 'Vogue Editorial Hero Text',
+        value: 'Nivea Cinema — Cinema',
+        multiline: false,
+      },
+      'Nivea — Motion Pictures'
+    );
+    expect(heroEdit.blueprint.bespokeHero?.html).toContain('Nivea — Motion Pictures');
+
+    const bodyEdit = applyMobileTextEdit(
+      heroEdit.blueprint,
+      {
+        kind: 'custom_section',
+        sectionId: bespokeSectionId,
+        part: 'html_text',
+        originalText: 'Raw Cinema Frames',
+        occurrenceIndex: 0,
+        label: 'Brutalist Poster Showcase Text',
+        value: 'Raw Cinema Frames',
+        multiline: false,
+      },
+      'Curated Motion Frames'
+    );
+    expect(bodyEdit.blueprint.customSections?.find((s) => s.id === bespokeSectionId)?.html).toContain(
+      'Curated Motion Frames'
+    );
+
+    // 6. Safe 1-click revert of Bespoke Hero + deletion of Bespoke Body section
+    const reverted = executeBlueprintMcpTool(
+      'compose_bespoke_section',
+      { placement: 'hero', remove: true },
+      bodyEdit.blueprint
+    );
+    expect(reverted.ok).toBe(true);
+    expect(reverted.blueprint.bespokeHero).toBeUndefined();
+
+    const deletedBody = executeBlueprintMcpTool(
+      'compose_bespoke_section',
+      { placement: 'body', id: bespokeSectionId, remove: true },
+      reverted.blueprint
+    );
+    expect(deletedBody.ok).toBe(true);
+    expect(deletedBody.blueprint.customSections?.some((s) => s.id === bespokeSectionId)).toBe(false);
   });
 });

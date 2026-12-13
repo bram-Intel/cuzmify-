@@ -352,19 +352,21 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
           domId: sec.id,
           label: sec.title?.trim() || 'Custom Section',
           badge:
-            sec.layout === 'social_bar'
-              ? 'Socials'
-              : sec.layout === 'before_after'
-                ? 'Compare'
-                : sec.layout === 'process_steps'
-                  ? 'Process'
-                  : sec.layout === 'ticker_strip'
-                    ? 'Ribbon'
-                    : sec.layout === 'split_feature'
-                      ? 'Story'
-                      : sec.layout === 'media_embed'
-                        ? 'Embed'
-                        : 'Custom',
+            sec.layout === 'bespoke'
+              ? 'Bespoke'
+              : sec.layout === 'social_bar'
+                ? 'Socials'
+                : sec.layout === 'before_after'
+                  ? 'Compare'
+                  : sec.layout === 'process_steps'
+                    ? 'Process'
+                    : sec.layout === 'ticker_strip'
+                      ? 'Ribbon'
+                      : sec.layout === 'split_feature'
+                        ? 'Story'
+                        : sec.layout === 'media_embed'
+                          ? 'Embed'
+                          : 'Custom',
           reorderable: true,
         });
       }
@@ -384,12 +386,16 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
     if (!skipEmpty) {
       const meta = BUILTIN_META[key];
       if (meta) {
+        const hasBespokeHero =
+          key === 'hero' &&
+          Boolean(bp.bespokeHero?.html?.trim()) &&
+          (!bp.bespokeHero?.templateId || bp.bespokeHero.templateId === tplId);
         result.push({
           key,
           sectionKey: key,
           domId: meta.domId,
-          label: meta.label,
-          badge: meta.badge,
+          label: hasBespokeHero ? bp.bespokeHero?.title?.trim() || 'Hero Banner' : meta.label,
+          badge: hasBespokeHero ? 'Bespoke' : meta.badge,
           reorderable: true,
         });
       }

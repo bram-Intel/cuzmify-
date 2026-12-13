@@ -243,6 +243,7 @@ export const BLUEPRINT_CUSTOM_SECTION_LAYOUTS = [
   'process_steps',
   'split_feature',
   'media_embed',
+  'bespoke',
   'custom_html',
 ] as const;
 
@@ -277,6 +278,16 @@ export interface BlueprintCustomSection {
   countdownTargetIso?: string;
   countdownExpiredText?: string;
   html?: string;
+  css?: string;
+  fullBleed?: boolean;
+}
+
+export interface BlueprintBespokeHero {
+  id: string;
+  title: string;
+  html: string;
+  css?: string;
+  templateId?: string;
 }
 
 export interface BlueprintCustomEnquiryField {
@@ -408,6 +419,7 @@ export interface BusinessBlueprint {
   designOverrides?: TemplateDesignOverrides;
   templateDesignOverrides?: Record<string, TemplateDesignOverrides>;
   customSections?: BlueprintCustomSection[];
+  bespokeHero?: BlueprintBespokeHero;
   injections?: Partial<Record<BlueprintSlotId, string>>;
   templateInjections?: Record<string, Partial<Record<BlueprintSlotId, string>>>;
   seo?: BlueprintSeoConfig;

@@ -1974,6 +1974,17 @@ export class EditorService {
       return;
     }
 
+    if (descriptor.sectionKey === 'hero') {
+      const currentBp = this.blueprintManager.getBlueprint();
+      if (currentBp.bespokeHero?.html?.trim()) {
+        const nextBp: BusinessBlueprint = JSON.parse(JSON.stringify(currentBp));
+        delete nextBp.bespokeHero;
+        nextBp.updatedAt = new Date().toISOString();
+        this.applyExternalBlueprint(nextBp);
+        return;
+      }
+    }
+
     if (descriptor.sectionKey === 'custom' && descriptor.customSectionId) {
       this.applySectionRemovalToBlueprint(
         {

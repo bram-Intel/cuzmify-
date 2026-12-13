@@ -833,6 +833,55 @@ export const ENGINE_PRIMITIVES_CSS = `
     100% { transform: translate3d(-7%, -6%, 0) scale(0.94); }
   }
 
+  /* ── Bespoke AI Layout Stage Safety Net ───────────────────────────────── */
+  .cz-bespoke-stage {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    box-sizing: border-box;
+  }
+  .cz-bespoke-stage *,
+  .cz-bespoke-stage *::before,
+  .cz-bespoke-stage *::after {
+    box-sizing: border-box;
+  }
+  .cz-bespoke-stage img,
+  .cz-bespoke-stage video,
+  .cz-bespoke-stage svg {
+    max-width: 100%;
+  }
+  .cz-bespoke-wa-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 24px;
+    border-radius: 999px;
+    background: #25D366;
+    color: #052E16;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .cz-bespoke-wa-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -8px rgba(37, 211, 102, 0.45);
+  }
+  .cz-bespoke-media-placeholder {
+    width: 100%;
+    min-height: 220px;
+    border-radius: 18px;
+    border: 1px dashed rgba(148, 163, 184, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    opacity: 0.7;
+    padding: 16px;
+    text-align: center;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .cz-process-step,
     .cz-floating-wa,

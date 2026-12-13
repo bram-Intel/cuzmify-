@@ -643,8 +643,8 @@ function renderSharedCustomSections(bp: BusinessBlueprint, templateId: TemplateE
         .filter(({ item }) => Boolean(item.label?.trim() || item.detail?.trim() || item.url?.trim()));
       let bodyHtml = '';
 
-      if (sec.layout === 'custom_html' && sec.html?.trim()) {
-        bodyHtml = sanitizeInjectableHtml(sec.html, 12000, bp);
+      if ((sec.layout === 'custom_html' || sec.layout === 'bespoke') && sec.html?.trim()) {
+        bodyHtml = sanitizeInjectableHtml(sec.html, 20000, bp);
       } else if (sec.layout === 'social_bar') {
         const resolvedSocials =
           indexedItems.length > 0
