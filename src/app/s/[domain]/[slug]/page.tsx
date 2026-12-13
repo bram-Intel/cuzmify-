@@ -5,7 +5,11 @@ import { ArrowLeft } from 'lucide-react';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
-import { buildPublicSiteMetadata } from '@/lib/seo-metadata';
+import {
+  buildPublicSiteMetadata,
+  buildPublicSubPageJsonLd,
+  serializeJsonLd,
+} from '@/lib/seo-metadata';
 import {
   getPublicSiteByDomain,
   getSiteUnavailableDateKeys,
@@ -111,6 +115,7 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
   const unavailableDates = matchedPage.includeBookingForm
     ? await getSiteUnavailableDateKeys(site.id)
     : [];
+  const subPageJsonLd = buildPublicSubPageJsonLd(site as any, matchedPage);
 
   return (
     <>
@@ -118,6 +123,10 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link href={fontUrl} rel="stylesheet" />
       <style dangerouslySetInnerHTML={{ __html: RESPONSIVE_CORE_CSS }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(subPageJsonLd) }}
+      />
 
       <main
         className={

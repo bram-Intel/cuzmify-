@@ -6,7 +6,12 @@ import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
-import { buildPublicSiteJsonLd, buildPublicSiteMetadata } from '@/lib/seo-metadata';
+import {
+  buildPublicSiteFaqJsonLd,
+  buildPublicSiteJsonLd,
+  buildPublicSiteMetadata,
+  serializeJsonLd,
+} from '@/lib/seo-metadata';
 import { parseEventDateToKey } from '@/lib/calendar-utils';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 
@@ -61,6 +66,7 @@ export default async function PublicSitePage({ params }: SitePageProps) {
 
   const fontUrl = TEMPLATE_ENGINES[tplId]?.googleFontsUrl || TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
   const jsonLd = buildPublicSiteJsonLd(site);
+  const faqJsonLd = buildPublicSiteFaqJsonLd(site);
 
   let unavailableDates: string[] = [];
   if (parsedBlueprint) {
@@ -84,8 +90,14 @@ export default async function PublicSitePage({ params }: SitePageProps) {
       <style dangerouslySetInnerHTML={{ __html: RESPONSIVE_CORE_CSS }} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      {faqJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
+        />
+      )}
       {parsedBlueprint ? (
         <main
           className={

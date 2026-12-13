@@ -4,7 +4,12 @@ import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
-import { buildPublicSiteJsonLd, buildPublicSiteMetadata } from '@/lib/seo-metadata';
+import {
+  buildPublicSiteFaqJsonLd,
+  buildPublicSiteJsonLd,
+  buildPublicSiteMetadata,
+  serializeJsonLd,
+} from '@/lib/seo-metadata';
 import {
   getPublicSiteByDomain,
   getSiteUnavailableDateKeys,
@@ -90,6 +95,7 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
   const fontUrl = TEMPLATE_ENGINES[resolvedTplId]?.googleFontsUrl || TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
   const isProSite = (site as any).plan === 'pro';
   const jsonLd = buildPublicSiteJsonLd(site as any);
+  const faqJsonLd = buildPublicSiteFaqJsonLd(site as any);
 
   const [unavailableDates, basePath] = await Promise.all([
     parsedBlueprint ? getSiteUnavailableDateKeys(site.id) : Promise.resolve([]),
@@ -108,8 +114,14 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      {faqJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqJsonLd) }}
+        />
+      )}
 
       {/* Live Site Canvas (Phase 2 Native React Renderer for modern sites, HTML fallback for legacy grapesData) */}
       {parsedBlueprint ? (
