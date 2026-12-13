@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Loader2,
   MessageSquare,
+  SlidersHorizontal,
   Trash2,
   UploadCloud,
   X,
@@ -443,7 +444,15 @@ export function ReactBlockCanvas() {
             target.getAttribute('data-cuzmify-slot') ||
             target.getAttribute('data-cuzmify-type') ||
             target.tagName.toLowerCase(),
-          traits: { id: target.getAttribute('id') || target.getAttribute('data-cuzmify-slot') || '' },
+          traits: {
+            id: target.getAttribute('id') || target.getAttribute('data-cuzmify-slot') || '',
+            sectionKey: matched?.sectionKey || '',
+            sectionLabel: matched?.label || '',
+            customSectionId: matched?.customSectionId || '',
+            slotId: matched?.slotId || '',
+            domId: matched?.domId || '',
+            activePageSlug: activePageSlug || '',
+          },
         });
       }
     };
@@ -626,6 +635,10 @@ export function ReactBlockCanvas() {
           id: secEl.getAttribute('id') || secEl.getAttribute('data-cuzmify-slot') || '',
           sectionKey: matched?.sectionKey || '',
           sectionLabel: matched?.label || '',
+          customSectionId: matched?.customSectionId || '',
+          slotId: matched?.slotId || '',
+          domId: matched?.domId || '',
+          activePageSlug: activePageSlug || '',
         },
       });
     }
@@ -1098,6 +1111,21 @@ export function ReactBlockCanvas() {
                   <div className="w-px h-4 bg-white/15 mx-0.5" />
                 </>
               )}
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('cuzmify:open-section-settings'));
+                  }
+                }}
+                title="Open Section Settings"
+                className="px-2 py-1 rounded-lg hover:bg-white/15 text-sky-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                <span>Settings</span>
+              </button>
 
               <button
                 type="button"

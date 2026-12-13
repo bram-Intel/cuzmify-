@@ -87,8 +87,11 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
   );
 
   const handleSelectSection = React.useCallback(
-    (sec: CanonicalSectionItem) => {
+    (sec: CanonicalSectionItem, openSettings = false) => {
       service?.selectSectionByDomId(sec.domId, sec.sectionKey);
+      if (openSettings && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cuzmify:open-section-settings'));
+      }
     },
     [service]
   );
@@ -192,6 +195,17 @@ function SectionReorderManager({ service }: { service: ReturnType<typeof useEdit
               </div>
 
               <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelectSection(sec, true);
+                  }}
+                  title={`Settings for ${sec.label}`}
+                  className="p-1 rounded-md hover:bg-[#0D5771]/10 text-slate-500 hover:text-[#0D5771] cursor-pointer"
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                </button>
                 <button
                   type="button"
                   disabled={!canMoveUp}

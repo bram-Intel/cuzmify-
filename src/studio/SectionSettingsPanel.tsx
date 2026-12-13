@@ -1,0 +1,2183 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  Clock,
+  ExternalLink,
+  Image as ImageIcon,
+  Layers,
+  Plus,
+  RotateCcw,
+  Settings,
+  Sliders,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import type {
+  BlueprintCustomSection,
+  BlueprintCustomSectionLayout,
+  BusinessBlueprint,
+  TemplateDesignOverrides,
+} from '@/core/blueprint-schema';
+import { resolveTemplateEngineId } from '@/core/template-engines';
+import { getAssetRenderSource } from '@/core/media-utils';
+import { uploadMediaFile } from '@/lib/media-upload';
+import { resolveSafeEmbedIframeUrl } from '@/components/site-renderer/blocks/CustomSectionsBlock';
+import { useEditor } from './engine/EditorContext';
+import type { CanonicalSectionItem } from './sections-catalog';
+
+// ── Shared Helpers ──────────────────────────────────────────────────────────
+
+function toDatetimeLocalValue(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function fromDatetimeLocalValue(val: string): string {
+  if (!val) return '';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}
+
+function addHoursIso(hours: number): string {
+  return new Date(Date.now() + hours * 3600 * 1000).toISOString();
+}
+
+function ensureTemplateOverrides(bp: BusinessBlueprint, templateId: string): TemplateDesignOverrides {
+  if (!bp.templateDesignOverrides) {
+    bp.templateDesignOverrides = {};
+  }
+  if (!bp.templateDesignOverrides[templateId]) {
+    bp.templateDesignOverrides[templateId] = bp.designOverrides
+      ? JSON.parse(JSON.stringify(bp.designOverrides))
+      : {};
+  }
+  return bp.templateDesignOverrides[templateId];
+}
+
+function findCustomSectionMutable(
+  bp: BusinessBlueprint,
+  sectionId: string,
+  activePageSlug?: string | null
+): BlueprintCustomSection | null {
+  if (activePageSlug) {
+    const pg = (bp.pages || []).find((p) => p.slug === activePageSlug);
+    const inPage = pg?.sections?.find((s) => s.id === sectionId);
+    if (inPage) return inPage;
+  }
+  const inHome = (bp.customSections || []).find((s) => s.id === sectionId);
+  if (inHome) return inHome;
+  for (const pg of bp.pages || []) {
+    const found = (pg.sections || []).find((s) => s.id === sectionId);
+    if (found) return found;
+  }
+  return null;
+}
+
+// ── Clean Reusable Controls (Desktop + Mobile Touch Native) ─────────────────
+
+function SettingGroup({
+  title,
+  badge,
+  children,
+}: {
+  title: string;
+  badge?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs space-y-3">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono">
+          {title}
+        </span>
+        {badge ? (
+          <span className="text-[9px] font-bold font-mono uppercase px-2 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771]">
+            {badge}
+          </span>
+        ) : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SegmentedChoice<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  columns = 3,
+}: {
+  label?: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (val: T) => void;
+  columns?: 2 | 3 | 4 | 5;
+}) {
+  const gridCls =
+    columns === 2
+      ? 'grid-cols-2'
+      : columns === 4
+        ? 'grid-cols-4'
+        : columns === 5
+          ? 'grid-cols-5'
+          : 'grid-cols-3';
+  return (
+    <div className="space-y-1.5">
+      {label ? <label className="text-[11px] font-bold text-slate-700 block">{label}</label> : null}
+      <div className={`grid ${gridCls} gap-1.5`}>
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={String(opt.value)}
+              type="button"
+              onClick={() => onChange(opt.value)}
+              className={`min-h-[34px] px-2 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer truncate ${
+                active
+                  ? 'bg-[#0D5771] text-white border-[#0D5771] shadow-xs'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0D5771]/40 hover:bg-white'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ToggleRow({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className="w-full flex items-center justify-between gap-3 py-1.5 text-left cursor-pointer"
+    >
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold text-slate-800 leading-tight">{label}</p>
+        {hint ? <p className="text-[10px] text-slate-500 leading-snug mt-0.5">{hint}</p> : null}
+      </div>
+      <span
+        className={`w-10 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+          checked ? 'bg-[#0D5771] justify-end' : 'bg-slate-300 justify-start'
+        }`}
+      >
+        <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+      </span>
+    </button>
+  );
+}
+
+function NumberStepper({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit = '',
+  presets,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  presets?: Array<{ label: string; value: number }>;
+  onChange: (val: number) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-slate-700">{label}</span>
+        <span className="text-[11px] font-mono font-bold text-[#0D5771] bg-[#0D5771]/10 px-2 py-0.5 rounded-lg">
+          {value}
+          {unit}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={Math.min(max, Math.max(min, value))}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#0D5771]"
+      />
+      {presets && presets.length > 0 ? (
+        <div className="flex flex-wrap gap-1">
+          {presets.map((p) => {
+            const active = value === p.value;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => onChange(p.value)}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold font-mono border cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#0D5771] text-white border-[#0D5771]'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TextField({
+  label,
+  value,
+  placeholder,
+  multiline = false,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  multiline?: boolean;
+  onChange: (val: string) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label className="text-[11px] font-bold text-slate-700 block">{label}</label>
+      {multiline ? (
+        <textarea
+          rows={3}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#0D5771] focus:bg-white resize-y"
+        />
+      ) : (
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#0D5771] focus:bg-white"
+        />
+      )}
+    </div>
+  );
+}
+
+function VaultImagePicker({
+  label,
+  value,
+  blueprint,
+  onSelect,
+  onUploadComplete,
+}: {
+  label: string;
+  value?: string;
+  blueprint: BusinessBlueprint;
+  onSelect: (url: string) => void;
+  onUploadComplete?: (url: string, name: string) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const vault = (blueprint.mediaVault || []).filter((m) => Boolean(getAssetRenderSource(m) || m.url));
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { url } = await uploadMediaFile(file, { maxDimension: 1400, quality: 0.84 });
+      if (url) {
+        onSelect(url);
+        onUploadComplete?.(url, file.name.replace(/\.[^/.]+$/, ''));
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold text-slate-700">{label}</span>
+        <div className="flex items-center gap-1">
+          <input ref={fileRef} type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileRef.current?.click()}
+            className="px-2 py-1 rounded-lg bg-[#0D5771] text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+          >
+            <Upload className="w-3 h-3" />
+            <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+          </button>
+          {vault.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setPickerOpen((v) => !v)}
+              className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+            >
+              {pickerOpen ? 'Hide Vault' : `Vault (${vault.length})`}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {value ? (
+        <div className="relative h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+          <img src={value} alt={label} className="w-full h-full object-cover" />
+        </div>
+      ) : (
+        <div className="h-16 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[11px] text-slate-400">
+          No image selected
+        </div>
+      )}
+
+      {pickerOpen && vault.length > 0 ? (
+        <div className="grid grid-cols-4 gap-1.5 pt-1">
+          {vault.slice(0, 12).map((m) => {
+            const src = getAssetRenderSource(m) || m.url;
+            const active = value === src || value === m.url;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  onSelect(src);
+                  setPickerOpen(false);
+                }}
+                className={`relative aspect-square rounded-lg overflow-hidden border-2 cursor-pointer ${
+                  active ? 'border-[#0D5771] ring-2 ring-[#0D5771]/20' : 'border-slate-200'
+                }`}
+              >
+                <img src={m.thumbnailUrl || src} alt={m.name} className="w-full h-full object-cover" />
+                {active ? (
+                  <span className="absolute inset-0 bg-[#0D5771]/35 flex items-center justify-center text-white">
+                    <Check className="w-3.5 h-3.5" />
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Main Universal SectionSettingsPanel ─────────────────────────────────────
+
+export interface SectionSettingsPanelProps {
+  section: CanonicalSectionItem;
+  activePageSlug?: string | null;
+  variant?: 'desktop' | 'mobile';
+  onBack?: () => void;
+  onClose?: () => void;
+  onOpenAiForSection?: () => void;
+}
+
+const ITEM_LAYOUT_OPTIONS: Array<{ value: BlueprintCustomSectionLayout; label: string }> = [
+  { value: 'cards', label: 'Cards' },
+  { value: 'checklist', label: 'Checklist' },
+  { value: 'process_steps', label: 'Steps' },
+  { value: 'tabs', label: 'Tabs' },
+  { value: 'stats_strip', label: 'Stats' },
+  { value: 'hours_info', label: 'Hours' },
+  { value: 'ticker_strip', label: 'Ticker' },
+];
+
+export function SectionSettingsPanel({
+  section,
+  activePageSlug = null,
+  variant = 'desktop',
+  onBack,
+  onClose,
+  onOpenAiForSection,
+}: SectionSettingsPanelProps) {
+  const {
+    blueprint,
+    templateId,
+    service,
+    projectId,
+    handleSave,
+    setActiveModuleModal,
+    setSaveToast,
+  } = useEditor();
+
+  const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Local draft forms for inline Testimonials / FAQ / Booking Field / Custom Item additions
+  const [newReview, setNewReview] = useState({ clientName: '', roleOrEvent: '', quote: '' });
+  const [newFaq, setNewFaq] = useState({ question: '', answer: '' });
+  const [newFieldLabel, setNewFieldLabel] = useState('');
+  const [newFieldType, setNewFieldType] = useState<'text' | 'textarea' | 'date'>('text');
+
+  useEffect(() => {
+    return () => {
+      if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    };
+  }, []);
+
+  if (!blueprint || !service) return null;
+
+  const activeTpl = resolveTemplateEngineId(templateId || blueprint.templateId);
+  const overrides: TemplateDesignOverrides =
+    blueprint.templateDesignOverrides?.[activeTpl] || blueprint.designOverrides || {};
+
+  const commitBlueprint = (mutator: (draft: BusinessBlueprint) => void, toastMsg?: string) => {
+    const latest = service.getBlueprint();
+    const draft: BusinessBlueprint = JSON.parse(JSON.stringify(latest));
+    mutator(draft);
+    draft.updatedAt = new Date().toISOString();
+    service.applyExternalBlueprint(draft, projectId);
+    if (toastMsg) {
+      setSaveToast(toastMsg);
+      setTimeout(() => setSaveToast(null), 2000);
+    }
+    if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+    saveDebounceRef.current = setTimeout(() => {
+      void handleSave(true);
+    }, 650);
+  };
+
+  const patchDesign = (patch: Partial<TemplateDesignOverrides>, toastMsg?: string) => {
+    commitBlueprint((draft) => {
+      const ov = ensureTemplateOverrides(draft, activeTpl);
+      Object.assign(ov, patch);
+    }, toastMsg);
+  };
+
+  const patchMobileDesign = (patch: Partial<NonNullable<TemplateDesignOverrides['responsive']>['mobile']>) => {
+    commitBlueprint((draft) => {
+      const ov = ensureTemplateOverrides(draft, activeTpl);
+      if (!ov.responsive) ov.responsive = {};
+      ov.responsive.mobile = { ...(ov.responsive.mobile || {}), ...patch };
+    });
+  };
+
+  const patchCopy = (key: keyof NonNullable<BusinessBlueprint['customCopy']>, value: string) => {
+    commitBlueprint((draft) => {
+      if (!draft.customCopy) draft.customCopy = {};
+      draft.customCopy[key] = value;
+    });
+  };
+
+  const patchCustomSection = (
+    sectionId: string,
+    mutator: (sec: BlueprintCustomSection) => void,
+    toastMsg?: string
+  ) => {
+    commitBlueprint((draft) => {
+      const sec = findCustomSectionMutable(draft, sectionId, activePageSlug);
+      if (sec) mutator(sec);
+    }, toastMsg);
+  };
+
+  const handleRemoveThisSection = () => {
+    service.removeSectionByDescriptor({
+      sectionKey: section.sectionKey,
+      customSectionId: section.customSectionId,
+      slotId: section.slotId,
+    });
+    setSaveToast(`Removed "${section.label}"`);
+    setTimeout(() => setSaveToast(null), 2000);
+    onBack?.();
+  };
+
+  // ── Per-Section Renderers ─────────────────────────────────────────────────
+
+  const renderHeroSettings = () => {
+    const bespoke = blueprint.bespokeHero;
+    const heroLayout = overrides.heroLayout || (activeTpl === 'editorial-atelier' ? 'split' : 'full_bleed');
+
+    return (
+      <>
+        {bespoke ? (
+          <SettingGroup title="Bespoke AI Hero Active" badge="Bespoke">
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              This hero uses a custom AI-composed layout with live Cuzmify media &amp; WhatsApp bindings.
+            </p>
+            <TextField
+              label="Hero Label"
+              value={bespoke.title || ''}
+              onChange={(val) =>
+                commitBlueprint((draft) => {
+                  if (draft.bespokeHero) draft.bespokeHero.title = val;
+                })
+              }
+            />
+            <button
+              type="button"
+              onClick={() =>
+                commitBlueprint((draft) => {
+                  delete draft.bespokeHero;
+                }, '✓ Reverted to standard template Hero')
+              }
+              className="w-full py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Revert to Standard Hero</span>
+            </button>
+          </SettingGroup>
+        ) : (
+          <>
+            <SettingGroup title="Hero Layout & Typography">
+              <SegmentedChoice
+                label="Layout Architecture"
+                columns={2}
+                value={heroLayout}
+                options={[
+                  { value: 'split', label: 'Split' },
+                  { value: 'centered', label: 'Centered' },
+                  { value: 'full_bleed', label: 'Full Bleed' },
+                  { value: 'asymmetric', label: 'Asymmetric' },
+                ]}
+                onChange={(val) => patchDesign({ heroLayout: val })}
+              />
+              <SegmentedChoice
+                label="Text Alignment"
+                columns={2}
+                value={overrides.heroTextAlign || (heroLayout === 'centered' ? 'center' : 'left')}
+                options={[
+                  { value: 'left', label: 'Left Align' },
+                  { value: 'center', label: 'Centered' },
+                ]}
+                onChange={(val) => patchDesign({ heroTextAlign: val })}
+              />
+              <SegmentedChoice
+                label="Headline Size"
+                columns={3}
+                value={overrides.fontScale || 'normal'}
+                options={[
+                  { value: 'compact', label: 'Compact' },
+                  { value: 'normal', label: 'Balanced' },
+                  { value: 'large', label: 'Cinema' },
+                ]}
+                onChange={(val) => patchDesign({ fontScale: val })}
+              />
+              <SegmentedChoice
+                label="Headline Finish"
+                columns={2}
+                value={overrides.headlineStyle || 'solid'}
+                options={[
+                  { value: 'solid', label: 'Clean Solid' },
+                  { value: 'gradient', label: 'Gradient Sheen' },
+                ]}
+                onChange={(val) => patchDesign({ headlineStyle: val })}
+              />
+            </SettingGroup>
+
+            <SettingGroup title="Hero Photo / Reel Frame">
+              <ToggleRow
+                label="Show Hero Media"
+                hint="Display your lead photo or video reel in the hero"
+                checked={!overrides.hideHeroImage}
+                onChange={(show) => patchDesign({ hideHeroImage: !show })}
+              />
+              {!overrides.hideHeroImage ? (
+                <>
+                  <SegmentedChoice
+                    label="Frame Shape"
+                    columns={4}
+                    value={overrides.heroImageShape || 'rounded'}
+                    options={[
+                      { value: 'arch', label: 'Arch' },
+                      { value: 'rounded', label: 'Soft' },
+                      { value: 'card', label: 'Card' },
+                      { value: 'circle', label: 'Circle' },
+                    ]}
+                    onChange={(val) => patchDesign({ heroImageShape: val })}
+                  />
+                  <SegmentedChoice
+                    label="Aspect Ratio"
+                    columns={3}
+                    value={overrides.heroImageAspect || 'auto'}
+                    options={[
+                      { value: 'auto', label: 'Auto' },
+                      { value: 'portrait', label: '4:5' },
+                      { value: 'square', label: '1:1' },
+                      { value: 'landscape', label: '4:3' },
+                      { value: 'wide', label: '16:9' },
+                    ]}
+                    onChange={(val) => patchDesign({ heroImageAspect: val })}
+                  />
+                  <NumberStepper
+                    label="Max Media Height"
+                    value={overrides.heroImageMaxHeight || 520}
+                    min={200}
+                    max={680}
+                    step={20}
+                    unit="px"
+                    presets={[
+                      { label: 'Compact', value: 320 },
+                      { label: 'Medium', value: 460 },
+                      { label: 'Tall', value: 600 },
+                    ]}
+                    onChange={(val) => patchDesign({ heroImageMaxHeight: val })}
+                  />
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setActiveModuleModal('media')}
+                className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-[#0D5771]" />
+                <span>Swap Hero Photo / Video Reel</span>
+              </button>
+            </SettingGroup>
+          </>
+        )}
+      </>
+    );
+  };
+
+  const renderPortfolioSettings = () => {
+    const galleryCount = Math.max(1, (blueprint.mediaVault || []).length - 1);
+    const currentLimit = overrides.galleryLimit || 12;
+    const currentLayout = overrides.galleryLayout || 'grid';
+    const desktopCols = overrides.galleryColumns || 3;
+    const mobileCols = overrides.responsive?.mobile?.galleryColumns || 2;
+
+    return (
+      <>
+        <SettingGroup title="Gallery Display & Layout" badge={`${galleryCount} assets`}>
+          <SegmentedChoice
+            label="View Style"
+            columns={3}
+            value={currentLayout}
+            options={[
+              { value: 'grid', label: 'Grid' },
+              { value: 'list', label: 'List' },
+              { value: 'bento', label: 'Bento' },
+              { value: 'staggered', label: 'Staggered' },
+              { value: 'filmstrip', label: 'Filmstrip' },
+            ]}
+            onChange={(val) => patchDesign({ galleryLayout: val })}
+          />
+
+          <NumberStepper
+            label="Photos to Show (Limit)"
+            value={currentLimit}
+            min={1}
+            max={24}
+            presets={[
+              { label: '3', value: 3 },
+              { label: '6', value: 6 },
+              { label: '9', value: 9 },
+              { label: '12', value: 12 },
+              { label: 'All (24)', value: 24 },
+            ]}
+            onChange={(val) => patchDesign({ galleryLimit: val })}
+          />
+
+          {currentLayout === 'grid' ? (
+            <>
+              <SegmentedChoice
+                label="Desktop Columns"
+                columns={4}
+                value={desktopCols}
+                options={[
+                  { value: 1, label: '1 Col' },
+                  { value: 2, label: '2 Cols' },
+                  { value: 3, label: '3 Cols' },
+                  { value: 4, label: '4 Cols' },
+                ]}
+                onChange={(val) => patchDesign({ galleryColumns: val })}
+              />
+              <SegmentedChoice
+                label="Mobile Columns"
+                columns={3}
+                value={mobileCols}
+                options={[
+                  { value: 1, label: '1 Col' },
+                  { value: 2, label: '2 Cols' },
+                  { value: 3, label: '3 Cols' },
+                ]}
+                onChange={(val) => patchMobileDesign({ galleryColumns: val })}
+              />
+            </>
+          ) : null}
+
+          {currentLayout !== 'bento' && currentLayout !== 'list' ? (
+            <SegmentedChoice
+              label="Photo Frame Shape"
+              columns={3}
+              value={overrides.galleryAspect || 'auto'}
+              options={[
+                { value: 'auto', label: 'Auto' },
+                { value: '3/4', label: '3:4 Tall' },
+                { value: '1/1', label: '1:1 Sq' },
+                { value: '4/3', label: '4:3 Wide' },
+                { value: '16/9', label: '16:9 Cine' },
+              ]}
+              onChange={(val) => patchDesign({ galleryAspect: val })}
+            />
+          ) : null}
+
+          <ToggleRow
+            label="Hover Zoom Effect"
+            hint="Smooth subtle zoom when visitors hover photos"
+            checked={Boolean(overrides.imageHoverZoom)}
+            onChange={(v) => patchDesign({ imageHoverZoom: v })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Portfolio Media Vault">
+          <button
+            type="button"
+            onClick={() => setActiveModuleModal('media')}
+            className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            <span>Add, Reorder or Delete Photos</span>
+          </button>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderServicesSettings = () => {
+    const totalServices = (blueprint.modules?.services?.items || []).filter((s) => s.enabled !== false).length;
+    const currentLayout =
+      overrides.servicesLayout || (activeTpl === 'editorial-atelier' ? 'editorial_list' : 'card_grid');
+    const currentCols = overrides.servicesColumns || (activeTpl === 'modern-studio' ? 3 : 2);
+    const currentLimit = overrides.servicesLimit || Math.max(6, totalServices || 6);
+
+    return (
+      <>
+        <SettingGroup title="Services Layout & Limits" badge={`${totalServices} active`}>
+          <SegmentedChoice
+            label="Display Mode"
+            columns={3}
+            value={currentLayout}
+            options={[
+              { value: 'editorial_list', label: 'Editorial' },
+              { value: 'card_grid', label: 'Cards' },
+              { value: 'compact_menu', label: 'Menu List' },
+            ]}
+            onChange={(val) => patchDesign({ servicesLayout: val })}
+          />
+
+          {currentLayout === 'card_grid' ? (
+            <SegmentedChoice
+              label="Desktop Columns"
+              columns={3}
+              value={currentCols}
+              options={[
+                { value: 1, label: '1 Col' },
+                { value: 2, label: '2 Cols' },
+                { value: 3, label: '3 Cols' },
+              ]}
+              onChange={(val) => patchDesign({ servicesColumns: val })}
+            />
+          ) : null}
+
+          <NumberStepper
+            label="Max Services Shown"
+            value={currentLimit}
+            min={1}
+            max={20}
+            presets={[
+              { label: '3', value: 3 },
+              { label: '6', value: 6 },
+              { label: '10', value: 10 },
+              { label: 'All (20)', value: 20 },
+            ]}
+            onChange={(val) => patchDesign({ servicesLimit: val })}
+          />
+
+          <SegmentedChoice
+            label="Card Surface Style"
+            columns={2}
+            value={overrides.cardStyle || 'solid'}
+            options={[
+              { value: 'solid', label: 'Solid' },
+              { value: 'glass', label: 'Frosted Glass' },
+              { value: 'elevated', label: 'Elevated' },
+              { value: 'editorial', label: 'Hairline' },
+            ]}
+            onChange={(val) => patchDesign({ cardStyle: val })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Service Packages & Pricing">
+          <button
+            type="button"
+            onClick={() => setActiveModuleModal('services')}
+            className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Manage Services &amp; Prices</span>
+          </button>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderProductsSettings = () => {
+    const totalProducts = (blueprint.modules?.products?.items || []).length;
+    const currentLayout = overrides.productsLayout || 'grid';
+    const currentLimit = overrides.productsLimit || 12;
+    const currentCols = overrides.productsColumns || 3;
+
+    return (
+      <>
+        <SettingGroup title="Shop Layout & Display" badge={`${totalProducts} items`}>
+          <SegmentedChoice
+            label="Layout Mode"
+            columns={2}
+            value={currentLayout}
+            options={[
+              { value: 'grid', label: 'Grid Cards' },
+              { value: 'list', label: 'List View' },
+            ]}
+            onChange={(val) => patchDesign({ productsLayout: val })}
+          />
+
+          {currentLayout === 'grid' ? (
+            <SegmentedChoice
+              label="Desktop Columns"
+              columns={4}
+              value={currentCols}
+              options={[
+                { value: 1, label: '1' },
+                { value: 2, label: '2' },
+                { value: 3, label: '3' },
+                { value: 4, label: '4' },
+              ]}
+              onChange={(val) => patchDesign({ productsColumns: val })}
+            />
+          ) : null}
+
+          <NumberStepper
+            label="Products to Show"
+            value={currentLimit}
+            min={1}
+            max={24}
+            presets={[
+              { label: '4', value: 4 },
+              { label: '8', value: 8 },
+              { label: '12', value: 12 },
+              { label: '24', value: 24 },
+            ]}
+            onChange={(val) => patchDesign({ productsLimit: val })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Product Catalog">
+          <button
+            type="button"
+            onClick={() => setActiveModuleModal('products')}
+            className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Manage Products &amp; Stock</span>
+          </button>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderTestimonialsSettings = () => {
+    const list = blueprint.testimonials || [];
+    const currentLayout = overrides.testimonialsLayout || 'grid';
+    const currentLimit = overrides.testimonialsLimit || 6;
+
+    return (
+      <>
+        <SettingGroup title="Reviews Layout & Limit" badge={`${list.length} reviews`}>
+          <SegmentedChoice
+            label="Display Style"
+            columns={3}
+            value={currentLayout}
+            options={[
+              { value: 'grid', label: 'Grid' },
+              { value: 'carousel', label: 'Carousel' },
+              { value: 'marquee', label: 'Marquee' },
+            ]}
+            onChange={(val) => patchDesign({ testimonialsLayout: val })}
+          />
+          <NumberStepper
+            label="Reviews to Display"
+            value={currentLimit}
+            min={1}
+            max={12}
+            presets={[
+              { label: '3', value: 3 },
+              { label: '6', value: 6 },
+              { label: '9', value: 9 },
+              { label: '12', value: 12 },
+            ]}
+            onChange={(val) => patchDesign({ testimonialsLimit: val })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Manage Client Reviews">
+          <div className="space-y-2">
+            {list.map((t, idx) => (
+              <div key={t.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    type="text"
+                    value={t.clientName}
+                    onChange={(e) =>
+                      commitBlueprint((draft) => {
+                        if (draft.testimonials?.[idx]) draft.testimonials[idx].clientName = e.target.value;
+                      })
+                    }
+                    placeholder="Client name"
+                    className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Delete review"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.testimonials = (draft.testimonials || []).filter((_, i) => i !== idx);
+                      }, 'Removed review')
+                    }
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={t.roleOrEvent || ''}
+                  onChange={(e) =>
+                    commitBlueprint((draft) => {
+                      if (draft.testimonials?.[idx]) draft.testimonials[idx].roleOrEvent = e.target.value;
+                    })
+                  }
+                  placeholder="Role or event (optional)"
+                  className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] text-slate-600 focus:outline-none focus:border-[#0D5771]"
+                />
+                <textarea
+                  rows={2}
+                  value={t.quote}
+                  onChange={(e) =>
+                    commitBlueprint((draft) => {
+                      if (draft.testimonials?.[idx]) draft.testimonials[idx].quote = e.target.value;
+                    })
+                  }
+                  placeholder="Client quote..."
+                  className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771] resize-none"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
+              + Add New Review
+            </p>
+            <input
+              type="text"
+              value={newReview.clientName}
+              onChange={(e) => setNewReview((r) => ({ ...r, clientName: e.target.value }))}
+              placeholder="Client name (e.g. Amara O.)"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#0D5771]"
+            />
+            <input
+              type="text"
+              value={newReview.roleOrEvent}
+              onChange={(e) => setNewReview((r) => ({ ...r, roleOrEvent: e.target.value }))}
+              placeholder="Event or role (e.g. Bridal Session)"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#0D5771]"
+            />
+            <textarea
+              rows={2}
+              value={newReview.quote}
+              onChange={(e) => setNewReview((r) => ({ ...r, quote: e.target.value }))}
+              placeholder="What did the client love?"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#0D5771] resize-none"
+            />
+            <button
+              type="button"
+              disabled={!newReview.clientName.trim() || !newReview.quote.trim()}
+              onClick={() => {
+                const name = newReview.clientName.trim();
+                const quote = newReview.quote.trim();
+                if (!name || !quote) return;
+                commitBlueprint((draft) => {
+                  draft.testimonials = [
+                    ...(draft.testimonials || []),
+                    {
+                      id: `rev-${Date.now().toString(36)}`,
+                      clientName: name,
+                      roleOrEvent: newReview.roleOrEvent.trim() || undefined,
+                      quote,
+                    },
+                  ];
+                }, `✓ Added review from ${name}`);
+                setNewReview({ clientName: '', roleOrEvent: '', quote: '' });
+              }}
+              className="w-full py-2 rounded-xl bg-[#0D5771] hover:bg-[#083D50] disabled:opacity-40 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Review</span>
+            </button>
+          </div>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderFaqSettings = () => {
+    const list = blueprint.faqs || [];
+    const currentLimit = overrides.faqLimit || 10;
+
+    return (
+      <>
+        <SettingGroup title="FAQ Display" badge={`${list.length} items`}>
+          <NumberStepper
+            label="Max FAQs Shown"
+            value={currentLimit}
+            min={1}
+            max={15}
+            presets={[
+              { label: '3', value: 3 },
+              { label: '5', value: 5 },
+              { label: '10', value: 10 },
+              { label: '15', value: 15 },
+            ]}
+            onChange={(val) => patchDesign({ faqLimit: val })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Questions & Answers">
+          <div className="space-y-2">
+            {list.map((f, idx) => (
+              <div key={f.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={f.question}
+                    onChange={(e) =>
+                      commitBlueprint((draft) => {
+                        if (draft.faqs?.[idx]) draft.faqs[idx].question = e.target.value;
+                      })
+                    }
+                    placeholder="Question"
+                    className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Delete FAQ"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.faqs = (draft.faqs || []).filter((_, i) => i !== idx);
+                      }, 'Removed FAQ')
+                    }
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
+                  value={f.answer}
+                  onChange={(e) =>
+                    commitBlueprint((draft) => {
+                      if (draft.faqs?.[idx]) draft.faqs[idx].answer = e.target.value;
+                    })
+                  }
+                  placeholder="Answer"
+                  className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771] resize-none"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 space-y-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
+              + Add FAQ Question
+            </p>
+            <input
+              type="text"
+              value={newFaq.question}
+              onChange={(e) => setNewFaq((q) => ({ ...q, question: e.target.value }))}
+              placeholder="e.g. How far in advance should I book?"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#0D5771]"
+            />
+            <textarea
+              rows={2}
+              value={newFaq.answer}
+              onChange={(e) => setNewFaq((q) => ({ ...q, answer: e.target.value }))}
+              placeholder="Write a clear, helpful answer..."
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#0D5771] resize-none"
+            />
+            <button
+              type="button"
+              disabled={!newFaq.question.trim() || !newFaq.answer.trim()}
+              onClick={() => {
+                const q = newFaq.question.trim();
+                const a = newFaq.answer.trim();
+                if (!q || !a) return;
+                commitBlueprint((draft) => {
+                  draft.faqs = [
+                    ...(draft.faqs || []),
+                    { id: `faq-${Date.now().toString(36)}`, question: q, answer: a },
+                  ];
+                }, '✓ Added FAQ');
+                setNewFaq({ question: '', answer: '' });
+              }}
+              className="w-full py-2 rounded-xl bg-[#0D5771] hover:bg-[#083D50] disabled:opacity-40 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add FAQ</span>
+            </button>
+          </div>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderBookingSettings = () => {
+    const btnSwatches = ['#25D366', '#0D5771', '#0F172A', '#D4A84F', '#E11D48', '#7C3AED'];
+    const currentColor = overrides.submitButtonColor || '#25D366';
+    const customFields = blueprint.customEnquiryFields || [];
+
+    return (
+      <>
+        <SettingGroup title="Submit Button Style">
+          <TextField
+            label="Submit Button Text"
+            value={blueprint.customCopy?.submitButtonText || ''}
+            placeholder="e.g. Send Enquiry on WhatsApp →"
+            onChange={(val) => patchCopy('submitButtonText', val)}
+          />
+          <SegmentedChoice
+            label="Button Icon"
+            columns={3}
+            value={overrides.submitButtonIcon || 'auto'}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'whatsapp', label: 'WhatsApp' },
+              { value: 'calendar', label: 'Calendar' },
+              { value: 'sparkles', label: 'Sparkles' },
+              { value: 'none', label: 'No Icon' },
+            ]}
+            onChange={(val) => patchDesign({ submitButtonIcon: val })}
+          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-bold text-slate-700">Button Color</label>
+              <input
+                type="color"
+                value={/^#[0-9a-f]{6}$/i.test(currentColor) ? currentColor : '#25D366'}
+                onChange={(e) => patchDesign({ submitButtonColor: e.target.value })}
+                className="w-7 h-6 rounded border border-slate-200 cursor-pointer bg-transparent"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              {btnSwatches.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => patchDesign({ submitButtonColor: hex })}
+                  className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform ${
+                    currentColor.toLowerCase() === hex.toLowerCase()
+                      ? 'border-slate-900 scale-110'
+                      : 'border-white shadow-xs'
+                  }`}
+                  style={{ backgroundColor: hex }}
+                  title={hex}
+                />
+              ))}
+            </div>
+          </div>
+        </SettingGroup>
+
+        <SettingGroup title="Extra Booking Form Fields" badge={`${customFields.length} custom`}>
+          {customFields.length > 0 ? (
+            <div className="space-y-1.5">
+              {customFields.map((f, idx) => (
+                <div
+                  key={`${f.name}-${idx}`}
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-slate-800 truncate">{f.label}</p>
+                    <p className="text-[10px] text-slate-400 font-mono uppercase">{f.type}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.customEnquiryFields = (draft.customEnquiryFields || []).filter((_, i) => i !== idx);
+                      }, 'Removed form field')
+                    }
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-500">
+              Using default niche fields (Name, Email, Date, Service, Notes). Add extra custom questions below.
+            </p>
+          )}
+
+          <div className="space-y-2 pt-1">
+            <input
+              type="text"
+              value={newFieldLabel}
+              onChange={(e) => setNewFieldLabel(e.target.value)}
+              placeholder="e.g. Event Location or Guest Count"
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-[#0D5771]"
+            />
+            <div className="flex gap-1.5">
+              <select
+                value={newFieldType}
+                onChange={(e) => setNewFieldType(e.target.value as 'text' | 'textarea' | 'date')}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700"
+              >
+                <option value="text">Short Text</option>
+                <option value="textarea">Long Note</option>
+                <option value="date">Date</option>
+              </select>
+              <button
+                type="button"
+                disabled={!newFieldLabel.trim()}
+                onClick={() => {
+                  const label = newFieldLabel.trim();
+                  if (!label) return;
+                  const slug = label
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '_')
+                    .replace(/^_|_$/g, '');
+                  commitBlueprint((draft) => {
+                    draft.customEnquiryFields = [
+                      ...(draft.customEnquiryFields || []),
+                      {
+                        name: slug || `field_${Date.now().toString(36)}`,
+                        label,
+                        type: newFieldType,
+                        placeholder: `Enter ${label.toLowerCase()}`,
+                      },
+                    ];
+                  }, `✓ Added "${label}" field`);
+                  setNewFieldLabel('');
+                }}
+                className="flex-1 py-1.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] disabled:opacity-40 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Field</span>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveModuleModal('whatsapp')}
+            className="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Configure WhatsApp Routing</span>
+          </button>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderNavbarSettings = () => (
+    <SettingGroup title="Navigation Bar Style">
+      <SegmentedChoice
+        label="Header Style"
+        columns={3}
+        value={overrides.navStyle || 'classic'}
+        options={[
+          { value: 'classic', label: 'Classic' },
+          { value: 'centered', label: 'Centered' },
+          { value: 'floating_pill', label: 'Floating Pill' },
+        ]}
+        onChange={(val) => patchDesign({ navStyle: val })}
+      />
+      <TextField
+        label="Header Button Text"
+        value={blueprint.customCopy?.primaryCta || ''}
+        placeholder="e.g. Book a Session"
+        onChange={(val) => patchCopy('primaryCta', val)}
+      />
+      <button
+        type="button"
+        onClick={() => setActiveModuleModal('socials')}
+        className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+      >
+        <ImageIcon className="w-3.5 h-3.5 text-[#0D5771]" />
+        <span>Upload / Change Brand Logo</span>
+      </button>
+    </SettingGroup>
+  );
+
+  const renderFooterSettings = () => (
+    <SettingGroup title="Footer Contact & Brand Info">
+      <TextField
+        label="Public Email"
+        value={blueprint.profile?.email || ''}
+        placeholder="hello@yourbrand.com"
+        onChange={(val) =>
+          commitBlueprint((draft) => {
+            draft.profile.email = val;
+          })
+        }
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <TextField
+          label="City"
+          value={blueprint.profile?.city || ''}
+          placeholder="Lagos"
+          onChange={(val) =>
+            commitBlueprint((draft) => {
+              draft.profile.city = val;
+            })
+          }
+        />
+        <TextField
+          label="Country"
+          value={blueprint.profile?.country || ''}
+          placeholder="Nigeria"
+          onChange={(val) =>
+            commitBlueprint((draft) => {
+              draft.profile.country = val;
+            })
+          }
+        />
+      </div>
+      <button
+        type="button"
+        onClick={() => setActiveModuleModal('socials')}
+        className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+      >
+        <Settings className="w-3.5 h-3.5" />
+        <span>Manage Social Links &amp; Logo</span>
+      </button>
+    </SettingGroup>
+  );
+
+  const renderSubpageHeroSettings = () => {
+    const pg = activePageSlug ? (blueprint.pages || []).find((p) => p.slug === activePageSlug) : null;
+    if (!pg) return null;
+
+    return (
+      <SettingGroup title={`Sub-Page Settings (/${pg.slug})`} badge="Page">
+        <TextField
+          label="Navbar Label"
+          value={pg.navLabel || pg.title || ''}
+          onChange={(val) =>
+            commitBlueprint((draft) => {
+              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+              if (target) target.navLabel = val;
+            })
+          }
+        />
+        <TextField
+          label="Page Eyebrow"
+          value={pg.eyebrow || ''}
+          onChange={(val) =>
+            commitBlueprint((draft) => {
+              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+              if (target) target.eyebrow = val;
+            })
+          }
+        />
+        <TextField
+          label="Page Headline"
+          value={pg.title || ''}
+          onChange={(val) =>
+            commitBlueprint((draft) => {
+              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+              if (target) target.title = val;
+            })
+          }
+        />
+        <TextField
+          label="Subtitle"
+          multiline
+          value={pg.subtitle || ''}
+          onChange={(val) =>
+            commitBlueprint((draft) => {
+              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+              if (target) target.subtitle = val;
+            })
+          }
+        />
+        <ToggleRow
+          label="Show in Top Navigation"
+          checked={pg.showInNav !== false}
+          onChange={(v) =>
+            commitBlueprint((draft) => {
+              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+              if (target) target.showInNav = v;
+            })
+          }
+        />
+        <ToggleRow
+          label="Include Booking Form at Bottom"
+          checked={Boolean(pg.includeBookingForm)}
+          onChange={(v) =>
+            commitBlueprint((draft) => {
+              const target = (draft.pages || []).find((p) => p.slug === pg.slug);
+              if (target) target.includeBookingForm = v;
+            })
+          }
+        />
+      </SettingGroup>
+    );
+  };
+
+  const renderCustomSectionSettings = () => {
+    const secId = section.customSectionId || section.domId;
+    if (!secId) return null;
+    const sec = findCustomSectionMutable(blueprint, secId, activePageSlug);
+    if (!sec) return null;
+
+    const layout = sec.layout;
+
+    // 1. Countdown Timer Banner
+    if (layout === 'countdown_banner') {
+      const localVal = toDatetimeLocalValue(sec.countdownTargetIso);
+      return (
+        <>
+          <SettingGroup title="Countdown Timer Schedule" badge="Live Timer">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#0D5771]" />
+                <span>Closing Date &amp; Time</span>
+              </label>
+              <input
+                type="datetime-local"
+                value={localVal}
+                onChange={(e) => {
+                  const iso = fromDatetimeLocalValue(e.target.value);
+                  if (iso) {
+                    patchCustomSection(sec.id, (s) => {
+                      s.countdownTargetIso = iso;
+                    });
+                  }
+                }}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0D5771] focus:bg-white"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono block">
+                Quick Set Countdown From Now
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { label: '+24 Hours', hrs: 24 },
+                  { label: '+3 Days', hrs: 72 },
+                  { label: '+7 Days', hrs: 168 },
+                  { label: '+14 Days', hrs: 336 },
+                  { label: '+30 Days', hrs: 720 },
+                  { label: 'End Today', hrs: Math.max(1, 23 - new Date().getHours()) },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      patchCustomSection(
+                        sec.id,
+                        (s) => {
+                          s.countdownTargetIso = addHoursIso(preset.hrs);
+                        },
+                        `✓ Timer set to ${preset.label}`
+                      )
+                    }
+                    className="py-1.5 px-2 rounded-xl bg-slate-50 hover:bg-[#0D5771] hover:text-white border border-slate-200 text-[10px] font-bold text-slate-700 transition-colors cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <TextField
+              label="Message After Timer Expires"
+              value={sec.countdownExpiredText || ''}
+              placeholder="Booking window closed"
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.countdownExpiredText = val;
+                })
+              }
+            />
+          </SettingGroup>
+
+          <SettingGroup title="Banner Copy & Action Button">
+            <TextField
+              label="Eyebrow Tag"
+              value={sec.eyebrow || ''}
+              placeholder="LIMITED WINDOW"
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.eyebrow = val;
+                })
+              }
+            />
+            <TextField
+              label="Headline"
+              value={sec.title || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.title = val;
+                })
+              }
+            />
+            <TextField
+              label="Subtitle"
+              multiline
+              value={sec.subtitle || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.subtitle = val;
+                })
+              }
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <TextField
+                label="Button Text"
+                value={sec.ctaText || ''}
+                placeholder="Book Now"
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.ctaText = val;
+                  })
+                }
+              />
+              <TextField
+                label="Button Link"
+                value={sec.ctaHref || '#booking'}
+                placeholder="#booking"
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.ctaHref = val;
+                  })
+                }
+              />
+            </div>
+          </SettingGroup>
+        </>
+      );
+    }
+
+    // 2. Before & After Slider
+    if (layout === 'before_after') {
+      return (
+        <>
+          <SettingGroup title="Before & After Photos" badge="Slider">
+            <div className="grid grid-cols-2 gap-2">
+              <TextField
+                label="Before Label"
+                value={sec.beforeLabel || 'Before'}
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.beforeLabel = val;
+                  })
+                }
+              />
+              <TextField
+                label="After Label"
+                value={sec.afterLabel || 'After'}
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.afterLabel = val;
+                  })
+                }
+              />
+            </div>
+
+            <VaultImagePicker
+              label="Before Photo"
+              value={sec.beforeImageUrl}
+              blueprint={blueprint}
+              onSelect={(url) =>
+                patchCustomSection(
+                  sec.id,
+                  (s) => {
+                    s.beforeImageUrl = url;
+                  },
+                  '✓ Updated Before photo'
+                )
+              }
+            />
+            <VaultImagePicker
+              label="After Photo"
+              value={sec.afterImageUrl}
+              blueprint={blueprint}
+              onSelect={(url) =>
+                patchCustomSection(
+                  sec.id,
+                  (s) => {
+                    s.afterImageUrl = url;
+                  },
+                  '✓ Updated After photo'
+                )
+              }
+            />
+          </SettingGroup>
+
+          <SettingGroup title="Section Copy">
+            <TextField
+              label="Headline"
+              value={sec.title || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.title = val;
+                })
+              }
+            />
+            <TextField
+              label="Subtitle"
+              multiline
+              value={sec.subtitle || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.subtitle = val;
+                })
+              }
+            />
+          </SettingGroup>
+        </>
+      );
+    }
+
+    // 3. Split Feature / About Story
+    if (layout === 'split_feature') {
+      return (
+        <>
+          <SettingGroup title="Story Layout & Photo">
+            <SegmentedChoice
+              label="Photo Side"
+              columns={2}
+              value={sec.mediaSide || 'left'}
+              options={[
+                { value: 'left', label: 'Photo Left' },
+                { value: 'right', label: 'Photo Right' },
+              ]}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.mediaSide = val;
+                })
+              }
+            />
+            <VaultImagePicker
+              label="Feature Photo"
+              value={sec.imageUrl}
+              blueprint={blueprint}
+              onSelect={(url) =>
+                patchCustomSection(
+                  sec.id,
+                  (s) => {
+                    s.imageUrl = url;
+                  },
+                  '✓ Updated story photo'
+                )
+              }
+            />
+          </SettingGroup>
+
+          <SettingGroup title="Story Content & CTA">
+            <TextField
+              label="Headline"
+              value={sec.title || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.title = val;
+                })
+              }
+            />
+            <TextField
+              label="Subtitle"
+              value={sec.subtitle || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.subtitle = val;
+                })
+              }
+            />
+            <TextField
+              label="Body Paragraph"
+              multiline
+              value={sec.body || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.body = val;
+                })
+              }
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <TextField
+                label="Button Text"
+                value={sec.ctaText || ''}
+                placeholder="Book Now"
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.ctaText = val;
+                  })
+                }
+              />
+              <TextField
+                label="Button Link"
+                value={sec.ctaHref || '#booking'}
+                placeholder="#booking"
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.ctaHref = val;
+                  })
+                }
+              />
+            </div>
+          </SettingGroup>
+        </>
+      );
+    }
+
+    // 4. Video / Map Embed
+    if (layout === 'media_embed') {
+      const validEmbed = Boolean(resolveSafeEmbedIframeUrl(sec.embedUrl || ''));
+      return (
+        <SettingGroup title="Video / Map Embed" badge={validEmbed ? 'Valid URL' : 'Needs URL'}>
+          <TextField
+            label="Embed URL (YouTube, Vimeo, Google Maps, Spotify)"
+            value={sec.embedUrl || ''}
+            placeholder="https://www.youtube.com/watch?v=..."
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.embedUrl = val;
+              })
+            }
+          />
+          {sec.embedUrl && !validEmbed ? (
+            <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+              Paste a full https:// link from YouTube, Vimeo, Google Maps Embed, or Spotify Embed.
+            </p>
+          ) : null}
+          <SegmentedChoice
+            label="Frame Aspect Ratio"
+            columns={4}
+            value={sec.aspectRatio || '16:9'}
+            options={[
+              { value: '16:9', label: '16:9' },
+              { value: '4:3', label: '4:3' },
+              { value: '21:9', label: '21:9' },
+              { value: '1:1', label: '1:1' },
+            ]}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.aspectRatio = val;
+              })
+            }
+          />
+          <TextField
+            label="Title"
+            value={sec.title || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.title = val;
+              })
+            }
+          />
+          <TextField
+            label="Subtitle"
+            value={sec.subtitle || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.subtitle = val;
+              })
+            }
+          />
+        </SettingGroup>
+      );
+    }
+
+    // 5. Banner CTA
+    if (layout === 'banner_cta') {
+      return (
+        <SettingGroup title="Promo Banner CTA">
+          <TextField
+            label="Eyebrow"
+            value={sec.eyebrow || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.eyebrow = val;
+              })
+            }
+          />
+          <TextField
+            label="Headline"
+            value={sec.title || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.title = val;
+              })
+            }
+          />
+          <TextField
+            label="Subtitle"
+            multiline
+            value={sec.subtitle || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.subtitle = val;
+              })
+            }
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <TextField
+              label="Button Text"
+              value={sec.ctaText || ''}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.ctaText = val;
+                })
+              }
+            />
+            <TextField
+              label="Button Link"
+              value={sec.ctaHref || '#booking'}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.ctaHref = val;
+                })
+              }
+            />
+          </div>
+        </SettingGroup>
+      );
+    }
+
+    // 6. Social Links Bar
+    if (layout === 'social_bar') {
+      return (
+        <SettingGroup title="Social Links Bar">
+          <TextField
+            label="Section Title"
+            value={sec.title || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.title = val;
+              })
+            }
+          />
+          <TextField
+            label="Subtitle"
+            value={sec.subtitle || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.subtitle = val;
+              })
+            }
+          />
+          <button
+            type="button"
+            onClick={() => setActiveModuleModal('socials')}
+            className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Edit Social Accounts &amp; Links</span>
+          </button>
+        </SettingGroup>
+      );
+    }
+
+    // 7. Bespoke AI / Custom HTML Section
+    if (layout === 'bespoke' || layout === 'custom_html') {
+      return (
+        <SettingGroup title="Bespoke AI Section" badge="Bespoke">
+          <TextField
+            label="Section Label"
+            value={sec.title || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.title = val;
+              })
+            }
+          />
+          <ToggleRow
+            label="Full-Bleed Edge-to-Edge"
+            hint="Stretch this section across the full page width"
+            checked={Boolean(sec.fullBleed)}
+            onChange={(v) =>
+              patchCustomSection(sec.id, (s) => {
+                s.fullBleed = v;
+              })
+            }
+          />
+          {onOpenAiForSection ? (
+            <button
+              type="button"
+              onClick={onOpenAiForSection}
+              className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>Refine Bespoke Design with AI</span>
+            </button>
+          ) : null}
+        </SettingGroup>
+      );
+    }
+
+    // 8. Item-driven sections: cards, checklist, process_steps, tabs, stats_strip, hours_info, ticker_strip
+    const items = sec.items || [];
+    return (
+      <>
+        <SettingGroup title="Section Style & Heading" badge={layout.replace(/_/g, ' ')}>
+          <SegmentedChoice
+            label="Display Format"
+            columns={3}
+            value={layout}
+            options={ITEM_LAYOUT_OPTIONS}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.layout = val;
+              })
+            }
+          />
+          <TextField
+            label="Headline"
+            value={sec.title || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.title = val;
+              })
+            }
+          />
+          <TextField
+            label="Subtitle"
+            value={sec.subtitle || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.subtitle = val;
+              })
+            }
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Section Items" badge={`${items.length}`}>
+          <div className="space-y-2">
+            {items.map((it, idx) => (
+              <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={it.label}
+                    onChange={(e) =>
+                      patchCustomSection(sec.id, (s) => {
+                        if (s.items?.[idx]) s.items[idx].label = e.target.value;
+                      })
+                    }
+                    placeholder={layout === 'stats_strip' ? 'Value (e.g. 500+)' : 'Item title'}
+                    className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove item"
+                    onClick={() =>
+                      patchCustomSection(sec.id, (s) => {
+                        s.items = (s.items || []).filter((_, i) => i !== idx);
+                      })
+                    }
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <textarea
+                  rows={2}
+                  value={it.detail}
+                  onChange={(e) =>
+                    patchCustomSection(sec.id, (s) => {
+                      if (s.items?.[idx]) s.items[idx].detail = e.target.value;
+                    })
+                  }
+                  placeholder={layout === 'stats_strip' ? 'Label (e.g. Happy Clients)' : 'Description or detail'}
+                  className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771] resize-none"
+                />
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              patchCustomSection(
+                sec.id,
+                (s) => {
+                  s.items = [
+                    ...(s.items || []),
+                    {
+                      label: layout === 'stats_strip' ? '100%' : `Item ${(s.items?.length || 0) + 1}`,
+                      detail: layout === 'stats_strip' ? 'Client Satisfaction' : 'Describe this item here.',
+                    },
+                  ];
+                },
+                '✓ Added item'
+              )
+            }
+            className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#0D5771]" />
+            <span>Add Item</span>
+          </button>
+        </SettingGroup>
+      </>
+    );
+  };
+
+  const renderSlotSettings = () => (
+    <SettingGroup title="AI Injected Strip" badge="Slot">
+      <p className="text-[11px] text-slate-600 leading-relaxed">
+        This strip is anchored to slot <code className="font-mono text-[#0D5771]">{section.slotId}</code>.
+        Double-click any text on the canvas to edit inline, refine it with AI, or remove it below.
+      </p>
+      {onOpenAiForSection ? (
+        <button
+          type="button"
+          onClick={onOpenAiForSection}
+          className="w-full py-2 px-3 rounded-xl bg-[#0D5771] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+          <span>Edit Strip with AI</span>
+        </button>
+      ) : null}
+    </SettingGroup>
+  );
+
+  // ── Route to exact section inspector ──────────────────────────────────────
+  let bodyContent: React.ReactNode = null;
+  if (section.sectionKey === 'hero') bodyContent = renderHeroSettings();
+  else if (section.sectionKey === 'portfolio') bodyContent = renderPortfolioSettings();
+  else if (section.sectionKey === 'services') bodyContent = renderServicesSettings();
+  else if (section.sectionKey === 'products') bodyContent = renderProductsSettings();
+  else if (section.sectionKey === 'testimonials') bodyContent = renderTestimonialsSettings();
+  else if (section.sectionKey === 'faq') bodyContent = renderFaqSettings();
+  else if (section.sectionKey === 'booking') bodyContent = renderBookingSettings();
+  else if (section.sectionKey === 'navbar') bodyContent = renderNavbarSettings();
+  else if (section.sectionKey === 'footer') bodyContent = renderFooterSettings();
+  else if (section.sectionKey === 'subpage-hero') bodyContent = renderSubpageHeroSettings();
+  else if (section.sectionKey === 'custom') bodyContent = renderCustomSectionSettings();
+  else if (section.sectionKey === 'slot') bodyContent = renderSlotSettings();
+
+  const isBodySection =
+    section.sectionKey !== 'navbar' &&
+    section.sectionKey !== 'footer' &&
+    section.sectionKey !== 'subpage-hero';
+
+  return (
+    <div className="space-y-3">
+      {/* Header Bar */}
+      <div className="flex items-center justify-between gap-2 pb-1">
+        <div className="flex items-center gap-2 min-w-0">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back to sections"
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          ) : (
+            <div className="w-7 h-7 rounded-lg bg-[#0D5771]/10 text-[#0D5771] flex items-center justify-center shrink-0">
+              <Sliders className="w-3.5 h-3.5" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <h3 className="text-xs font-bold text-[#0F172A] truncate leading-tight">
+              {section.label} Settings
+            </h3>
+            <p className="text-[10px] text-slate-500 font-mono uppercase truncate leading-tight">
+              {section.badge} · Live Sync
+            </p>
+          </div>
+        </div>
+        {variant === 'mobile' && onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-1.5 rounded-xl bg-[#0D5771] text-white text-[11px] font-bold cursor-pointer shrink-0"
+          >
+            Done
+          </button>
+        ) : null}
+      </div>
+
+      {/* Section-Specific Controls */}
+      {bodyContent}
+
+      {/* Shared Section Rhythm & Flow Controls */}
+      {isBodySection ? (
+        <SettingGroup title="Section Flow & Spacing">
+          <SegmentedChoice
+            label="Section Spacing"
+            columns={3}
+            value={overrides.sectionSpacing || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'airy', label: 'Airy' },
+            ]}
+            onChange={(val) => patchDesign({ sectionSpacing: val })}
+          />
+          <SegmentedChoice
+            label="Transition Between Sections"
+            columns={3}
+            value={overrides.sectionTransition || 'flat'}
+            options={[
+              { value: 'flat', label: 'Flat' },
+              { value: 'curve', label: 'Curve' },
+              { value: 'wave', label: 'Wave' },
+              { value: 'diagonal', label: 'Diagonal' },
+              { value: 'glow_blend', label: 'Glow Blend' },
+            ]}
+            onChange={(val) => patchDesign({ sectionTransition: val })}
+          />
+        </SettingGroup>
+      ) : null}
+
+      {/* Quick Remove Section */}
+      {section.sectionKey !== 'subpage-hero' ? (
+        <button
+          type="button"
+          onClick={handleRemoveThisSection}
+          className="w-full py-2 px-3 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Hide / Remove {section.label}</span>
+        </button>
+      ) : null}
+    </div>
+  );
+}

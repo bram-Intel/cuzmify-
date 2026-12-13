@@ -218,7 +218,14 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   imageHoverZoom?: boolean;
   sectionDividers?: 'subtle' | 'accent_hairline' | 'none';
   sectionTransition?: 'flat' | 'curve' | 'wave' | 'diagonal' | 'glow_blend';
-  galleryLayout?: 'grid' | 'bento' | 'staggered' | 'filmstrip';
+  galleryLayout?: 'grid' | 'list' | 'bento' | 'staggered' | 'filmstrip';
+  galleryAspect?: 'auto' | '3/4' | '1/1' | '4/3' | '16/9';
+  servicesLimit?: number;
+  productsLayout?: 'grid' | 'list';
+  productsLimit?: number;
+  productsColumns?: number;
+  testimonialsLimit?: number;
+  faqLimit?: number;
   cardStyle?: 'solid' | 'glass' | 'elevated' | 'editorial';
   motionPreset?: 'none' | 'subtle' | 'editorial' | 'cinematic';
   customCss?: string;

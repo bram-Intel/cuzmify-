@@ -190,7 +190,7 @@ export function resolveSiteRenderContext(
   const vault = (blueprint.mediaVault || []).filter((m) => Boolean(m.thumbnailUrl || m.url));
   const heroAsset = vault[0] || null;
   const galleryAssets = vault.length > 1 ? vault.slice(1) : vault;
-  const galleryLimit = Math.min(12, Math.max(1, Math.round(overrides?.galleryLimit || 12)));
+  const galleryLimit = Math.min(24, Math.max(1, Math.round(overrides?.galleryLimit || 12)));
   const logoUrl = resolveBlueprintLogoUrl(blueprint);
   const waPhone = (blueprint.modules?.whatsapp?.phoneNumber || blueprint.profile?.whatsapp || '').replace(
     /[^\d]/g,

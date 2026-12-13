@@ -32,7 +32,12 @@ function ServiceMediaThumb({ srv, style }: { srv: ServiceItem; style: React.CSSP
 }
 
 export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
-  const { blueprint, templateId, tokens, niche, overrides, services, currencySymbol } = ctx;
+  const { blueprint, templateId, tokens, niche, overrides, services: allServices, currencySymbol } = ctx;
+  const servicesLimit =
+    typeof overrides?.servicesLimit === 'number' && overrides.servicesLimit > 0
+      ? Math.min(30, Math.round(overrides.servicesLimit))
+      : allServices.length;
+  const services = allServices.slice(0, servicesLimit);
   if (services.length === 0) return null;
 
   const copy = blueprint.customCopy || {};

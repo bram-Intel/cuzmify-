@@ -3,9 +3,13 @@ import type { ResolvedSiteRenderContext } from '../theme-tokens';
 
 export function TestimonialsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   const { blueprint, tokens, overrides } = ctx;
+  const limit =
+    typeof overrides?.testimonialsLimit === 'number' && overrides.testimonialsLimit > 0
+      ? Math.min(12, Math.max(1, Math.round(overrides.testimonialsLimit)))
+      : 6;
   const items = (blueprint.testimonials || [])
     .filter((t) => Boolean(t.quote?.trim() && t.clientName?.trim()))
-    .slice(0, 6);
+    .slice(0, limit);
   if (items.length === 0) return null;
 
   const heading = blueprint.customCopy?.testimonialsHeading || 'Client Love';

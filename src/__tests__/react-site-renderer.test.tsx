@@ -854,4 +854,96 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
     expect(html).toContain('@container cz-site (min-width: 768px){[data-cuzmify-template="editorial-atelier"] .custom-card');
     expect(html).toContain('@media (prefers-reduced-motion: reduce){[data-cuzmify-template="editorial-atelier"] .custom-card');
   });
+
+  it('respects per-section display modes & item limits across gallery, services, products, testimonials, FAQ, and countdown timer', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Studio Lumiere',
+      nicheId: 'photography',
+      whatsapp: '2348012345678',
+      services: [
+        { id: 's1', name: 'Package One', price: 25000, priceMode: 'fixed', locationType: 'in_studio', description: 'First', enabled: true },
+        { id: 's2', name: 'Package Two', price: 45000, priceMode: 'fixed', locationType: 'in_studio', description: 'Second', enabled: true },
+        { id: 's3', name: 'Package Three', price: 75000, priceMode: 'fixed', locationType: 'in_studio', description: 'Third', enabled: true },
+      ],
+    });
+    bp.mediaVault = [
+      { id: 'm0', url: 'https://example.com/hero.jpg', name: 'Hero', type: 'hero', source: 'upload', addedAt: '' },
+      { id: 'm1', url: 'https://example.com/g1.jpg', name: 'Frame 1', type: 'gallery', source: 'upload', addedAt: '' },
+      { id: 'm2', url: 'https://example.com/g2.jpg', name: 'Frame 2', type: 'gallery', source: 'upload', addedAt: '' },
+      { id: 'm3', url: 'https://example.com/g3.jpg', name: 'Frame 3', type: 'gallery', source: 'upload', addedAt: '' },
+      { id: 'm4', url: 'https://example.com/g4.jpg', name: 'Frame 4', type: 'gallery', source: 'upload', addedAt: '' },
+    ];
+    bp.modules.products.items = [
+      { id: 'p1', name: 'Print A', price: 15000, description: 'Fine art print', inStock: true, enabled: true },
+      { id: 'p2', name: 'Print B', price: 25000, description: 'Canvas print', inStock: true, enabled: true },
+      { id: 'p3', name: 'Print C', price: 35000, description: 'Framed print', inStock: true, enabled: true },
+    ];
+    bp.testimonials = [
+      { id: 't1', clientName: 'Ada', quote: 'Amazing work!' },
+      { id: 't2', clientName: 'Bola', quote: 'Loved every frame!' },
+      { id: 't3', clientName: 'Chidi', quote: 'Super fast delivery!' },
+    ];
+    bp.faqs = [
+      { id: 'f1', question: 'Q1?', answer: 'A1' },
+      { id: 'f2', question: 'Q2?', answer: 'A2' },
+      { id: 'f3', question: 'Q3?', answer: 'A3' },
+    ];
+    bp.customSections = [
+      {
+        id: 'sec-timer',
+        layout: 'countdown_banner',
+        title: 'Holiday Booking Window',
+        countdownTargetIso: '2027-01-01T18:00:00.000Z',
+        countdownExpiredText: 'Holiday slots filled!',
+        ctaText: 'Claim Slot',
+      },
+    ];
+    bp.templateDesignOverrides = {
+      'noir-showcase': {
+        galleryLayout: 'list',
+        galleryLimit: 2,
+        galleryAspect: '16/9',
+        servicesLimit: 2,
+        productsLayout: 'list',
+        productsLimit: 1,
+        testimonialsLimit: 2,
+        faqLimit: 1,
+      },
+    };
+
+    const html = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={bp} templateId="noir-showcase" enableTelemetry={false} />
+    );
+
+    // Gallery list layout + limit of 2 (m1, m2 shown; m3, m4 omitted)
+    expect(html).toContain('cz-gallery--list');
+    expect(html).toContain('data-cuzmify-gallery-layout="list"');
+    expect(html).toContain('Frame 1');
+    expect(html).toContain('Frame 2');
+    expect(html).not.toContain('Frame 3');
+
+    // Services section limit of 2 (while Booking dropdown keeps all bookable packages)
+    const servicesSectionHtml = html.match(/<section id="services"[\s\S]*?<\/section>/)?.[0] || '';
+    expect(servicesSectionHtml).toContain('Package One');
+    expect(servicesSectionHtml).toContain('Package Two');
+    expect(servicesSectionHtml).not.toContain('Package Three');
+
+    // Products list layout + limit of 1
+    expect(html).toContain('data-cuzmify-products-layout="list"');
+    expect(html).toContain('Print A');
+    expect(html).not.toContain('Print B');
+
+    // Testimonials limit of 2
+    expect(html).toContain('Ada');
+    expect(html).toContain('Bola');
+    expect(html).not.toContain('Chidi');
+
+    // FAQ limit of 1
+    expect(html).toContain('Q1?');
+    expect(html).not.toContain('Q2?');
+
+    // Countdown target ISO + custom expired text rendered live
+    expect(html).toContain('data-cz-countdown="2027-01-01T18:00:00.000Z"');
+    expect(html).toContain('data-expired-text="Holiday slots filled!"');
+  });
 });

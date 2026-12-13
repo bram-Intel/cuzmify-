@@ -727,6 +727,44 @@ export const ENGINE_PRIMITIVES_CSS = `
     aspect-ratio: 4 / 5;
   }
 
+  .cz-gallery--list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 16px !important;
+  }
+  .cz-gallery--list .cz-gallery-tile {
+    display: grid;
+    grid-template-columns: 1fr;
+    aspect-ratio: auto !important;
+    border-radius: 20px;
+    overflow: hidden;
+    text-align: left;
+  }
+  .cz-gallery--list .cz-gallery-tile img,
+  .cz-gallery--list .cz-gallery-tile video {
+    aspect-ratio: 16 / 10;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @container cz-site (min-width: 640px) {
+    .cz-gallery--list .cz-gallery-tile {
+      grid-template-columns: minmax(220px, 340px) 1fr;
+      align-items: center;
+    }
+    .cz-gallery--list .cz-gallery-tile img,
+    .cz-gallery--list .cz-gallery-tile video {
+      aspect-ratio: 4 / 3;
+    }
+  }
+  .cz-gallery--list .cz-gallery-list-meta {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
   /* ── Sculptural Card Styles (glass / elevated / editorial) ────────────── */
   [data-cz-card-style="glass"] .cz-service-card,
   [data-cz-card-style="glass"] .cz-testimonial-card,

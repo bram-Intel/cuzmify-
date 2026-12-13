@@ -44,6 +44,9 @@ import {
   copyTextToClipboard,
   formatMcpElementReference,
 } from './mcp-target-clipboard';
+import { buildCanonicalPageSections, type CanonicalSectionItem } from './sections-catalog';
+import { SectionSettingsPanel } from './SectionSettingsPanel';
+import type { BlueprintSlotId } from '@/core/blueprint-schema';
 import type { ThemeName } from '@/core/project-schema';
 
 // ── Color Sanitizer ─────────────────────────────────────────────────────────
@@ -1190,8 +1193,10 @@ function AdvancedDrawer({ service }: { service: ReturnType<typeof useEditor>['se
 }
 
 // ── No Selection Panel ──────────────────────────────────────────────────────
-function NoSelectionPanel() {
-  const { theme, handleThemeChange, templateId, handleTemplateSwitch, setActiveModuleModal } = useEditor();
+function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
+  const { theme, handleThemeChange, templateId, handleTemplateSwitch, setActiveModuleModal, blueprint, service } =
+    useEditor();
+  const activeSections = React.useMemo(() => buildCanonicalPageSections(blueprint), [blueprint]);
 
   const THEMES: { id: ThemeName; label: string }[] = [
     { id: 'bram-light', label: 'Bram Light' },
@@ -1210,13 +1215,44 @@ function NoSelectionPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-center space-y-1.5 shadow-2xs">
-        <MousePointer2 className="w-4 h-4 text-[#0D5771] mx-auto" />
-        <h3 className="text-xs font-bold text-slate-900">Click Any Element on Canvas</h3>
-        <p className="text-[11px] text-slate-500 leading-relaxed">
-          Select any heading, button, photo, or section in the editor to customize fonts, colors, spacing, and links.
-        </p>
-      </div>
+      {!compact && (
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-center space-y-1.5 shadow-2xs">
+          <MousePointer2 className="w-4 h-4 text-[#0D5771] mx-auto" />
+          <h3 className="text-xs font-bold text-slate-900">Click Any Section to Configure</h3>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Click any section on your page — or pick one below — to customize layouts, limits, timers, reviews, and FAQs.
+          </p>
+        </div>
+      )}
+
+      {/* Quick Jump to Any Section's Settings */}
+      {!compact && activeSections.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono border-b border-slate-100 pb-2">
+            <span className="flex items-center gap-1.5">
+              <Sliders className="w-3.5 h-3.5 text-[#0D5771]" />
+              <span>Section Settings</span>
+            </span>
+            <span className="text-slate-400">{activeSections.length}</span>
+          </div>
+          <div className="space-y-1 max-h-56 overflow-y-auto pr-0.5">
+            {activeSections.map((sec) => (
+              <button
+                key={sec.key}
+                type="button"
+                onClick={() => service?.selectSectionByDomId(sec.domId, sec.sectionKey)}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-[#0D5771]/8 border border-slate-200/80 hover:border-[#0D5771]/40 text-left transition-colors cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-slate-800 truncate">{sec.label}</p>
+                  <p className="text-[9px] font-mono uppercase text-slate-400">{sec.badge}</p>
+                </div>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 1-Tap Lossless Website Style Switcher */}
       <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2">
@@ -1325,7 +1361,62 @@ function NoSelectionPanel() {
 export function RightPanel() {
   const { selectedComponent, service, attachSelectedToChat, blueprint, projectId, breakpoint, setSaveToast } = useEditor();
   const [copiedMcpTarget, setCopiedMcpTarget] = useState(false);
+  const [showGlobalBelow, setShowGlobalBelow] = useState(false);
   const type = selectedComponent.type?.toLowerCase() ?? null;
+
+  const activePageSlug = selectedComponent.traits?.activePageSlug || null;
+  const activeSection: CanonicalSectionItem | null = React.useMemo(() => {
+    const tr = selectedComponent.traits || {};
+    if (!tr.sectionKey && !type) return null;
+    const sections = buildCanonicalPageSections(blueprint);
+
+    if (tr.customSectionId) {
+      const found = sections.find((s) => s.customSectionId === tr.customSectionId);
+      if (found) return found;
+      return {
+        key: `custom:${tr.customSectionId}`,
+        sectionKey: 'custom',
+        customSectionId: tr.customSectionId,
+        domId: tr.domId || tr.customSectionId,
+        label: tr.sectionLabel || 'Custom Section',
+        badge: 'Section',
+        reorderable: false,
+      };
+    }
+    if (tr.slotId) {
+      const found = sections.find((s) => s.slotId === tr.slotId);
+      if (found) return found;
+      return {
+        key: `slot:${tr.slotId}`,
+        sectionKey: 'slot',
+        slotId: tr.slotId as BlueprintSlotId,
+        domId: `slot:${tr.slotId}`,
+        label: tr.sectionLabel || 'Injected Strip',
+        badge: 'Slot',
+        reorderable: false,
+      };
+    }
+    if (tr.sectionKey === 'subpage-hero') {
+      return {
+        key: `subpage-hero:${activePageSlug || 'page'}`,
+        sectionKey: 'subpage-hero',
+        domId: 'subpage-hero',
+        label: tr.sectionLabel || 'Page Header',
+        badge: 'Page',
+        reorderable: false,
+      };
+    }
+    if (tr.sectionKey) {
+      const found = sections.find((s) => s.sectionKey === tr.sectionKey);
+      if (found) return found;
+    }
+    const mappedType = type === 'gallery' ? 'portfolio' : type;
+    if (mappedType) {
+      const byType = sections.find((s) => s.sectionKey === mappedType);
+      if (byType) return byType;
+    }
+    return null;
+  }, [selectedComponent.traits, type, blueprint, activePageSlug]);
 
   const handleCopyForMcp = async () => {
     if (!service) return;
@@ -1365,7 +1456,7 @@ export function RightPanel() {
         <div className="flex items-center gap-2 min-w-0">
           <Sliders className="w-3.5 h-3.5 text-[#0D5771]" />
           <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider font-mono truncate">
-            {!type ? 'DESIGN INSPECTOR' : `<${type.replace('cuzmify-', '')}>`}
+            {activeSection ? activeSection.label : !type ? 'DESIGN INSPECTOR' : `<${type.replace('cuzmify-', '')}>`}
           </h2>
         </div>
         <div className="flex items-center gap-1.5">
@@ -1430,13 +1521,37 @@ export function RightPanel() {
             {/* Context-Aware Inspector Sections */}
             {service?.isHeadlessMode() ? (
               <>
-                <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-1.5">
-                  <p className="text-[11px] font-bold text-slate-800">Direct Canvas Editing Active</p>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Double-click any text on the page to edit inline, click any photo or logo to swap it, or adjust global layout &amp; palette below.
-                  </p>
-                </div>
-                <NoSelectionPanel />
+                {activeSection ? (
+                  <SectionSettingsPanel
+                    section={activeSection}
+                    activePageSlug={activePageSlug}
+                    variant="desktop"
+                    onOpenAiForSection={attachSelectedToChat}
+                  />
+                ) : (
+                  <NoSelectionPanel />
+                )}
+
+                {activeSection && (
+                  <div className="pt-2 border-t border-slate-200/80">
+                    <button
+                      type="button"
+                      onClick={() => setShowGlobalBelow((v) => !v)}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[11px] font-bold text-slate-700 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Palette className="w-3.5 h-3.5 text-[#0D5771]" />
+                        <span>Global Theme &amp; Layout</span>
+                      </span>
+                      {showGlobalBelow ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    </button>
+                    {showGlobalBelow && (
+                      <div className="mt-2">
+                        <NoSelectionPanel compact />
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             ) : isButton ? (
               <>

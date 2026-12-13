@@ -18,7 +18,15 @@ export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         ? 'cz-gallery--staggered'
         : galleryLayout === 'filmstrip'
           ? 'cz-gallery--filmstrip'
-          : '';
+          : galleryLayout === 'list'
+            ? 'cz-gallery--list'
+            : '';
+  const resolvedAspect =
+    overrides?.galleryAspect && overrides.galleryAspect !== 'auto'
+      ? overrides.galleryAspect
+      : templateId === 'modern-studio'
+        ? '1/1'
+        : '3/4';
 
   const entries: GalleryMediaEntry[] = galleryAssets.slice(0, galleryLimit).map((m) => ({
     id: m.id,
@@ -101,7 +109,7 @@ export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           gridClassName={`${tokens.galleryClass}${layoutClass ? ` ${layoutClass}` : ''}`}
           galleryLayout={galleryLayout}
           cardRadius={templateId === 'modern-studio' ? 16 : 18}
-          aspectRatio={templateId === 'modern-studio' ? '1/1' : '3/4'}
+          aspectRatio={resolvedAspect}
           placeholderBg={tokens.isDark ? '#18181B' : '#E2E8F0'}
           studioEditable={ctx.studioEditable}
         />

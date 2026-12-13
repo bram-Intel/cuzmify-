@@ -351,8 +351,38 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         galleryLayout: {
           type: 'string',
           description:
-            'Portfolio gallery structural layout: "grid" (standard), "bento" (asymmetric 2x2 hero feature tile + curated frames), "staggered" (editorial vertical rhythm with hover float), or "filmstrip" (horizontal cinema reel).',
-          enum: ['grid', 'bento', 'staggered', 'filmstrip'],
+            'Portfolio gallery structural layout: "grid" (standard), "list" (editorial single-column media+details rows), "bento" (asymmetric 2x2 hero feature tile + curated frames), "staggered" (editorial vertical rhythm with hover float), or "filmstrip" (horizontal cinema reel).',
+          enum: ['grid', 'list', 'bento', 'staggered', 'filmstrip'],
+        },
+        galleryAspect: {
+          type: 'string',
+          description: 'Portfolio gallery card frame aspect ratio: "auto", "3/4", "1/1", "4/3", or "16/9".',
+          enum: ['auto', '3/4', '1/1', '4/3', '16/9'],
+        },
+        servicesLimit: {
+          type: 'number',
+          description: 'Optional maximum number of services displayed (1-30).',
+        },
+        productsLayout: {
+          type: 'string',
+          description: 'Products section display mode: "grid" or "list".',
+          enum: ['grid', 'list'],
+        },
+        productsLimit: {
+          type: 'number',
+          description: 'Maximum number of products shown (1-24).',
+        },
+        productsColumns: {
+          type: 'number',
+          description: 'Products grid column count on desktop (1-4).',
+        },
+        testimonialsLimit: {
+          type: 'number',
+          description: 'Maximum number of testimonials displayed (1-12).',
+        },
+        faqLimit: {
+          type: 'number',
+          description: 'Maximum number of FAQs displayed (1-15).',
         },
         cardStyle: {
           type: 'string',
@@ -1535,7 +1565,7 @@ export function executeBlueprintMcpTool(
         changed.push(`${scope}:galleryCols=${cols}`);
       }
       if (typeof args.galleryLimit === 'number' && !Number.isNaN(args.galleryLimit)) {
-        const limit = Math.min(12, Math.max(1, Math.round(args.galleryLimit)));
+        const limit = Math.min(24, Math.max(1, Math.round(args.galleryLimit)));
         nextDesign.galleryLimit = limit;
         changed.push(`galleryLimit=${limit}`);
       }
@@ -1585,12 +1615,52 @@ export function executeBlueprintMcpTool(
       }
       if (
         args.galleryLayout === 'grid' ||
+        args.galleryLayout === 'list' ||
         args.galleryLayout === 'bento' ||
         args.galleryLayout === 'staggered' ||
         args.galleryLayout === 'filmstrip'
       ) {
         nextDesign.galleryLayout = args.galleryLayout;
         changed.push(`galleryLayout=${args.galleryLayout}`);
+      }
+      if (
+        args.galleryAspect === 'auto' ||
+        args.galleryAspect === '3/4' ||
+        args.galleryAspect === '1/1' ||
+        args.galleryAspect === '4/3' ||
+        args.galleryAspect === '16/9'
+      ) {
+        nextDesign.galleryAspect = args.galleryAspect;
+        changed.push(`galleryAspect=${args.galleryAspect}`);
+      }
+      if (typeof args.servicesLimit === 'number' && !Number.isNaN(args.servicesLimit)) {
+        const limit = Math.min(30, Math.max(1, Math.round(args.servicesLimit)));
+        nextDesign.servicesLimit = limit;
+        changed.push(`servicesLimit=${limit}`);
+      }
+      if (args.productsLayout === 'grid' || args.productsLayout === 'list') {
+        nextDesign.productsLayout = args.productsLayout;
+        changed.push(`productsLayout=${args.productsLayout}`);
+      }
+      if (typeof args.productsLimit === 'number' && !Number.isNaN(args.productsLimit)) {
+        const limit = Math.min(24, Math.max(1, Math.round(args.productsLimit)));
+        nextDesign.productsLimit = limit;
+        changed.push(`productsLimit=${limit}`);
+      }
+      if (typeof args.productsColumns === 'number' && !Number.isNaN(args.productsColumns)) {
+        const cols = Math.min(4, Math.max(1, Math.round(args.productsColumns)));
+        nextDesign.productsColumns = cols;
+        changed.push(`productsColumns=${cols}`);
+      }
+      if (typeof args.testimonialsLimit === 'number' && !Number.isNaN(args.testimonialsLimit)) {
+        const limit = Math.min(12, Math.max(1, Math.round(args.testimonialsLimit)));
+        nextDesign.testimonialsLimit = limit;
+        changed.push(`testimonialsLimit=${limit}`);
+      }
+      if (typeof args.faqLimit === 'number' && !Number.isNaN(args.faqLimit)) {
+        const limit = Math.min(15, Math.max(1, Math.round(args.faqLimit)));
+        nextDesign.faqLimit = limit;
+        changed.push(`faqLimit=${limit}`);
       }
       if (
         args.cardStyle === 'solid' ||

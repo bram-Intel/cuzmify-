@@ -3,10 +3,14 @@ import type { ResolvedSiteRenderContext } from '../theme-tokens';
 import { FaqAccordionIsland } from '../islands/FaqAccordionIsland';
 
 export function FaqBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
-  const { blueprint, tokens } = ctx;
+  const { blueprint, tokens, overrides } = ctx;
+  const limit =
+    typeof overrides?.faqLimit === 'number' && overrides.faqLimit > 0
+      ? Math.min(15, Math.max(1, Math.round(overrides.faqLimit)))
+      : 10;
   const items = (blueprint.faqs || [])
     .filter((f) => Boolean(f.question?.trim() && f.answer?.trim()))
-    .slice(0, 10);
+    .slice(0, limit);
   if (items.length === 0) return null;
 
   const heading = blueprint.customCopy?.faqHeading || 'Frequently Asked Questions';

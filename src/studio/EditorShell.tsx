@@ -52,6 +52,8 @@ function EditorShellInner() {
   const [liveSiteUrl, setLiveSiteUrl] = useState<string | null>(null);
   const [sitePlan, setSitePlan] = useState<'free' | 'pro' | undefined>(() => getCachedDomainPlan(projectId));
   const [showMobileSections, setShowMobileSections] = useState(false);
+  const [mobileInitialSectionKey, setMobileInitialSectionKey] = useState<string | null>(null);
+  const [mobileSettingsPageSlug, setMobileSettingsPageSlug] = useState<string | null>(null);
 
   const resolveLiveSiteHref = (opts: {
     subdomain?: string | null;
@@ -156,6 +158,23 @@ function EditorShellInner() {
     mq.addEventListener('change', syncViewport);
     return () => mq.removeEventListener('change', syncViewport);
   }, [setIsLeftPanelOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onOpenSettings = () => setIsRightPanelOpen(true);
+    const onMobileSectionSettings = (e: Event) => {
+      const detail = (e as CustomEvent<{ sectionKey?: string | null; activePageSlug?: string | null }>).detail;
+      setMobileInitialSectionKey(detail?.sectionKey || null);
+      setMobileSettingsPageSlug(detail?.activePageSlug || null);
+      setShowMobileSections(true);
+    };
+    window.addEventListener('cuzmify:open-section-settings', onOpenSettings);
+    window.addEventListener('cuzmify:mobile-open-section-settings', onMobileSectionSettings);
+    return () => {
+      window.removeEventListener('cuzmify:open-section-settings', onOpenSettings);
+      window.removeEventListener('cuzmify:mobile-open-section-settings', onMobileSectionSettings);
+    };
+  }, []);
 
   // Keyboard shortcuts: Esc (preview), Ctrl/Cmd+S (save), Ctrl/Cmd+Z (undo), Ctrl/Cmd+Y / Cmd+Shift+Z (redo)
   useEffect(() => {
@@ -393,7 +412,12 @@ function EditorShellInner() {
 
       <MobileSectionsSheet
         isOpen={showMobileSections}
-        onClose={() => setShowMobileSections(false)}
+        initialSectionKey={mobileInitialSectionKey}
+        activePageSlug={mobileSettingsPageSlug}
+        onClose={() => {
+          setShowMobileSections(false);
+          setMobileInitialSectionKey(null);
+        }}
       />
 
       <StudioSpotlightTour

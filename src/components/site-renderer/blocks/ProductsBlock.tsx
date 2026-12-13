@@ -2,7 +2,16 @@ import React from 'react';
 import type { ResolvedSiteRenderContext } from '../theme-tokens';
 
 export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
-  const { blueprint, tokens, currencySymbol, waPhone } = ctx;
+  const { blueprint, tokens, overrides, currencySymbol, waPhone } = ctx;
+  const productsLimit =
+    typeof overrides?.productsLimit === 'number' && overrides.productsLimit > 0
+      ? Math.min(24, Math.max(1, Math.round(overrides.productsLimit)))
+      : 12;
+  const productsLayout = overrides?.productsLayout || 'grid';
+  const productsColumns =
+    typeof overrides?.productsColumns === 'number' && overrides.productsColumns >= 1 && overrides.productsColumns <= 4
+      ? Math.round(overrides.productsColumns)
+      : 0;
   const items = (blueprint.modules?.products?.items || []).filter((p) => Boolean(p?.name?.trim()));
   if (items.length === 0) return null;
 
@@ -42,13 +51,22 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         </div>
 
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))',
-            gap: 18,
-          }}
+          className="cz-products-grid"
+          data-cuzmify-products-layout={productsLayout}
+          style={
+            productsLayout === 'list'
+              ? { display: 'flex', flexDirection: 'column', gap: 14 }
+              : {
+                  display: 'grid',
+                  gridTemplateColumns:
+                    productsColumns > 0
+                      ? `repeat(${productsColumns}, minmax(0, 1fr))`
+                      : 'repeat(auto-fit,minmax(230px,1fr))',
+                  gap: 18,
+                }
+          }
         >
-          {items.slice(0, 12).map((p) => {
+          {items.slice(0, productsLimit).map((p) => {
             const priceLabel = `${currencySymbol}${Number(p.price || 0).toLocaleString('en-US')}`;
             const orderMsg = `Hello ${bizName}, I would like to order "${p.name}" (${priceLabel}).`;
             const href = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent(orderMsg)}` : '#booking';

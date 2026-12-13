@@ -23,7 +23,7 @@ export function PortfolioLightboxIsland({
 }: {
   items: GalleryMediaEntry[];
   gridClassName: string;
-  galleryLayout?: 'grid' | 'bento' | 'staggered' | 'filmstrip';
+  galleryLayout?: 'grid' | 'list' | 'bento' | 'staggered' | 'filmstrip';
   cardRadius: number;
   aspectRatio: string;
   placeholderBg: string;
@@ -93,7 +93,14 @@ export function PortfolioLightboxIsland({
                 data-cuzmify-asset-id={item.id}
               />
             )}
-            {!studioEditable && item.alt && galleryLayout !== 'grid' ? (
+            {galleryLayout === 'list' ? (
+              <span className="cz-gallery-list-meta">
+                <strong style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>{item.alt}</strong>
+                <span style={{ fontSize: 12, opacity: 0.72 }}>
+                  {item.isVideo ? 'Video showcase' : 'Featured gallery piece'} · Tap to view
+                </span>
+              </span>
+            ) : !studioEditable && item.alt && galleryLayout !== 'grid' ? (
               <span className="cz-gallery-caption">{item.alt}</span>
             ) : null}
           </button>
