@@ -50,6 +50,7 @@ export function TestimonialsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     <section
       id="testimonials"
       data-cuzmify-type="testimonials"
+      data-cz-size={overrides?.testimonialsSize || undefined}
       style={{ padding: '52px 0', borderTop: `1px solid ${tokens.borderVar}` }}
     >
       <div className={tokens.containerClass}>

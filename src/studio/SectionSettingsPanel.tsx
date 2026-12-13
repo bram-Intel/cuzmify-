@@ -683,6 +683,18 @@ export function SectionSettingsPanel({
             onChange={(val) => patchDesign({ galleryLayout: val })}
           />
 
+          <SegmentedChoice
+            label="Gallery Size / Scale"
+            columns={3}
+            value={overrides.gallerySize || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(val) => patchDesign({ gallerySize: val })}
+          />
+
           <NumberStepper
             label="Photos to Show (Limit)"
             value={currentLimit}
@@ -786,6 +798,18 @@ export function SectionSettingsPanel({
             onChange={(val) => patchDesign({ servicesLayout: val })}
           />
 
+          <SegmentedChoice
+            label="Card & Row Size"
+            columns={3}
+            value={overrides.servicesSize || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(val) => patchDesign({ servicesSize: val })}
+          />
+
           {currentLayout === 'card_grid' ? (
             <SegmentedChoice
               label="Desktop Columns"
@@ -862,6 +886,18 @@ export function SectionSettingsPanel({
             onChange={(val) => patchDesign({ productsLayout: val })}
           />
 
+          <SegmentedChoice
+            label="Product Card Size"
+            columns={3}
+            value={overrides.productsSize || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(val) => patchDesign({ productsSize: val })}
+          />
+
           {currentLayout === 'grid' ? (
             <SegmentedChoice
               label="Desktop Columns"
@@ -924,6 +960,17 @@ export function SectionSettingsPanel({
               { value: 'marquee', label: 'Marquee' },
             ]}
             onChange={(val) => patchDesign({ testimonialsLayout: val })}
+          />
+          <SegmentedChoice
+            label="Review Card Size"
+            columns={3}
+            value={overrides.testimonialsSize || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(val) => patchDesign({ testimonialsSize: val })}
           />
           <NumberStepper
             label="Reviews to Display"
@@ -1058,6 +1105,17 @@ export function SectionSettingsPanel({
     return (
       <>
         <SettingGroup title="FAQ Display" badge={`${list.length} items`}>
+          <SegmentedChoice
+            label="Accordion Size"
+            columns={3}
+            value={overrides.faqSize || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(val) => patchDesign({ faqSize: val })}
+          />
           <NumberStepper
             label="Max FAQs Shown"
             value={currentLimit}
@@ -1168,7 +1226,18 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="Submit Button Style">
+        <SettingGroup title="Booking Form Size & Button">
+          <SegmentedChoice
+            label="Form Card Size"
+            columns={3}
+            value={overrides.bookingSize || 'normal'}
+            options={[
+              { value: 'compact', label: 'Compact' },
+              { value: 'normal', label: 'Standard' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(val) => patchDesign({ bookingSize: val })}
+          />
           <TextField
             label="Submit Button Text"
             value={blueprint.customCopy?.submitButtonText || ''}
@@ -2147,6 +2216,32 @@ export function SectionSettingsPanel({
 
       {/* Section-Specific Controls */}
       {bodyContent}
+
+      {/* Custom Section Scale Control (applies directly to this custom block: Countdown, Before/After, Split, Cards, etc.) */}
+      {section.sectionKey === 'custom' && (section.customSectionId || section.domId) ? (() => {
+        const secId = section.customSectionId || section.domId || '';
+        const customSec = findCustomSectionMutable(blueprint, secId, activePageSlug);
+        if (!customSec) return null;
+        return (
+          <SettingGroup title="Block Size / Scale">
+            <SegmentedChoice
+              label="This Section's Size"
+              columns={3}
+              value={customSec.size || 'normal'}
+              options={[
+                { value: 'compact', label: 'Compact' },
+                { value: 'normal', label: 'Standard' },
+                { value: 'large', label: 'Large' },
+              ]}
+              onChange={(val) =>
+                patchCustomSection(customSec.id, (s) => {
+                  s.size = val;
+                })
+              }
+            />
+          </SettingGroup>
+        );
+      })() : null}
 
       {/* Shared Section Rhythm & Flow Controls */}
       {isBodySection ? (

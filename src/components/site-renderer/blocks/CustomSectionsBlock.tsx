@@ -1009,6 +1009,7 @@ export function CustomSectionList({
             data-cuzmify-layout={sec.layout}
             data-cuzmify-section-id={sec.id}
             data-cuzmify-page-slug={ctx.activePageSlug || undefined}
+            data-cz-size={sec.size || undefined}
             style={{
               padding: isFullBleedBespoke ? 0 : isSlimRibbon ? '10px 0' : '48px 0',
               borderTop: isFullBleedBespoke ? undefined : `1px solid ${tokens.borderVar}`,

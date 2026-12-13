@@ -220,12 +220,18 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   sectionTransition?: 'flat' | 'curve' | 'wave' | 'diagonal' | 'glow_blend';
   galleryLayout?: 'grid' | 'list' | 'bento' | 'staggered' | 'filmstrip';
   galleryAspect?: 'auto' | '3/4' | '1/1' | '4/3' | '16/9';
+  gallerySize?: 'compact' | 'normal' | 'large';
   servicesLimit?: number;
+  servicesSize?: 'compact' | 'normal' | 'large';
   productsLayout?: 'grid' | 'list';
   productsLimit?: number;
   productsColumns?: number;
+  productsSize?: 'compact' | 'normal' | 'large';
   testimonialsLimit?: number;
+  testimonialsSize?: 'compact' | 'normal' | 'large';
   faqLimit?: number;
+  faqSize?: 'compact' | 'normal' | 'large';
+  bookingSize?: 'compact' | 'normal' | 'large';
   cardStyle?: 'solid' | 'glass' | 'elevated' | 'editorial';
   motionPreset?: 'none' | 'subtle' | 'editorial' | 'cinematic';
   customCss?: string;
@@ -287,6 +293,7 @@ export interface BlueprintCustomSection {
   html?: string;
   css?: string;
   fullBleed?: boolean;
+  size?: 'compact' | 'normal' | 'large';
 }
 
 export interface BlueprintBespokeHero {

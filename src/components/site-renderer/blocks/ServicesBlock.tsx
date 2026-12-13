@@ -53,6 +53,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     <section
       id="services"
       data-cuzmify-type="services"
+      data-cz-size={overrides?.servicesSize || undefined}
       style={{ padding: '64px 0', borderTop: `1px solid ${tokens.borderVar}` }}
     >
       <div className={tokens.containerClass}>

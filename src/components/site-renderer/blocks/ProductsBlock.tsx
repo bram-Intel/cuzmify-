@@ -23,6 +23,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     <section
       id="products"
       data-cuzmify-type="products"
+      data-cz-size={overrides?.productsSize || undefined}
       style={{ padding: '56px 0', borderTop: `1px solid ${tokens.borderVar}` }}
     >
       <div className={tokens.containerClass}>

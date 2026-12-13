@@ -903,11 +903,17 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
         galleryLayout: 'list',
         galleryLimit: 2,
         galleryAspect: '16/9',
+        gallerySize: 'compact',
         servicesLimit: 2,
+        servicesSize: 'compact',
         productsLayout: 'list',
         productsLimit: 1,
+        productsSize: 'compact',
         testimonialsLimit: 2,
+        testimonialsSize: 'compact',
         faqLimit: 1,
+        faqSize: 'compact',
+        bookingSize: 'compact',
       },
     };
 
@@ -915,9 +921,12 @@ describe('Phase 2 Canonical React Site Renderer (Slice 1)', () => {
       <BlueprintSiteRenderer blueprint={bp} templateId="noir-showcase" enableTelemetry={false} />
     );
 
-    // Gallery list layout + limit of 2 (m1, m2 shown; m3, m4 omitted)
+    // Gallery list layout + limit of 2 + compact size scale
     expect(html).toContain('cz-gallery--list');
     expect(html).toContain('data-cuzmify-gallery-layout="list"');
+    expect(html).toContain('data-cuzmify-type="gallery" data-cz-size="compact"');
+    expect(html).toContain('data-cuzmify-type="services" data-cz-size="compact"');
+    expect(html).toContain('data-cuzmify-type="booking" data-cz-size="compact"');
     expect(html).toContain('Frame 1');
     expect(html).toContain('Frame 2');
     expect(html).not.toContain('Frame 3');

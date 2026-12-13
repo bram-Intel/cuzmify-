@@ -68,6 +68,7 @@ export function BookingBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     <section
       id="booking"
       data-cuzmify-type="booking"
+      data-cz-size={overrides?.bookingSize || undefined}
       style={{
         padding: templateId === 'modern-studio' ? '40px 0 64px' : '64px 0',
         borderTop: `1px solid ${tokens.borderVar}`,

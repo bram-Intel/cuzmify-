@@ -40,6 +40,7 @@ export function PortfolioBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     <section
       id="portfolio"
       data-cuzmify-type="gallery"
+      data-cz-size={overrides?.gallerySize || undefined}
       style={{
         padding: '56px 0',
         borderTop: templateId === 'noir-showcase' ? undefined : `1px solid ${tokens.borderVar}`,

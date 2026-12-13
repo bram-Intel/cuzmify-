@@ -384,6 +384,36 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
           type: 'number',
           description: 'Maximum number of FAQs displayed (1-15).',
         },
+        gallerySize: {
+          type: 'string',
+          description: 'Portfolio gallery card & section scale: "compact" (smaller thumbnails), "normal", or "large".',
+          enum: ['compact', 'normal', 'large'],
+        },
+        servicesSize: {
+          type: 'string',
+          description: 'Services cards/rows scale: "compact" (tighter), "normal", or "large".',
+          enum: ['compact', 'normal', 'large'],
+        },
+        productsSize: {
+          type: 'string',
+          description: 'Products cards scale: "compact", "normal", or "large".',
+          enum: ['compact', 'normal', 'large'],
+        },
+        testimonialsSize: {
+          type: 'string',
+          description: 'Testimonials cards scale: "compact", "normal", or "large".',
+          enum: ['compact', 'normal', 'large'],
+        },
+        faqSize: {
+          type: 'string',
+          description: 'FAQ accordion scale: "compact", "normal", or "large".',
+          enum: ['compact', 'normal', 'large'],
+        },
+        bookingSize: {
+          type: 'string',
+          description: 'Booking form shell scale: "compact", "normal", or "large".',
+          enum: ['compact', 'normal', 'large'],
+        },
         cardStyle: {
           type: 'string',
           description:
@@ -1661,6 +1691,20 @@ export function executeBlueprintMcpTool(
         const limit = Math.min(15, Math.max(1, Math.round(args.faqLimit)));
         nextDesign.faqLimit = limit;
         changed.push(`faqLimit=${limit}`);
+      }
+      for (const sizeKey of [
+        'gallerySize',
+        'servicesSize',
+        'productsSize',
+        'testimonialsSize',
+        'faqSize',
+        'bookingSize',
+      ] as const) {
+        const sv = args[sizeKey];
+        if (sv === 'compact' || sv === 'normal' || sv === 'large') {
+          nextDesign[sizeKey] = sv;
+          changed.push(`${sizeKey}=${sv}`);
+        }
       }
       if (
         args.cardStyle === 'solid' ||

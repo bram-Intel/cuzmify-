@@ -19,6 +19,7 @@ export function FaqBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     <section
       id="faq"
       data-cuzmify-type="faq"
+      data-cz-size={overrides?.faqSize || undefined}
       style={{ padding: '52px 0', borderTop: `1px solid ${tokens.borderVar}` }}
     >
       <div style={{ maxWidth: 820, margin: '0 auto', padding: '0 20px', boxSizing: 'border-box' }}>

@@ -765,6 +765,143 @@ export const ENGINE_PRIMITIVES_CSS = `
     min-width: 0;
   }
 
+  /* ── Per-Section Size / Density Scale (compact | normal | large) ──────── */
+  section[data-cz-size="compact"] {
+    padding-top: 34px !important;
+    padding-bottom: 34px !important;
+  }
+  section[data-cz-size="large"] {
+    padding-top: 84px !important;
+    padding-bottom: 84px !important;
+  }
+
+  /* Gallery / Portfolio size scale */
+  section[data-cuzmify-type="gallery"][data-cz-size="compact"] .gallery-grid {
+    max-width: 820px;
+    margin-left: auto;
+    margin-right: auto;
+    gap: 10px !important;
+  }
+  section[data-cuzmify-type="gallery"][data-cz-size="compact"] .cz-gallery-tile {
+    max-height: 220px;
+    border-radius: 14px;
+  }
+  section[data-cuzmify-type="gallery"][data-cz-size="compact"] .cz-gallery--filmstrip .cz-gallery-tile {
+    flex: 0 0 min(56cqw, 220px);
+  }
+  section[data-cuzmify-type="gallery"][data-cz-size="compact"] .cz-gallery--list .cz-gallery-tile {
+    max-height: none;
+  }
+  @container cz-site (min-width: 640px) {
+    section[data-cuzmify-type="gallery"][data-cz-size="compact"] .cz-gallery--list .cz-gallery-tile {
+      grid-template-columns: minmax(140px, 210px) 1fr;
+    }
+  }
+  section[data-cuzmify-type="gallery"][data-cz-size="large"] .gallery-grid {
+    gap: 24px !important;
+  }
+  section[data-cuzmify-type="gallery"][data-cz-size="large"] .cz-gallery--filmstrip .cz-gallery-tile {
+    flex: 0 0 min(86cqw, 440px);
+  }
+
+  /* Services size scale */
+  section[data-cuzmify-type="services"][data-cz-size="compact"] .services-grid {
+    gap: 10px !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-service-row {
+    padding: 13px 0 !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-service-card {
+    padding: 14px 16px !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] h3[data-cuzmify-field="service-name"] {
+    font-size: 1rem !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] img[data-cuzmify-img-role="service"],
+  section[data-cuzmify-type="services"][data-cz-size="compact"] video[data-cuzmify-img-role="service"] {
+    max-height: 150px !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="large"] .cz-service-row {
+    padding: 32px 0 !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="large"] .cz-service-card {
+    padding: 28px !important;
+  }
+
+  /* Products size scale */
+  section[data-cuzmify-type="products"][data-cz-size="compact"] .cz-products-grid {
+    gap: 12px !important;
+  }
+  section[data-cuzmify-type="products"][data-cz-size="compact"] [data-cuzmify-target-id] {
+    padding: 12px !important;
+    border-radius: 14px !important;
+  }
+  section[data-cuzmify-type="products"][data-cz-size="compact"] img[data-cuzmify-img-role="product"] {
+    max-height: 145px !important;
+  }
+  section[data-cuzmify-type="products"][data-cz-size="large"] [data-cuzmify-target-id] {
+    padding: 24px !important;
+  }
+
+  /* Testimonials size scale */
+  section[data-cuzmify-type="testimonials"][data-cz-size="compact"] .cz-testimonial-card {
+    padding: 14px 16px !important;
+    gap: 8px !important;
+  }
+  section[data-cuzmify-type="testimonials"][data-cz-size="compact"] .cz-testimonial-card p {
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+  }
+  section[data-cuzmify-type="testimonials"][data-cz-size="large"] .cz-testimonial-card {
+    padding: 28px !important;
+  }
+  section[data-cuzmify-type="testimonials"][data-cz-size="large"] .cz-testimonial-card p {
+    font-size: 16px !important;
+  }
+
+  /* FAQ size scale */
+  section[data-cuzmify-type="faq"][data-cz-size="compact"] .cz-faq-item {
+    padding: 11px 15px !important;
+  }
+  section[data-cuzmify-type="faq"][data-cz-size="compact"] .cz-faq-summary {
+    font-size: 13.5px !important;
+  }
+  section[data-cuzmify-type="faq"][data-cz-size="large"] .cz-faq-item {
+    padding: 20px 24px !important;
+  }
+
+  /* Booking form size scale */
+  section[data-cuzmify-type="booking"][data-cz-size="compact"] > div {
+    max-width: 500px !important;
+  }
+  section[data-cuzmify-type="booking"][data-cz-size="compact"] .cz-booking-shell {
+    padding: 20px 18px !important;
+  }
+  section[data-cuzmify-type="booking"][data-cz-size="large"] > div {
+    max-width: 760px !important;
+  }
+  section[data-cuzmify-type="booking"][data-cz-size="large"] .cz-booking-shell {
+    padding: 36px 32px !important;
+  }
+
+  /* Custom sections size scale (Before/After, Countdown, Split, Cards, Stats, Tabs, Embed) */
+  section[data-cuzmify-type="custom-section"][data-cz-size="compact"] > div {
+    max-width: 760px !important;
+  }
+  section[data-cuzmify-type="custom-section"][data-cz-size="compact"] [data-cz-compare] {
+    max-height: 340px !important;
+  }
+  section[data-cuzmify-type="custom-section"][data-cz-size="compact"] .cz-countdown-unit {
+    min-width: 50px !important;
+    padding: 7px 9px !important;
+  }
+  section[data-cuzmify-type="custom-section"][data-cz-size="compact"] .cz-countdown-val {
+    font-size: 18px !important;
+  }
+  section[data-cuzmify-type="custom-section"][data-cz-size="large"] [data-cz-compare] {
+    max-height: 620px !important;
+  }
+
   /* ── Sculptural Card Styles (glass / elevated / editorial) ────────────── */
   [data-cz-card-style="glass"] .cz-service-card,
   [data-cz-card-style="glass"] .cz-testimonial-card,
