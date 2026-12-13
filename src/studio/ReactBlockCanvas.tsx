@@ -162,11 +162,13 @@ function matchCanonicalSection(
 function measureRelativeRect(el: HTMLElement, container: HTMLElement): OverlayRect {
   const elRect = el.getBoundingClientRect();
   const cRect = container.getBoundingClientRect();
+  const scaleX = container.offsetWidth > 0 ? cRect.width / container.offsetWidth : 1;
+  const scaleY = container.offsetHeight > 0 ? cRect.height / container.offsetHeight : 1;
   return {
-    top: elRect.top - cRect.top,
-    left: elRect.left - cRect.left,
-    width: elRect.width,
-    height: elRect.height,
+    top: (elRect.top - cRect.top) / (scaleY || 1),
+    left: (elRect.left - cRect.left) / (scaleX || 1),
+    width: elRect.width / (scaleX || 1),
+    height: elRect.height / (scaleY || 1),
   };
 }
 
@@ -240,6 +242,35 @@ export function ReactBlockCanvas() {
   const [activePageSlug, setActivePageSlug] = useState<string | null>(null);
   const [addingPage, setAddingPage] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState('');
+  const [zoomMode, setZoomMode] = useState<'fit' | 'actual'>('fit');
+  const [availWidth, setAvailWidth] = useState<number>(0);
+  const [stageNaturalHeight, setStageNaturalHeight] = useState<number>(0);
+
+  // Auto-reset to Fit view when switching Desktop / Tablet / Mobile so every view opens cleanly framed
+  useEffect(() => {
+    setZoomMode('fit');
+  }, [breakpoint]);
+
+  // Measure available center pane width & stage natural height for Framer-style Auto-Fit scaling
+  useEffect(() => {
+    const scroller = scrollWrapRef.current;
+    if (!scroller || typeof ResizeObserver === 'undefined') return;
+    const syncAvail = () => setAvailWidth(scroller.clientWidth);
+    syncAvail();
+    const ro = new ResizeObserver(syncAvail);
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, [blueprint]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === 'undefined') return;
+    const syncHeight = () => setStageNaturalHeight(stage.scrollHeight || stage.offsetHeight);
+    syncHeight();
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [blueprint, breakpoint, activePageSlug]);
 
   const subPages = blueprint?.pages || [];
 
@@ -510,13 +541,12 @@ export function ReactBlockCanvas() {
     (targetEl: HTMLElement, textTarget: MobileTextTarget) => {
       if (!blueprint || !service || !stageRef.current) return;
       const rect = measureRelativeRect(targetEl, stageRef.current);
-      const stageRect = stageRef.current.getBoundingClientRect();
       const initialVal = textTarget.value || (targetEl.innerText || targetEl.textContent || '').trim();
       setActiveInlineEdit({
         target: textTarget,
         rect,
-        stageWidth: stageRect.width || 960,
-        stageHeight: stageRect.height || 800,
+        stageWidth: stageRef.current.offsetWidth || 960,
+        stageHeight: stageRef.current.offsetHeight || 800,
         original: initialVal,
         draft: initialVal,
       });
@@ -736,15 +766,33 @@ export function ReactBlockCanvas() {
       ? reorderableSections.findIndex((s) => s.key === activeToolbarSection.key)
       : -1;
 
-  const viewportWidthClass =
+  const targetViewportWidth =
+    breakpoint === 'mobile' ? 390 : breakpoint === 'tablet' ? 820 : 1280;
+
+  // On wide monitors (>= 1280px center pane), desktop fills edge-to-edge at 100% cleanly;
+  // on laptops with both panels open, Fit mode smoothly scales the full 1280px/820px page into view with zero horizontal scrollbar.
+  const effectiveStageWidth =
+    breakpoint === 'desktop' && availWidth >= targetViewportWidth ? availWidth : targetViewportWidth;
+
+  const canvasScale =
+    zoomMode === 'fit' && availWidth > 0 && availWidth < effectiveStageWidth
+      ? Math.max(0.35, Math.min(1, (availWidth - 20) / effectiveStageWidth))
+      : 1;
+  const invScale = canvasScale < 1 ? 1 / canvasScale : 1;
+  const zoomPercent = Math.round(canvasScale * 100);
+  const canToggleZoom = availWidth > 0 && availWidth < effectiveStageWidth;
+
+  const viewportFrameClass =
     breakpoint === 'mobile'
-      ? 'w-[390px] min-w-[390px] mx-auto shadow-[0_12px_40px_rgba(15,23,42,0.16)] rounded-b-2xl border-x border-slate-200'
+      ? 'shadow-[0_12px_40px_rgba(15,23,42,0.16)] rounded-b-2xl border-x border-slate-200'
       : breakpoint === 'tablet'
-        ? 'w-[820px] min-w-[820px] mx-auto shadow-[0_12px_40px_rgba(15,23,42,0.12)] rounded-b-2xl border-x border-slate-200'
-        : 'w-full min-w-[1280px] shadow-[0_12px_40px_rgba(15,23,42,0.08)]';
+        ? 'shadow-[0_12px_40px_rgba(15,23,42,0.12)] rounded-b-2xl border-x border-slate-200'
+        : canvasScale < 1
+          ? 'shadow-[0_14px_42px_rgba(15,23,42,0.14)] rounded-xl border border-slate-200/90'
+          : 'shadow-[0_12px_40px_rgba(15,23,42,0.08)]';
 
   const viewportLabel =
-    breakpoint === 'mobile' ? 'Mobile · 390px' : breakpoint === 'tablet' ? 'Tablet · 820px' : 'Desktop · 1280px';
+    breakpoint === 'mobile' ? 'Mobile' : breakpoint === 'tablet' ? 'Tablet' : 'Desktop';
 
   const vaultImages = (blueprint?.mediaVault || []).filter((m) => {
     const src = getAssetRenderSource(m) || m.url;
@@ -815,9 +863,28 @@ export function ReactBlockCanvas() {
         </div>
 
         <div className="shrink-0 flex items-center gap-2">
-          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500">
-            {viewportLabel}
-          </span>
+          {canToggleZoom ? (
+            <button
+              type="button"
+              onClick={() => setZoomMode((m) => (m === 'fit' ? 'actual' : 'fit'))}
+              title={
+                zoomMode === 'fit'
+                  ? `Showing full ${viewportLabel} page scaled to fit (${zoomPercent}%). Click for 100% actual size.`
+                  : `Showing 100% actual size. Click to fit full ${viewportLabel} page in view.`
+              }
+              className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold cursor-pointer transition-colors ${
+                zoomMode === 'fit'
+                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-600'
+                  : 'bg-[#0D5771]/10 hover:bg-[#0D5771]/15 border-[#0D5771]/30 text-[#0D5771]'
+              }`}
+            >
+              <span>{zoomMode === 'fit' ? `Fit · ${zoomPercent}%` : '100%'}</span>
+            </button>
+          ) : (
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-500">
+              {viewportLabel} · 100%
+            </span>
+          )}
           {!isPreviewMode && (
             <div>
               {addingPage ? (
@@ -862,21 +929,38 @@ export function ReactBlockCanvas() {
         </div>
       </div>
 
-      {/* Scrollable True-Width Viewport Stage (horizontal scroll preserves exact live Desktop 1280px & Tablet 820px layouts) */}
+      {/* Scrollable Auto-Fit Viewport Stage (shrinks true 1280px Desktop / 820px Tablet cleanly into view like Framer, or 100% with horizontal scroll) */}
       <div
         ref={scrollWrapRef}
-        className="relative flex-1 w-full min-h-0 overflow-y-auto overflow-x-auto bg-[#E2E8F0]/55"
+        className={`relative flex-1 w-full min-h-0 overflow-y-auto bg-[#E2E8F0]/55 ${
+          zoomMode === 'actual' ? 'overflow-x-auto' : 'overflow-x-hidden'
+        }`}
       >
-        {/* Responsive Viewport Frame (transform traps any fixed-position injected elements inside canvas) */}
-      <div
-        ref={stageRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        onClick={handleCanvasClick}
-        onDoubleClick={handleCanvasDoubleClick}
-        style={{ transform: 'translateZ(0)', contain: 'layout' }}
-        className={`relative min-h-full transition-[width] duration-200 bg-white overflow-x-clip ${!isPreviewMode ? 'cz-desktop-editable-stage' : ''} ${viewportWidthClass}`}
-      >
+        <div
+          style={{
+            width: Math.round(effectiveStageWidth * canvasScale),
+            minHeight: stageNaturalHeight > 0 ? Math.ceil(stageNaturalHeight * canvasScale) : '100%',
+            margin: '0 auto',
+            paddingTop: canvasScale < 1 ? 10 : 0,
+            paddingBottom: canvasScale < 1 ? 24 : 0,
+            boxSizing: 'content-box',
+          }}
+        >
+        {/* Responsive Viewport Frame (transform traps fixed elements & scales live layout without distorting container queries) */}
+        <div
+          ref={stageRef}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+          onClick={handleCanvasClick}
+          onDoubleClick={handleCanvasDoubleClick}
+          style={{
+            width: effectiveStageWidth,
+            transform: canvasScale < 1 ? `scale(${canvasScale})` : 'translateZ(0)',
+            transformOrigin: 'top left',
+            contain: 'layout',
+          }}
+          className={`relative min-h-full bg-white overflow-x-clip ${!isPreviewMode ? 'cz-desktop-editable-stage' : ''} ${viewportFrameClass}`}
+        >
         {!isPreviewMode && (
           <style>{`
             .cz-desktop-editable-stage [data-cuzmify-field],
@@ -959,7 +1043,13 @@ export function ReactBlockCanvas() {
                   e.preventDefault();
                   commitInlineTextEdit(activeInlineEdit);
                 }}
-                style={{ top: popTop, left: clampedLeft, width: popWidth }}
+                style={{
+                  top: popTop,
+                  left: clampedLeft,
+                  width: popWidth,
+                  transform: invScale > 1 ? `scale(${invScale})` : undefined,
+                  transformOrigin: 'top left',
+                }}
                 className="absolute z-50 rounded-2xl bg-white text-slate-900 border border-slate-200/95 shadow-[0_20px_50px_rgba(15,23,42,0.28)] p-3 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1080,8 +1170,14 @@ export function ReactBlockCanvas() {
               height: selectedRect.height,
             }}
           >
-            {/* Top-left section label + inline tip */}
-            <div className="absolute top-2 left-2 flex items-center gap-1.5">
+            {/* Top-left section label + inline tip (counter-scaled so Studio UI stays crisp at Fit zoom) */}
+            <div
+              className="absolute top-2 left-2 flex items-center gap-1.5"
+              style={{
+                transform: invScale > 1 ? `scale(${invScale})` : undefined,
+                transformOrigin: 'top left',
+              }}
+            >
               <span className="px-2 py-0.5 rounded-md bg-[#0D5771] text-white text-[10px] font-bold font-mono shadow-sm">
                 {selectedSection.label}
               </span>
@@ -1090,8 +1186,14 @@ export function ReactBlockCanvas() {
               </span>
             </div>
 
-            {/* Top-right floating action pill */}
-            <div className="pointer-events-auto absolute top-2 right-2 flex items-center gap-0.5 p-1 rounded-xl bg-[#071A24]/95 text-white shadow-xl border border-white/15 backdrop-blur-md">
+            {/* Top-right floating action pill (counter-scaled so buttons stay crisp at Fit zoom) */}
+            <div
+              className="pointer-events-auto absolute top-2 right-2 flex items-center gap-0.5 p-1 rounded-xl bg-[#071A24]/95 text-white shadow-xl border border-white/15 backdrop-blur-md"
+              style={{
+                transform: invScale > 1 ? `scale(${invScale})` : undefined,
+                transformOrigin: 'top right',
+              }}
+            >
               {selectedSection.reorderable && (
                 <>
                   <button
@@ -1166,7 +1268,8 @@ export function ReactBlockCanvas() {
             </div>
           </div>
         )}
-      </div>
+        </div>
+        </div>
       </div>
 
       {/* Floating Click-to-Swap Media Bar (pinned cleanly inside outer canvas so horizontal scroll never hides it) */}
