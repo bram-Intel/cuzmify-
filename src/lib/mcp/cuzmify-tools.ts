@@ -391,8 +391,12 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         servicesSize: {
           type: 'string',
-          description: 'Services cards/rows scale: "compact" (tighter), "normal", or "large".',
+          description: 'Services cards/rows scale: "compact" (smaller cards), "normal", or "large".',
           enum: ['compact', 'normal', 'large'],
+        },
+        hideServiceImages: {
+          type: 'boolean',
+          description: 'Hide photos on service cards/rows for a sleeker compact price list.',
         },
         productsSize: {
           type: 'string',
@@ -1691,6 +1695,10 @@ export function executeBlueprintMcpTool(
         const limit = Math.min(15, Math.max(1, Math.round(args.faqLimit)));
         nextDesign.faqLimit = limit;
         changed.push(`faqLimit=${limit}`);
+      }
+      if (typeof args.hideServiceImages === 'boolean') {
+        nextDesign.hideServiceImages = args.hideServiceImages;
+        changed.push(`hideServiceImages=${args.hideServiceImages}`);
       }
       for (const sizeKey of [
         'gallerySize',

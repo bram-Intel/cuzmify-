@@ -223,6 +223,7 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   gallerySize?: 'compact' | 'normal' | 'large';
   servicesLimit?: number;
   servicesSize?: 'compact' | 'normal' | 'large';
+  hideServiceImages?: boolean;
   productsLayout?: 'grid' | 'list';
   productsLimit?: number;
   productsColumns?: number;

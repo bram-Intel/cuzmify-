@@ -392,6 +392,51 @@ function VaultImagePicker({
   );
 }
 
+function ButtonDestinationField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+}) {
+  const presets = [
+    { label: 'Booking Form', value: '#booking' },
+    { label: 'Services', value: '#services' },
+    { label: 'Gallery', value: '#portfolio' },
+  ];
+  return (
+    <div className="space-y-1.5">
+      <label className="text-[11px] font-bold text-slate-700 block">Where Button Goes</label>
+      <div className="grid grid-cols-3 gap-1">
+        {presets.map((p) => {
+          const active = value === p.value;
+          return (
+            <button
+              key={p.value}
+              type="button"
+              onClick={() => onChange(p.value)}
+              className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors ${
+                active
+                  ? 'bg-[#0D5771] text-white border-[#0D5771]'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
+              }`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Or paste any website / WhatsApp link"
+        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771] focus:bg-white"
+      />
+    </div>
+  );
+}
+
 // ── Main Universal SectionSettingsPanel ─────────────────────────────────────
 
 export interface SectionSettingsPanelProps {
@@ -548,97 +593,97 @@ export function SectionSettingsPanel({
           </SettingGroup>
         ) : (
           <>
-            <SettingGroup title="Hero Layout & Typography">
+            <SettingGroup title="Hero Look & Title">
               <SegmentedChoice
-                label="Layout Architecture"
+                label="Hero Style"
                 columns={2}
                 value={heroLayout}
                 options={[
-                  { value: 'split', label: 'Split' },
+                  { value: 'split', label: 'Side by Side' },
                   { value: 'centered', label: 'Centered' },
-                  { value: 'full_bleed', label: 'Full Bleed' },
-                  { value: 'asymmetric', label: 'Asymmetric' },
+                  { value: 'full_bleed', label: 'Full Photo' },
+                  { value: 'asymmetric', label: 'Highlight' },
                 ]}
                 onChange={(val) => patchDesign({ heroLayout: val })}
               />
               <SegmentedChoice
-                label="Text Alignment"
+                label="Text Position"
                 columns={2}
                 value={overrides.heroTextAlign || (heroLayout === 'centered' ? 'center' : 'left')}
                 options={[
-                  { value: 'left', label: 'Left Align' },
-                  { value: 'center', label: 'Centered' },
+                  { value: 'left', label: 'Left' },
+                  { value: 'center', label: 'Center' },
                 ]}
                 onChange={(val) => patchDesign({ heroTextAlign: val })}
               />
               <SegmentedChoice
-                label="Headline Size"
+                label="Title Size"
                 columns={3}
                 value={overrides.fontScale || 'normal'}
                 options={[
-                  { value: 'compact', label: 'Compact' },
-                  { value: 'normal', label: 'Balanced' },
-                  { value: 'large', label: 'Cinema' },
+                  { value: 'compact', label: 'Small' },
+                  { value: 'normal', label: 'Medium' },
+                  { value: 'large', label: 'Big' },
                 ]}
                 onChange={(val) => patchDesign({ fontScale: val })}
               />
               <SegmentedChoice
-                label="Headline Finish"
+                label="Title Style"
                 columns={2}
                 value={overrides.headlineStyle || 'solid'}
                 options={[
-                  { value: 'solid', label: 'Clean Solid' },
-                  { value: 'gradient', label: 'Gradient Sheen' },
+                  { value: 'solid', label: 'Classic' },
+                  { value: 'gradient', label: 'Color Glow' },
                 ]}
                 onChange={(val) => patchDesign({ headlineStyle: val })}
               />
             </SettingGroup>
 
-            <SettingGroup title="Hero Photo / Reel Frame">
+            <SettingGroup title="Cover Photo / Video">
               <ToggleRow
-                label="Show Hero Media"
-                hint="Display your lead photo or video reel in the hero"
+                label="Show Cover Photo / Video"
+                hint="Turn off for a clean text-only top section"
                 checked={!overrides.hideHeroImage}
                 onChange={(show) => patchDesign({ hideHeroImage: !show })}
               />
               {!overrides.hideHeroImage ? (
                 <>
                   <SegmentedChoice
-                    label="Frame Shape"
+                    label="Corner Shape"
                     columns={4}
                     value={overrides.heroImageShape || 'rounded'}
                     options={[
                       { value: 'arch', label: 'Arch' },
                       { value: 'rounded', label: 'Soft' },
-                      { value: 'card', label: 'Card' },
+                      { value: 'card', label: 'Square' },
                       { value: 'circle', label: 'Circle' },
                     ]}
                     onChange={(val) => patchDesign({ heroImageShape: val })}
                   />
                   <SegmentedChoice
-                    label="Aspect Ratio"
+                    label="Photo Shape"
                     columns={3}
                     value={overrides.heroImageAspect || 'auto'}
                     options={[
                       { value: 'auto', label: 'Auto' },
-                      { value: 'portrait', label: '4:5' },
-                      { value: 'square', label: '1:1' },
-                      { value: 'landscape', label: '4:3' },
-                      { value: 'wide', label: '16:9' },
+                      { value: 'portrait', label: 'Tall' },
+                      { value: 'square', label: 'Square' },
+                      { value: 'landscape', label: 'Wide' },
+                      { value: 'wide', label: 'Cinema' },
                     ]}
                     onChange={(val) => patchDesign({ heroImageAspect: val })}
                   />
                   <NumberStepper
-                    label="Max Media Height"
+                    label="Photo Height"
                     value={overrides.heroImageMaxHeight || 520}
                     min={200}
                     max={680}
                     step={20}
                     unit="px"
                     presets={[
-                      { label: 'Compact', value: 320 },
-                      { label: 'Medium', value: 460 },
-                      { label: 'Tall', value: 600 },
+                      { label: 'Short', value: 300 },
+                      { label: 'Medium', value: 440 },
+                      { label: 'Tall', value: 580 },
                     ]}
                     onChange={(val) => patchDesign({ heroImageMaxHeight: val })}
                   />
@@ -650,7 +695,7 @@ export function SectionSettingsPanel({
                 className="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ImageIcon className="w-3.5 h-3.5 text-[#0D5771]" />
-                <span>Swap Hero Photo / Video Reel</span>
+                <span>Change Cover Photo / Video</span>
               </button>
             </SettingGroup>
           </>
@@ -668,35 +713,35 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="Gallery Display & Layout" badge={`${galleryCount} assets`}>
+        <SettingGroup title="Gallery Look" badge={`${galleryCount} photos`}>
           <SegmentedChoice
-            label="View Style"
+            label="Layout Style"
             columns={3}
             value={currentLayout}
             options={[
               { value: 'grid', label: 'Grid' },
               { value: 'list', label: 'List' },
-              { value: 'bento', label: 'Bento' },
-              { value: 'staggered', label: 'Staggered' },
-              { value: 'filmstrip', label: 'Filmstrip' },
+              { value: 'bento', label: 'Feature Mix' },
+              { value: 'staggered', label: 'Editorial' },
+              { value: 'filmstrip', label: 'Swipe Reel' },
             ]}
             onChange={(val) => patchDesign({ galleryLayout: val })}
           />
 
           <SegmentedChoice
-            label="Gallery Size / Scale"
+            label="Photo Size"
             columns={3}
             value={overrides.gallerySize || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Standard' },
+              { value: 'compact', label: 'Small' },
+              { value: 'normal', label: 'Medium' },
               { value: 'large', label: 'Large' },
             ]}
             onChange={(val) => patchDesign({ gallerySize: val })}
           />
 
           <NumberStepper
-            label="Photos to Show (Limit)"
+            label="How Many Photos to Show"
             value={currentLimit}
             min={1}
             max={24}
@@ -705,7 +750,7 @@ export function SectionSettingsPanel({
               { label: '6', value: 6 },
               { label: '9', value: 9 },
               { label: '12', value: 12 },
-              { label: 'All (24)', value: 24 },
+              { label: 'All', value: 24 },
             ]}
             onChange={(val) => patchDesign({ galleryLimit: val })}
           />
@@ -713,25 +758,25 @@ export function SectionSettingsPanel({
           {currentLayout === 'grid' ? (
             <>
               <SegmentedChoice
-                label="Desktop Columns"
+                label="Photos Per Row (Desktop)"
                 columns={4}
                 value={desktopCols}
                 options={[
-                  { value: 1, label: '1 Col' },
-                  { value: 2, label: '2 Cols' },
-                  { value: 3, label: '3 Cols' },
-                  { value: 4, label: '4 Cols' },
+                  { value: 1, label: '1' },
+                  { value: 2, label: '2' },
+                  { value: 3, label: '3' },
+                  { value: 4, label: '4' },
                 ]}
                 onChange={(val) => patchDesign({ galleryColumns: val })}
               />
               <SegmentedChoice
-                label="Mobile Columns"
+                label="Photos Per Row (Phone)"
                 columns={3}
                 value={mobileCols}
                 options={[
-                  { value: 1, label: '1 Col' },
-                  { value: 2, label: '2 Cols' },
-                  { value: 3, label: '3 Cols' },
+                  { value: 1, label: '1' },
+                  { value: 2, label: '2' },
+                  { value: 3, label: '3' },
                 ]}
                 onChange={(val) => patchMobileDesign({ galleryColumns: val })}
               />
@@ -740,36 +785,36 @@ export function SectionSettingsPanel({
 
           {currentLayout !== 'bento' && currentLayout !== 'list' ? (
             <SegmentedChoice
-              label="Photo Frame Shape"
+              label="Photo Shape"
               columns={3}
               value={overrides.galleryAspect || 'auto'}
               options={[
                 { value: 'auto', label: 'Auto' },
-                { value: '3/4', label: '3:4 Tall' },
-                { value: '1/1', label: '1:1 Sq' },
-                { value: '4/3', label: '4:3 Wide' },
-                { value: '16/9', label: '16:9 Cine' },
+                { value: '3/4', label: 'Tall' },
+                { value: '1/1', label: 'Square' },
+                { value: '4/3', label: 'Classic' },
+                { value: '16/9', label: 'Wide' },
               ]}
               onChange={(val) => patchDesign({ galleryAspect: val })}
             />
           ) : null}
 
           <ToggleRow
-            label="Hover Zoom Effect"
-            hint="Smooth subtle zoom when visitors hover photos"
+            label="Zoom on Hover"
+            hint="Gently zooms photos when visitors point at them"
             checked={Boolean(overrides.imageHoverZoom)}
             onChange={(v) => patchDesign({ imageHoverZoom: v })}
           />
         </SettingGroup>
 
-        <SettingGroup title="Portfolio Media Vault">
+        <SettingGroup title="Your Photos & Videos">
           <button
             type="button"
             onClick={() => setActiveModuleModal('media')}
             className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>Add, Reorder or Delete Photos</span>
+            <span>Add, Reorder, or Delete Photos</span>
           </button>
         </SettingGroup>
       </>
@@ -785,26 +830,26 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="Services Layout & Limits" badge={`${totalServices} active`}>
+        <SettingGroup title="Services Look" badge={`${totalServices} listed`}>
           <SegmentedChoice
-            label="Display Mode"
+            label="Layout Style"
             columns={3}
             value={currentLayout}
             options={[
               { value: 'editorial_list', label: 'Editorial' },
               { value: 'card_grid', label: 'Cards' },
-              { value: 'compact_menu', label: 'Menu List' },
+              { value: 'compact_menu', label: 'Price List' },
             ]}
             onChange={(val) => patchDesign({ servicesLayout: val })}
           />
 
           <SegmentedChoice
-            label="Card & Row Size"
+            label="Card Size"
             columns={3}
             value={overrides.servicesSize || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Standard' },
+              { value: 'compact', label: 'Small' },
+              { value: 'normal', label: 'Medium' },
               { value: 'large', label: 'Large' },
             ]}
             onChange={(val) => patchDesign({ servicesSize: val })}
@@ -812,20 +857,27 @@ export function SectionSettingsPanel({
 
           {currentLayout === 'card_grid' ? (
             <SegmentedChoice
-              label="Desktop Columns"
+              label="Cards Per Row (Desktop)"
               columns={3}
               value={currentCols}
               options={[
-                { value: 1, label: '1 Col' },
-                { value: 2, label: '2 Cols' },
-                { value: 3, label: '3 Cols' },
+                { value: 1, label: '1' },
+                { value: 2, label: '2' },
+                { value: 3, label: '3' },
               ]}
               onChange={(val) => patchDesign({ servicesColumns: val })}
             />
           ) : null}
 
+          <ToggleRow
+            label="Show Service Photos"
+            hint="Turn off for smaller, cleaner price cards"
+            checked={!overrides.hideServiceImages}
+            onChange={(show) => patchDesign({ hideServiceImages: !show })}
+          />
+
           <NumberStepper
-            label="Max Services Shown"
+            label="How Many Services to Show"
             value={currentLimit}
             min={1}
             max={20}
@@ -833,33 +885,33 @@ export function SectionSettingsPanel({
               { label: '3', value: 3 },
               { label: '6', value: 6 },
               { label: '10', value: 10 },
-              { label: 'All (20)', value: 20 },
+              { label: 'All', value: 20 },
             ]}
             onChange={(val) => patchDesign({ servicesLimit: val })}
           />
 
           <SegmentedChoice
-            label="Card Surface Style"
+            label="Card Style"
             columns={2}
             value={overrides.cardStyle || 'solid'}
             options={[
-              { value: 'solid', label: 'Solid' },
-              { value: 'glass', label: 'Frosted Glass' },
-              { value: 'elevated', label: 'Elevated' },
-              { value: 'editorial', label: 'Hairline' },
+              { value: 'solid', label: 'Clean' },
+              { value: 'glass', label: 'Glass' },
+              { value: 'elevated', label: 'Shadow' },
+              { value: 'editorial', label: 'Minimal' },
             ]}
             onChange={(val) => patchDesign({ cardStyle: val })}
           />
         </SettingGroup>
 
-        <SettingGroup title="Service Packages & Pricing">
+        <SettingGroup title="Your Packages & Prices">
           <button
             type="button"
             onClick={() => setActiveModuleModal('services')}
             className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5" />
-            <span>Manage Services &amp; Prices</span>
+            <span>Edit Services &amp; Prices</span>
           </button>
         </SettingGroup>
       </>
@@ -874,25 +926,25 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="Shop Layout & Display" badge={`${totalProducts} items`}>
+        <SettingGroup title="Shop Look" badge={`${totalProducts} items`}>
           <SegmentedChoice
-            label="Layout Mode"
+            label="Layout Style"
             columns={2}
             value={currentLayout}
             options={[
-              { value: 'grid', label: 'Grid Cards' },
-              { value: 'list', label: 'List View' },
+              { value: 'grid', label: 'Cards' },
+              { value: 'list', label: 'List' },
             ]}
             onChange={(val) => patchDesign({ productsLayout: val })}
           />
 
           <SegmentedChoice
-            label="Product Card Size"
+            label="Card Size"
             columns={3}
             value={overrides.productsSize || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Standard' },
+              { value: 'compact', label: 'Small' },
+              { value: 'normal', label: 'Medium' },
               { value: 'large', label: 'Large' },
             ]}
             onChange={(val) => patchDesign({ productsSize: val })}
@@ -900,7 +952,7 @@ export function SectionSettingsPanel({
 
           {currentLayout === 'grid' ? (
             <SegmentedChoice
-              label="Desktop Columns"
+              label="Items Per Row (Desktop)"
               columns={4}
               value={currentCols}
               options={[
@@ -914,7 +966,7 @@ export function SectionSettingsPanel({
           ) : null}
 
           <NumberStepper
-            label="Products to Show"
+            label="How Many Products to Show"
             value={currentLimit}
             min={1}
             max={24}
@@ -922,7 +974,7 @@ export function SectionSettingsPanel({
               { label: '4', value: 4 },
               { label: '8', value: 8 },
               { label: '12', value: 12 },
-              { label: '24', value: 24 },
+              { label: 'All', value: 24 },
             ]}
             onChange={(val) => patchDesign({ productsLimit: val })}
           />
@@ -949,31 +1001,31 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="Reviews Layout & Limit" badge={`${list.length} reviews`}>
+        <SettingGroup title="Reviews Look" badge={`${list.length} reviews`}>
           <SegmentedChoice
-            label="Display Style"
+            label="Layout Style"
             columns={3}
             value={currentLayout}
             options={[
               { value: 'grid', label: 'Grid' },
-              { value: 'carousel', label: 'Carousel' },
-              { value: 'marquee', label: 'Marquee' },
+              { value: 'carousel', label: 'Swipe' },
+              { value: 'marquee', label: 'Auto-Scroll' },
             ]}
             onChange={(val) => patchDesign({ testimonialsLayout: val })}
           />
           <SegmentedChoice
-            label="Review Card Size"
+            label="Card Size"
             columns={3}
             value={overrides.testimonialsSize || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Standard' },
+              { value: 'compact', label: 'Small' },
+              { value: 'normal', label: 'Medium' },
               { value: 'large', label: 'Large' },
             ]}
             onChange={(val) => patchDesign({ testimonialsSize: val })}
           />
           <NumberStepper
-            label="Reviews to Display"
+            label="How Many Reviews to Show"
             value={currentLimit}
             min={1}
             max={12}
@@ -981,7 +1033,7 @@ export function SectionSettingsPanel({
               { label: '3', value: 3 },
               { label: '6', value: 6 },
               { label: '9', value: 9 },
-              { label: '12', value: 12 },
+              { label: 'All', value: 12 },
             ]}
             onChange={(val) => patchDesign({ testimonialsLimit: val })}
           />
@@ -1104,20 +1156,20 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="FAQ Display" badge={`${list.length} items`}>
+        <SettingGroup title="FAQ Look" badge={`${list.length} questions`}>
           <SegmentedChoice
-            label="Accordion Size"
+            label="Card Size"
             columns={3}
             value={overrides.faqSize || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Standard' },
+              { value: 'compact', label: 'Small' },
+              { value: 'normal', label: 'Medium' },
               { value: 'large', label: 'Large' },
             ]}
             onChange={(val) => patchDesign({ faqSize: val })}
           />
           <NumberStepper
-            label="Max FAQs Shown"
+            label="How Many Questions to Show"
             value={currentLimit}
             min={1}
             max={15}
@@ -1125,7 +1177,7 @@ export function SectionSettingsPanel({
               { label: '3', value: 3 },
               { label: '5', value: 5 },
               { label: '10', value: 10 },
-              { label: '15', value: 15 },
+              { label: 'All', value: 15 },
             ]}
             onChange={(val) => patchDesign({ faqLimit: val })}
           />
@@ -1226,26 +1278,26 @@ export function SectionSettingsPanel({
 
     return (
       <>
-        <SettingGroup title="Booking Form Size & Button">
+        <SettingGroup title="Booking Form Look & Button">
           <SegmentedChoice
-            label="Form Card Size"
+            label="Form Size"
             columns={3}
             value={overrides.bookingSize || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Standard' },
+              { value: 'compact', label: 'Small' },
+              { value: 'normal', label: 'Medium' },
               { value: 'large', label: 'Large' },
             ]}
             onChange={(val) => patchDesign({ bookingSize: val })}
           />
           <TextField
-            label="Submit Button Text"
+            label="Button Text"
             value={blueprint.customCopy?.submitButtonText || ''}
-            placeholder="e.g. Send Enquiry on WhatsApp →"
+            placeholder="e.g. Send Booking on WhatsApp →"
             onChange={(val) => patchCopy('submitButtonText', val)}
           />
           <SegmentedChoice
-            label="Button Icon"
+            label="Icon on Button"
             columns={3}
             value={overrides.submitButtonIcon || 'auto'}
             options={[
@@ -1605,11 +1657,11 @@ export function SectionSettingsPanel({
             />
           </SettingGroup>
 
-          <SettingGroup title="Banner Copy & Action Button">
+          <SettingGroup title="Banner Text & Button">
             <TextField
-              label="Eyebrow Tag"
+              label="Small Top Label"
               value={sec.eyebrow || ''}
-              placeholder="LIMITED WINDOW"
+              placeholder="LIMITED TIME"
               onChange={(val) =>
                 patchCustomSection(sec.id, (s) => {
                   s.eyebrow = val;
@@ -1626,7 +1678,7 @@ export function SectionSettingsPanel({
               }
             />
             <TextField
-              label="Subtitle"
+              label="Short Description"
               multiline
               value={sec.subtitle || ''}
               onChange={(val) =>
@@ -1635,28 +1687,24 @@ export function SectionSettingsPanel({
                 })
               }
             />
-            <div className="grid grid-cols-2 gap-2">
-              <TextField
-                label="Button Text"
-                value={sec.ctaText || ''}
-                placeholder="Book Now"
-                onChange={(val) =>
-                  patchCustomSection(sec.id, (s) => {
-                    s.ctaText = val;
-                  })
-                }
-              />
-              <TextField
-                label="Button Link"
-                value={sec.ctaHref || '#booking'}
-                placeholder="#booking"
-                onChange={(val) =>
-                  patchCustomSection(sec.id, (s) => {
-                    s.ctaHref = val;
-                  })
-                }
-              />
-            </div>
+            <TextField
+              label="Button Text"
+              value={sec.ctaText || ''}
+              placeholder="Book Now"
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.ctaText = val;
+                })
+              }
+            />
+            <ButtonDestinationField
+              value={sec.ctaHref || '#booking'}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.ctaHref = val;
+                })
+              }
+            />
           </SettingGroup>
         </>
       );
@@ -1807,28 +1855,24 @@ export function SectionSettingsPanel({
                 })
               }
             />
-            <div className="grid grid-cols-2 gap-2">
-              <TextField
-                label="Button Text"
-                value={sec.ctaText || ''}
-                placeholder="Book Now"
-                onChange={(val) =>
-                  patchCustomSection(sec.id, (s) => {
-                    s.ctaText = val;
-                  })
-                }
-              />
-              <TextField
-                label="Button Link"
-                value={sec.ctaHref || '#booking'}
-                placeholder="#booking"
-                onChange={(val) =>
-                  patchCustomSection(sec.id, (s) => {
-                    s.ctaHref = val;
-                  })
-                }
-              />
-            </div>
+            <TextField
+              label="Button Text"
+              value={sec.ctaText || ''}
+              placeholder="Book Now"
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.ctaText = val;
+                })
+              }
+            />
+            <ButtonDestinationField
+              value={sec.ctaHref || '#booking'}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.ctaHref = val;
+                })
+              }
+            />
           </SettingGroup>
         </>
       );
@@ -1838,11 +1882,11 @@ export function SectionSettingsPanel({
     if (layout === 'media_embed') {
       const validEmbed = Boolean(resolveSafeEmbedIframeUrl(sec.embedUrl || ''));
       return (
-        <SettingGroup title="Video / Map Embed" badge={validEmbed ? 'Valid URL' : 'Needs URL'}>
+        <SettingGroup title="Video or Map" badge={validEmbed ? 'Ready' : 'Paste Link'}>
           <TextField
-            label="Embed URL (YouTube, Vimeo, Google Maps, Spotify)"
+            label="Paste Video or Map Link"
             value={sec.embedUrl || ''}
-            placeholder="https://www.youtube.com/watch?v=..."
+            placeholder="YouTube, Vimeo, Google Maps, or Spotify link"
             onChange={(val) =>
               patchCustomSection(sec.id, (s) => {
                 s.embedUrl = val;
@@ -1855,14 +1899,14 @@ export function SectionSettingsPanel({
             </p>
           ) : null}
           <SegmentedChoice
-            label="Frame Aspect Ratio"
+            label="Frame Shape"
             columns={4}
             value={sec.aspectRatio || '16:9'}
             options={[
-              { value: '16:9', label: '16:9' },
-              { value: '4:3', label: '4:3' },
-              { value: '21:9', label: '21:9' },
-              { value: '1:1', label: '1:1' },
+              { value: '16:9', label: 'Wide' },
+              { value: '4:3', label: 'Classic' },
+              { value: '21:9', label: 'Cinema' },
+              { value: '1:1', label: 'Square' },
             ]}
             onChange={(val) =>
               patchCustomSection(sec.id, (s) => {
@@ -1924,26 +1968,23 @@ export function SectionSettingsPanel({
               })
             }
           />
-          <div className="grid grid-cols-2 gap-2">
-            <TextField
-              label="Button Text"
-              value={sec.ctaText || ''}
-              onChange={(val) =>
-                patchCustomSection(sec.id, (s) => {
-                  s.ctaText = val;
-                })
-              }
-            />
-            <TextField
-              label="Button Link"
-              value={sec.ctaHref || '#booking'}
-              onChange={(val) =>
-                patchCustomSection(sec.id, (s) => {
-                  s.ctaHref = val;
-                })
-              }
-            />
-          </div>
+          <TextField
+            label="Button Text"
+            value={sec.ctaText || ''}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.ctaText = val;
+              })
+            }
+          />
+          <ButtonDestinationField
+            value={sec.ctaHref || '#booking'}
+            onChange={(val) =>
+              patchCustomSection(sec.id, (s) => {
+                s.ctaHref = val;
+              })
+            }
+          />
         </SettingGroup>
       );
     }
@@ -1996,8 +2037,8 @@ export function SectionSettingsPanel({
             }
           />
           <ToggleRow
-            label="Full-Bleed Edge-to-Edge"
-            hint="Stretch this section across the full page width"
+            label="Stretch Full Width"
+            hint="Let this custom block span edge-to-edge"
             checked={Boolean(sec.fullBleed)}
             onChange={(v) =>
               patchCustomSection(sec.id, (s) => {
@@ -2188,8 +2229,8 @@ export function SectionSettingsPanel({
             <h3 className="text-xs font-bold text-[#0F172A] truncate leading-tight">
               {section.label} Settings
             </h3>
-            <p className="text-[10px] text-slate-500 font-mono uppercase truncate leading-tight">
-              {section.badge} · Live Sync
+            <p className="text-[10px] text-slate-500 truncate leading-tight">
+              Changes save automatically
             </p>
           </div>
         </div>
@@ -2223,14 +2264,14 @@ export function SectionSettingsPanel({
         const customSec = findCustomSectionMutable(blueprint, secId, activePageSlug);
         if (!customSec) return null;
         return (
-          <SettingGroup title="Block Size / Scale">
+          <SettingGroup title="Section Size">
             <SegmentedChoice
-              label="This Section's Size"
+              label="Card & Content Size"
               columns={3}
               value={customSec.size || 'normal'}
               options={[
-                { value: 'compact', label: 'Compact' },
-                { value: 'normal', label: 'Standard' },
+                { value: 'compact', label: 'Small' },
+                { value: 'normal', label: 'Medium' },
                 { value: 'large', label: 'Large' },
               ]}
               onChange={(val) =>
@@ -2243,30 +2284,30 @@ export function SectionSettingsPanel({
         );
       })() : null}
 
-      {/* Shared Section Rhythm & Flow Controls */}
+      {/* Shared Section Spacing & Divider Controls */}
       {isBodySection ? (
-        <SettingGroup title="Section Flow & Spacing">
+        <SettingGroup title="Space & Divider Style">
           <SegmentedChoice
-            label="Section Spacing"
+            label="Breathing Room"
             columns={3}
             value={overrides.sectionSpacing || 'normal'}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Normal' },
-              { value: 'airy', label: 'Airy' },
+              { value: 'compact', label: 'Tight' },
+              { value: 'normal', label: 'Balanced' },
+              { value: 'airy', label: 'Spacious' },
             ]}
             onChange={(val) => patchDesign({ sectionSpacing: val })}
           />
           <SegmentedChoice
-            label="Transition Between Sections"
+            label="Section Edge Shape"
             columns={3}
             value={overrides.sectionTransition || 'flat'}
             options={[
-              { value: 'flat', label: 'Flat' },
-              { value: 'curve', label: 'Curve' },
+              { value: 'flat', label: 'Straight' },
+              { value: 'curve', label: 'Curved' },
               { value: 'wave', label: 'Wave' },
-              { value: 'diagonal', label: 'Diagonal' },
-              { value: 'glow_blend', label: 'Glow Blend' },
+              { value: 'diagonal', label: 'Angled' },
+              { value: 'glow_blend', label: 'Soft Glow' },
             ]}
             onChange={(val) => patchDesign({ sectionTransition: val })}
           />
@@ -2281,7 +2322,7 @@ export function SectionSettingsPanel({
           className="w-full py-2 px-3 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         >
           <Trash2 className="w-3.5 h-3.5" />
-          <span>Hide / Remove {section.label}</span>
+          <span>Remove {section.label}</span>
         </button>
       ) : null}
     </div>

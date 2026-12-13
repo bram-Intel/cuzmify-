@@ -48,6 +48,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   const effectiveLayout =
     overrides?.servicesLayout ||
     (templateId === 'editorial-atelier' ? 'editorial_list' : 'card_grid');
+  const hideServiceImages = Boolean(overrides?.hideServiceImages);
 
   return (
     <section
@@ -111,10 +112,12 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                     >
                       {String(idx + 1).padStart(2, '0')}
                     </span>
-                    <ServiceMediaThumb
-                      srv={srv}
-                      style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }}
-                    />
+                    {!hideServiceImages ? (
+                      <ServiceMediaThumb
+                        srv={srv}
+                        style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    ) : null}
                     <div>
                       <h3
                         data-cuzmify-field="service-name"
@@ -190,10 +193,12 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
-                    <ServiceMediaThumb
-                      srv={srv}
-                      style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
-                    />
+                    {!hideServiceImages ? (
+                      <ServiceMediaThumb
+                        srv={srv}
+                        style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
+                      />
+                    ) : null}
                     <div style={{ minWidth: 0 }}>
                       <strong data-cuzmify-field="service-name" style={{ fontSize: 14, display: 'block' }}>
                         {srv.name}
@@ -238,7 +243,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             })}
           </div>
         ) : (
-          <div className={tokens.servicesClass}>
+          <div className={`${tokens.servicesClass} cz-services-cards`}>
             {services.map((srv) => {
               const pText = formatServicePrice(srv, currencySymbol);
               return (
@@ -258,8 +263,11 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   }}
                 >
                   <div>
-                    {srv.imageUrl ? (
-                      <div style={{ marginBottom: 14, borderRadius: 12, overflow: 'hidden', aspectRatio: '16/10' }}>
+                    {!hideServiceImages && srv.imageUrl ? (
+                      <div
+                        className="cz-service-media-wrap"
+                        style={{ marginBottom: 14, borderRadius: 12, overflow: 'hidden', aspectRatio: '16/10' }}
+                      >
                         <ServiceMediaThumb
                           srv={srv}
                           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}

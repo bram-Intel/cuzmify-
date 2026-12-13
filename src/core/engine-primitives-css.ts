@@ -804,22 +804,67 @@ export const ENGINE_PRIMITIVES_CSS = `
     flex: 0 0 min(86cqw, 440px);
   }
 
-  /* Services size scale */
+  /* Services card grid base + size scale */
+  .cz-services-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  @container cz-site (min-width: 640px) {
+    .cz-services-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+  }
+  @container cz-site (min-width: 900px) {
+    section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-services-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   section[data-cuzmify-type="services"][data-cz-size="compact"] .services-grid {
+    gap: 12px !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-services-cards .cz-service-card {
+    max-width: 340px;
+    width: 100%;
+    padding: 13px 14px !important;
+    border-radius: 14px !important;
     gap: 10px !important;
   }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-service-media-wrap {
+    aspect-ratio: auto !important;
+    height: 120px !important;
+    margin-bottom: 10px !important;
+    border-radius: 10px !important;
+  }
   section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-service-row {
-    padding: 13px 0 !important;
+    padding: 12px 0 !important;
   }
   section[data-cuzmify-type="services"][data-cz-size="compact"] .cz-service-card {
-    padding: 14px 16px !important;
+    padding: 12px 14px !important;
   }
   section[data-cuzmify-type="services"][data-cz-size="compact"] h3[data-cuzmify-field="service-name"] {
-    font-size: 1rem !important;
+    font-size: 0.98rem !important;
+    line-height: 1.25 !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] [data-cuzmify-field="service-description"] {
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] [data-cuzmify-field="service-price"] {
+    font-size: 0.95rem !important;
+  }
+  section[data-cuzmify-type="services"][data-cz-size="compact"] [data-cuzmify-field="service-item-cta"] {
+    padding: 6px 12px !important;
+    font-size: 11px !important;
   }
   section[data-cuzmify-type="services"][data-cz-size="compact"] img[data-cuzmify-img-role="service"],
   section[data-cuzmify-type="services"][data-cz-size="compact"] video[data-cuzmify-img-role="service"] {
-    max-height: 150px !important;
+    max-height: 120px !important;
   }
   section[data-cuzmify-type="services"][data-cz-size="large"] .cz-service-row {
     padding: 32px 0 !important;
