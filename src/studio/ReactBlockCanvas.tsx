@@ -1142,62 +1142,76 @@ export function ReactBlockCanvas() {
           );
         })()}
 
-        {/* Hover Outline (non-intrusive pointer-events-none) */}
-        {!isPreviewMode && !activeInlineEdit && hoveredRect && (!selectedRect || hoveredSection?.key !== selectedSection?.key) && (
-          <div
-            data-cuzmify-canvas-chrome="true"
-            className="pointer-events-none absolute z-30 border border-dashed border-[#0D5771]/70 bg-[#0D5771]/[0.02] transition-all duration-100"
-            style={{
-              top: hoveredRect.top,
-              left: hoveredRect.left,
-              width: hoveredRect.width,
-              height: hoveredRect.height,
-            }}
-          >
-            {hoveredSection && (
-              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-[#0D5771] text-white text-[10px] font-bold font-mono shadow-xs">
-                {hoveredSection.label}
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Selected Section Outline + Floating Framer-Style Action Toolbar */}
-        {!isPreviewMode && selectedRect && selectedSection && !activeInlineEdit && (
-          <div
-            data-cuzmify-canvas-chrome="true"
-            className="pointer-events-none absolute z-40 border-2 border-[#0D5771] transition-all duration-100"
-            style={{
-              top: selectedRect.top,
-              left: selectedRect.left,
-              width: selectedRect.width,
-              height: selectedRect.height,
-            }}
-          >
-            {/* Top-left section label + inline tip (counter-scaled so Studio UI stays crisp at Fit zoom) */}
+        {/* Hover Outline (non-intrusive pointer-events-none; badge sits OUTSIDE section bounds) */}
+        {!isPreviewMode && !activeInlineEdit && hoveredRect && (!selectedRect || hoveredSection?.key !== selectedSection?.key) && (() => {
+          const hoverBelow = hoveredRect.top < 32 * invScale;
+          return (
             <div
-              className="absolute top-2 left-2 flex items-center gap-1.5"
+              data-cuzmify-canvas-chrome="true"
+              className="pointer-events-none absolute z-30 border border-dashed border-[#0D5771]/70 bg-[#0D5771]/[0.02] transition-all duration-100"
               style={{
-                transform: invScale > 1 ? `scale(${invScale})` : undefined,
-                transformOrigin: 'top left',
+                top: hoveredRect.top,
+                left: hoveredRect.left,
+                width: hoveredRect.width,
+                height: hoveredRect.height,
               }}
             >
-              <span className="px-2 py-0.5 rounded-md bg-[#0D5771] text-white text-[10px] font-bold font-mono shadow-sm">
-                {selectedSection.label}
-              </span>
-              <span className="hidden xl:inline-block px-2 py-0.5 rounded-md bg-[#071A24]/85 text-white/90 text-[10px] font-medium backdrop-blur-sm">
-                Double-click text to edit
-              </span>
+              {hoveredSection && (
+                <span
+                  className="absolute left-0 px-2 py-0.5 rounded-md bg-[#0D5771] text-white text-[10px] font-bold font-mono shadow-xs whitespace-nowrap"
+                  style={{
+                    ...(hoverBelow ? { top: 'calc(100% + 4px)' } : { bottom: 'calc(100% + 4px)' }),
+                    transform: invScale > 1 ? `scale(${invScale})` : undefined,
+                    transformOrigin: hoverBelow ? 'top left' : 'bottom left',
+                  }}
+                >
+                  {hoveredSection.label}
+                </span>
+              )}
             </div>
+          );
+        })()}
 
-            {/* Top-right floating action pill (counter-scaled so buttons stay crisp at Fit zoom) */}
+        {/* Selected Section Outline + Floating Action Toolbar (always anchored OUTSIDE the section so it never covers inner elements) */}
+        {!isPreviewMode && selectedRect && selectedSection && !activeInlineEdit && (() => {
+          const placeBelow = selectedRect.top < 48 * invScale;
+          return (
             <div
-              className="pointer-events-auto absolute top-2 right-2 flex items-center gap-0.5 p-1 rounded-xl bg-[#071A24]/95 text-white shadow-xl border border-white/15 backdrop-blur-md"
+              data-cuzmify-canvas-chrome="true"
+              className="pointer-events-none absolute z-40 border-2 border-[#0D5771] transition-all duration-100"
               style={{
-                transform: invScale > 1 ? `scale(${invScale})` : undefined,
-                transformOrigin: 'top right',
+                top: selectedRect.top,
+                left: selectedRect.left,
+                width: selectedRect.width,
+                height: selectedRect.height,
               }}
             >
+              {/* Outer left section label + inline tip */}
+              <div
+                className="absolute left-0 flex items-center gap-1.5"
+                style={{
+                  ...(placeBelow ? { top: 'calc(100% + 6px)' } : { bottom: 'calc(100% + 6px)' }),
+                  transform: invScale > 1 ? `scale(${invScale})` : undefined,
+                  transformOrigin: placeBelow ? 'top left' : 'bottom left',
+                }}
+              >
+                <span className="px-2 py-0.5 rounded-md bg-[#0D5771] text-white text-[10px] font-bold font-mono shadow-sm whitespace-nowrap">
+                  {selectedSection.label}
+                </span>
+                <span className="hidden xl:inline-block px-2 py-0.5 rounded-md bg-[#071A24]/85 text-white/90 text-[10px] font-medium backdrop-blur-sm whitespace-nowrap">
+                  Double-click text to edit
+                </span>
+              </div>
+
+              {/* Outer right floating action pill */}
+              <div
+                className="pointer-events-auto absolute right-0 flex items-center gap-0.5 p-1 rounded-xl bg-[#071A24]/95 text-white shadow-xl border border-white/15 backdrop-blur-md"
+                style={{
+                  ...(placeBelow ? { top: 'calc(100% + 6px)' } : { bottom: 'calc(100% + 6px)' }),
+                  transform: invScale > 1 ? `scale(${invScale})` : undefined,
+                  transformOrigin: placeBelow ? 'top right' : 'bottom right',
+                }}
+              >
               {selectedSection.reorderable && (
                 <>
                   <button
@@ -1269,9 +1283,10 @@ export function ReactBlockCanvas() {
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
         </div>
         </div>
       </div>
