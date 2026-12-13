@@ -1011,15 +1011,19 @@ export function ReactBlockCanvas() {
 
         {/* Anchored Inline Text Editor Overlay (real native input/textarea — 100% highlight, copy/paste & dark-theme safe) */}
         {!isPreviewMode && activeInlineEdit && (() => {
-          const popWidth = Math.min(420, Math.max(260, activeInlineEdit.stageWidth - 24));
+          const popWidth = Math.min(400, Math.max(260, Math.floor((activeInlineEdit.stageWidth - 28) / invScale)));
+          const effectivePopWidth = popWidth * invScale;
+          const effectivePopHeight = (activeInlineEdit.target.multiline ? 176 : 132) * invScale;
           const clampedLeft = Math.max(
-            12,
-            Math.min(activeInlineEdit.rect.left, activeInlineEdit.stageWidth - popWidth - 12)
+            14,
+            Math.min(activeInlineEdit.rect.left, activeInlineEdit.stageWidth - effectivePopWidth - 14)
           );
-          const belowTop = activeInlineEdit.rect.top + activeInlineEdit.rect.height + 10;
-          const placeAbove = belowTop + 170 > activeInlineEdit.stageHeight && activeInlineEdit.rect.top > 180;
+          const belowTop = activeInlineEdit.rect.top + activeInlineEdit.rect.height + 10 * invScale;
+          const placeAbove =
+            belowTop + effectivePopHeight > activeInlineEdit.stageHeight &&
+            activeInlineEdit.rect.top > effectivePopHeight + 16;
           const popTop = placeAbove
-            ? Math.max(12, activeInlineEdit.rect.top - (activeInlineEdit.target.multiline ? 168 : 124))
+            ? Math.max(12, activeInlineEdit.rect.top - effectivePopHeight - 10 * invScale)
             : belowTop;
 
           return (
