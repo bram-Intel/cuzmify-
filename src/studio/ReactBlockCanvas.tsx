@@ -265,12 +265,12 @@ export function ReactBlockCanvas() {
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === 'undefined') return;
-    const syncHeight = () => setStageNaturalHeight(stage.scrollHeight || stage.offsetHeight);
+    const syncHeight = () => setStageNaturalHeight(stage.offsetHeight || stage.scrollHeight);
     syncHeight();
     const ro = new ResizeObserver(syncHeight);
     ro.observe(stage);
     return () => ro.disconnect();
-  }, [blueprint, breakpoint, activePageSlug]);
+  }, [blueprint, breakpoint, activePageSlug, zoomMode]);
 
   const subPages = blueprint?.pages || [];
 
@@ -938,15 +938,14 @@ export function ReactBlockCanvas() {
       >
         <div
           style={{
+            position: 'relative',
             width: Math.round(effectiveStageWidth * canvasScale),
-            minHeight: stageNaturalHeight > 0 ? Math.ceil(stageNaturalHeight * canvasScale) : '100%',
-            margin: '0 auto',
-            paddingTop: canvasScale < 1 ? 10 : 0,
-            paddingBottom: canvasScale < 1 ? 24 : 0,
-            boxSizing: 'content-box',
+            height: canvasScale < 1 && stageNaturalHeight > 0 ? Math.ceil(stageNaturalHeight * canvasScale) : undefined,
+            minHeight: canvasScale < 1 ? undefined : '100%',
+            margin: canvasScale < 1 ? '10px auto 16px' : '0 auto',
           }}
         >
-        {/* Responsive Viewport Frame (transform traps fixed elements & scales live layout without distorting container queries) */}
+        {/* Responsive Viewport Frame (absolute inside exact-height sizer when scaled so unscaled height leaves zero dead space under footer) */}
         <div
           ref={stageRef}
           onMouseMove={handleMouseMove}
@@ -954,12 +953,15 @@ export function ReactBlockCanvas() {
           onClick={handleCanvasClick}
           onDoubleClick={handleCanvasDoubleClick}
           style={{
+            position: canvasScale < 1 ? 'absolute' : 'relative',
+            top: canvasScale < 1 ? 0 : undefined,
+            left: canvasScale < 1 ? 0 : undefined,
             width: effectiveStageWidth,
             transform: canvasScale < 1 ? `scale(${canvasScale})` : 'translateZ(0)',
             transformOrigin: 'top left',
             contain: 'layout',
           }}
-          className={`relative min-h-full bg-white overflow-x-clip ${!isPreviewMode ? 'cz-desktop-editable-stage' : ''} ${viewportFrameClass}`}
+          className={`${canvasScale < 1 ? '' : 'min-h-full '}bg-white overflow-x-clip ${!isPreviewMode ? 'cz-desktop-editable-stage' : ''} ${viewportFrameClass}`}
         >
         {!isPreviewMode && (
           <style>{`
