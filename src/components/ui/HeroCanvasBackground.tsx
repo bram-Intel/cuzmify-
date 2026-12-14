@@ -8,10 +8,16 @@ export const HeroCanvasBackground: React.FC = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let animationFrameId = 0;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
@@ -23,9 +29,10 @@ export const HeroCanvasBackground: React.FC = () => {
 
     window.addEventListener('resize', handleResize);
 
-    // Particle nodes for subtle floating mesh
+    // Particle nodes for subtle floating mesh (lighter on mobile to preserve main-thread budget)
     const particles: Array<{ x: number; y: number; vx: number; vy: number; radius: number }> = [];
-    const particleCount = Math.min(Math.floor(width / 35), 45);
+    const maxCount = width < 768 ? 16 : 36;
+    const particleCount = Math.min(Math.floor(width / 40), maxCount);
 
     for (let i = 0; i < particleCount; i++) {
       particles.push({
@@ -37,10 +44,11 @@ export const HeroCanvasBackground: React.FC = () => {
       });
     }
 
-    let time = 0;
-
     const render = () => {
-      time += 0.005;
+      if (document.hidden) {
+        animationFrameId = 0;
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
 
       // Render subtle connecting lines
@@ -62,9 +70,10 @@ export const HeroCanvasBackground: React.FC = () => {
           const p2 = particles[j];
           const dx = p1.x - p2.x;
           const dy = p1.y - p2.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < 140) {
+          if (distSq < 19600) {
+            const dist = Math.sqrt(distSq);
             ctx.beginPath();
             ctx.moveTo(p1.x, p1.y);
             ctx.lineTo(p2.x, p2.y);
@@ -78,11 +87,19 @@ export const HeroCanvasBackground: React.FC = () => {
       animationFrameId = requestAnimationFrame(render);
     };
 
-    render();
+    const handleVisibility = () => {
+      if (!document.hidden && !animationFrameId) {
+        animationFrameId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    animationFrameId = requestAnimationFrame(render);
 
     return () => {
       window.removeEventListener('resize', handleResize);
-      cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
     };
   }, []);
 

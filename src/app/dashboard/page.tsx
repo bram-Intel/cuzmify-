@@ -1,5 +1,4 @@
-import React from 'react';
-import { HeroCanvasBackground } from '@/components/ui/HeroCanvasBackground';
+import React, { Suspense } from 'react';
 import { ExternalLink, Zap, Plus, AlertTriangle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { auth } from '@/auth';
@@ -42,108 +41,84 @@ export const metadata = {
   description: 'Manage your portfolio websites, Instagram sync, and client enquiries.',
 };
 
-export default async function DashboardPage() {
-  const session = await auth();
+function DashboardAnalyticsAndInboxSkeleton({ showAnalytics }: { showAnalytics: boolean }) {
+  return (
+    <div className="space-y-8 animate-pulse" aria-busy="true">
+      {showAnalytics && (
+        <div className="space-y-3.5">
+          <div className="h-6 w-48 bg-[#F1F5F9] rounded-lg" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="h-28 bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]" />
+            <div className="h-28 bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]" />
+            <div className="h-28 bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]" />
+            <div className="h-28 bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]" />
+          </div>
+          <div className="h-32 bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]" />
+        </div>
+      )}
+      <div className="h-56 bg-[#F8FAFC] rounded-3xl border border-[#E2E8F0]" />
+    </div>
+  );
+}
 
-  if (!session?.user) {
-    redirect('/login?callbackUrl=/dashboard');
-  }
-
-  let userId = session.user.id;
-  if (!userId && session.user.email) {
-    const u = await prisma.user.findUnique({ where: { email: session.user.email } });
-    userId = u?.id;
-  }
-
-  const rawSites = userId
-    ? await prisma.site.findMany({
-        where: { userId },
-        orderBy: { updatedAt: 'desc' },
-        select: {
-          id: true,
-          userId: true,
-          name: true,
-          subdomain: true,
-          customDomain: true,
-          domain: true,
-          template: true,
-          templateId: true,
-          nicheId: true,
-          plan: true,
-          category: true,
-          status: true,
-          liveUrl: true,
-          theme: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      })
-    : [];
-
-  const sites: SiteRecord[] = (rawSites as unknown as SiteRecord[]) || [];
-
-  let enquiries: EnquiryItem[] = [];
-  if (userId) {
-    try {
-      const rawEnq = await prisma.enquiry.findMany({
-        where: { site: { userId } },
-        include: { site: { select: { id: true, name: true, subdomain: true } } },
-        orderBy: { createdAt: 'desc' },
-        take: 50,
-      });
-      enquiries = rawEnq.map((e: any) => ({
-        ...e,
-        createdAt: e.createdAt.toISOString(),
-      }));
-    } catch {
-      // Safe fallback before Enquiry migration is pushed
-    }
-  }
-
-  const primarySite = sites[0] ?? null;
-
-  // Check for active Cuzmify-managed domains expiring within 30 days (or in 7-day grace window)
-  const expiringDomains: Array<{
-    domain: string;
-    siteId: string;
-    siteName: string;
-    daysLeft: number;
-    expiresAt: Date;
-  }> = [];
-  if (userId) {
-    try {
-      const graceStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      const alertEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-      const activeExpiring = await prisma.domainOrder.findMany({
-        where: {
-          userId,
-          status: 'active',
-          expiresAt: { gte: graceStart, lte: alertEnd },
-        },
-        include: { site: { select: { id: true, name: true } } },
-        orderBy: { expiresAt: 'desc' },
-      });
-      const seenDomains = new Set<string>();
-      for (const ord of activeExpiring) {
-        if (!ord.expiresAt || seenDomains.has(`${ord.siteId}:${ord.domain}`)) continue;
-        seenDomains.add(`${ord.siteId}:${ord.domain}`);
-        expiringDomains.push({
-          domain: ord.domain,
-          siteId: ord.siteId,
-          siteName: ord.site?.name || ord.domain,
-          daysLeft: computeDaysUntilExpiry(ord.expiresAt),
-          expiresAt: ord.expiresAt,
-        });
-      }
-    } catch {
-      // Non-fatal fallback
-    }
-  }
-
-  // Build 7-day & 30-day Views + WhatsApp Click Analytics across user's sites
+/**
+ * Streamed async server section for Live Analytics + Client Enquiries & Booking Calendar.
+ * Runs all 3 queries in a single parallel round-trip (`Promise.all`) and uses Postgres `groupBy`
+ * for 30-day totals so large sites never pull 10,000 raw event rows into JS.
+ */
+async function DashboardAnalyticsAndInbox({
+  userId,
+  sites,
+}: {
+  userId?: string;
+  sites: SiteRecord[];
+}) {
   const now = new Date();
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const siteIds = sites.map((s) => s.id);
+
+  const [rawEnquiries, grouped30d, recent7dEvents] = await Promise.all([
+    userId
+      ? prisma.enquiry
+          .findMany({
+            where: { site: { userId } },
+            include: { site: { select: { id: true, name: true, subdomain: true } } },
+            orderBy: { createdAt: 'desc' },
+            take: 50,
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+    siteIds.length > 0
+      ? prisma.siteEvent
+          .groupBy({
+            by: ['siteId', 'eventType'],
+            where: {
+              siteId: { in: siteIds },
+              createdAt: { gte: thirtyDaysAgo },
+            },
+            _count: { _all: true },
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+    siteIds.length > 0
+      ? prisma.siteEvent
+          .findMany({
+            where: {
+              siteId: { in: siteIds },
+              createdAt: { gte: sevenDaysAgo },
+            },
+            select: { eventType: true, createdAt: true },
+            take: 5000,
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const enquiries: EnquiryItem[] = rawEnquiries.map((e: any) => ({
+    ...e,
+    createdAt: e.createdAt.toISOString(),
+  }));
 
   const daySlots: DailyMetricPoint[] = [];
   const dayLookup = new Map<string, DailyMetricPoint>();
@@ -161,47 +136,33 @@ export default async function DashboardPage() {
     perSiteMap.set(s.id, { siteId: s.id, siteName: s.name, views30d: 0, whatsappClicks30d: 0 });
   }
 
-  let views7d = 0;
   let views30d = 0;
-  let whatsappClicks7d = 0;
   let whatsappClicks30d = 0;
+  for (const row of grouped30d as Array<{ siteId: string; eventType: string; _count: { _all: number } }>) {
+    const count = row._count._all || 0;
+    const siteStat = perSiteMap.get(row.siteId);
+    if (row.eventType === 'page_view') {
+      views30d += count;
+      if (siteStat) siteStat.views30d += count;
+    } else if (row.eventType === 'whatsapp_click') {
+      whatsappClicks30d += count;
+      if (siteStat) siteStat.whatsappClicks30d += count;
+    }
+  }
 
-  if (sites.length > 0) {
-    try {
-      const rawEvents = await prisma.siteEvent.findMany({
-        where: {
-          siteId: { in: sites.map((s) => s.id) },
-          createdAt: { gte: thirtyDaysAgo },
-        },
-        select: { siteId: true, eventType: true, createdAt: true },
-        take: 10000,
-      });
+  let views7d = 0;
+  let whatsappClicks7d = 0;
+  for (const ev of recent7dEvents as Array<{ eventType: string; createdAt: Date }>) {
+    const isView = ev.eventType === 'page_view';
+    const isWa = ev.eventType === 'whatsapp_click';
+    if (isView) views7d++;
+    else if (isWa) whatsappClicks7d++;
 
-      for (const ev of rawEvents) {
-        const isView = ev.eventType === 'page_view';
-        const isWa = ev.eventType === 'whatsapp_click';
-        const in7d = ev.createdAt >= sevenDaysAgo;
-        const siteStat = perSiteMap.get(ev.siteId);
-
-        if (isView) {
-          views30d++;
-          if (in7d) views7d++;
-          if (siteStat) siteStat.views30d++;
-        } else if (isWa) {
-          whatsappClicks30d++;
-          if (in7d) whatsappClicks7d++;
-          if (siteStat) siteStat.whatsappClicks30d++;
-        }
-
-        const dateKey = ev.createdAt.toISOString().slice(0, 10);
-        const slot = dayLookup.get(dateKey);
-        if (slot) {
-          if (isView) slot.views++;
-          else if (isWa) slot.whatsappClicks++;
-        }
-      }
-    } catch {
-      // Safe fallback before SiteEvent table exists
+    const dateKey = ev.createdAt.toISOString().slice(0, 10);
+    const slot = dayLookup.get(dateKey);
+    if (slot) {
+      if (isView) slot.views++;
+      else if (isWa) slot.whatsappClicks++;
     }
   }
 
@@ -215,6 +176,99 @@ export default async function DashboardPage() {
     daily7d: daySlots,
     bySite: Array.from(perSiteMap.values()).sort((a, b) => b.views30d - a.views30d),
   };
+
+  return (
+    <>
+      {sites.length > 0 && <SiteAnalyticsSection analytics={analyticsSummary} />}
+      <EnquiryInboxSection
+        initialEnquiries={enquiries}
+        sites={sites.map((s) => ({ id: s.id, name: s.name }))}
+      />
+    </>
+  );
+}
+
+export default async function DashboardPage() {
+  const session = await auth();
+
+  if (!session?.user) {
+    redirect('/login?callbackUrl=/dashboard');
+  }
+
+  let userId = session.user.id;
+  if (!userId && session.user.email) {
+    const u = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      select: { id: true },
+    });
+    userId = u?.id;
+  }
+
+  const graceStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const alertEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+  // Run primary dashboard queries in parallel (1 round-trip instead of sequential waterfall)
+  const [rawSites, activeExpiring] = userId
+    ? await Promise.all([
+        prisma.site.findMany({
+          where: { userId },
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            userId: true,
+            name: true,
+            subdomain: true,
+            customDomain: true,
+            domain: true,
+            template: true,
+            templateId: true,
+            nicheId: true,
+            plan: true,
+            category: true,
+            status: true,
+            liveUrl: true,
+            theme: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        }),
+        prisma.domainOrder
+          .findMany({
+            where: {
+              userId,
+              status: 'active',
+              expiresAt: { gte: graceStart, lte: alertEnd },
+            },
+            include: { site: { select: { id: true, name: true } } },
+            orderBy: { expiresAt: 'desc' },
+          })
+          .catch(() => []),
+      ])
+    : [[], []];
+
+  const sites: SiteRecord[] = (rawSites as unknown as SiteRecord[]) || [];
+  const primarySite = sites[0] ?? null;
+
+  const expiringDomains: Array<{
+    domain: string;
+    siteId: string;
+    siteName: string;
+    daysLeft: number;
+    expiresAt: Date;
+  }> = [];
+  const seenDomains = new Set<string>();
+  for (const ord of activeExpiring) {
+    if (!ord.expiresAt || seenDomains.has(`${ord.siteId}:${ord.domain}`)) continue;
+    seenDomains.add(`${ord.siteId}:${ord.domain}`);
+    expiringDomains.push({
+      domain: ord.domain,
+      siteId: ord.siteId,
+      siteName: ord.site?.name || ord.domain,
+      daysLeft: computeDaysUntilExpiry(ord.expiresAt),
+      expiresAt: ord.expiresAt,
+    });
+  }
+
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const primarySlug = primarySite
     ? (primarySite.subdomain || primarySite.name.toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 30) || primarySite.id
@@ -233,7 +287,14 @@ export default async function DashboardPage() {
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#1A202C] relative overflow-hidden pb-24">
       <WebPushSoftPromptBanner />
-      <HeroCanvasBackground />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px] z-0"
+        style={{
+          background:
+            'radial-gradient(65% 75% at 18% 0%, rgba(13, 87, 113, 0.06) 0%, rgba(52, 152, 227, 0.03) 45%, transparent 100%)',
+        }}
+      />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-8 relative z-10">
         {/* Domain Expiry Retention Banner (shows only when a purchased domain is <= 30 days from expiry) */}
@@ -361,14 +422,10 @@ export default async function DashboardPage() {
         {/* Smart PWA Install App Banner (Android/Desktop Chrome & iOS Safari) */}
         <PwaInstallPrompt />
 
-        {/* Live Site Performance Analytics */}
-        {sites.length > 0 && <SiteAnalyticsSection analytics={analyticsSummary} />}
-
-        {/* Client Enquiries & Interactive Booking Calendar */}
-        <EnquiryInboxSection
-          initialEnquiries={enquiries}
-          sites={sites.map((s) => ({ id: s.id, name: s.name }))}
-        />
+        {/* Streamed Live Site Performance Analytics + Client Enquiries & Interactive Booking Calendar */}
+        <Suspense fallback={<DashboardAnalyticsAndInboxSkeleton showAnalytics={sites.length > 0} />}>
+          <DashboardAnalyticsAndInbox userId={userId} sites={sites} />
+        </Suspense>
 
         {/* All Websites Manager */}
         <ProjectManagerSection sites={sites} />

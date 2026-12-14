@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { Eye, Inbox, TrendingUp, BarChart3 } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';

@@ -80,6 +80,7 @@ export default function HomePage() {
                 <>
                   <Link
                     href="/dashboard"
+                    prefetch={true}
                     className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#0D5771] via-[#083D50] to-[#2176AE] hover:opacity-95 text-white font-bold text-[15px] shadow-lg shadow-[#0D5771]/20 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02] group"
                   >
                     <Layers className="w-4 h-4 text-sky-300" />
