@@ -703,11 +703,13 @@ export function StudioInfrastructureHub({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
                     <h2 className="text-base font-extrabold text-slate-900 font-display">Services &amp; Pricing Catalog</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                      {sitePlan === 'pro' ? `${services.length} (Unlimited Pro)` : `${services.length}/${FREE_PLAN_SERVICE_LIMIT} Free`}
-                    </span>
+                    {sitePlan !== 'pro' && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap shrink-0">
+                        {services.length}/{FREE_PLAN_SERVICE_LIMIT} Free
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 font-mono">Manage packages, starting rates, and custom quote services</p>
                 </div>

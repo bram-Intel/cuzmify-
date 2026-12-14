@@ -17,8 +17,8 @@ import {
 } from '@/lib/public-site-loader';
 import { resolvePublishedSiteSnapshot } from '@/lib/publish-state';
 import { getAssetPosterUrl, getAssetRenderSource, resolveAssetMediaKind } from '@/core/media-utils';
+import { getPublicRootDomain } from '@/lib/public-url';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
-import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 
@@ -79,14 +79,14 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
           </div>
 
           <div className="pt-4 border-t border-[#163847]/80 flex flex-col gap-3">
-            <Link
-              href="/"
-              className="w-full py-3.5 px-6 rounded-xl bg-[#0D5771] hover:bg-[#116e8f] text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 group"
+            <a
+              href={`https://${getPublicRootDomain()}/onboarding`}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#0D5771] hover:bg-[#116e8f] text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 group"
             >
-              <CuzmifyAiIcon className="w-4 h-4 text-sky-300" />
-              Build Your Website on Cuzmify
-              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
+              <CuzmifyAiIcon className="w-4 h-4 text-sky-300 shrink-0" />
+              <span>Build Your Website on Cuzmify</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+            </a>
           </div>
         </div>
       </div>
