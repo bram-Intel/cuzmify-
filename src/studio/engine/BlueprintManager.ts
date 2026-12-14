@@ -184,7 +184,23 @@ export class BlueprintManager {
       id: `mv-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       addedAt: new Date().toISOString(),
     };
-    this.blueprint.mediaVault.unshift(newAsset);
+    if (newAsset.type === 'hero') {
+      const rest = this.blueprint.mediaVault.map((m) =>
+        m.type === 'hero'
+          ? { ...m, type: (resolveAssetMediaKind(m) === 'video' ? 'video' : 'gallery') as MediaVaultAsset['type'] }
+          : m
+      );
+      this.blueprint.mediaVault = [newAsset, ...rest];
+    } else {
+      // Preserve the existing Hero Cover (never unshift non-hero uploads ahead of index 0)
+      if (
+        this.blueprint.mediaVault.length > 0 &&
+        !this.blueprint.mediaVault.some((m) => m.type === 'hero')
+      ) {
+        this.blueprint.mediaVault[0] = { ...this.blueprint.mediaVault[0], type: 'hero' };
+      }
+      this.blueprint.mediaVault.push(newAsset);
+    }
     this.touch();
     return newAsset;
   }

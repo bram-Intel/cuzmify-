@@ -14,6 +14,7 @@ import {
   type ServiceItem,
   type TemplateDesignOverrides,
 } from '@/core/blueprint-schema';
+import { resolveHeroAndGalleryAssets } from '@/core/media-utils';
 import { resolveNicheBlueprint, type NicheBlueprint } from '@/core/niche-blueprints';
 import {
   buildDesignOverrideCss,
@@ -187,9 +188,7 @@ export function resolveSiteRenderContext(
   const overrides = getActiveDesignOverrides(templateId, blueprint);
   const currencySymbol = SUPPORTED_CURRENCIES[blueprint.profile?.currency || 'NGN']?.symbol || '₦';
   const services = (blueprint.modules?.services?.items || []).filter((s) => s.enabled !== false);
-  const vault = (blueprint.mediaVault || []).filter((m) => Boolean(m.thumbnailUrl || m.url));
-  const heroAsset = vault[0] || null;
-  const galleryAssets = vault.length > 1 ? vault.slice(1) : vault;
+  const { vault, heroAsset, galleryAssets } = resolveHeroAndGalleryAssets(blueprint.mediaVault);
   const galleryLimit = Math.min(24, Math.max(1, Math.round(overrides?.galleryLimit || 12)));
   const logoUrl = resolveBlueprintLogoUrl(blueprint);
   const waPhone = (blueprint.modules?.whatsapp?.phoneNumber || blueprint.profile?.whatsapp || '').replace(

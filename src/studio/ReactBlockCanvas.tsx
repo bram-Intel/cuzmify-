@@ -723,11 +723,23 @@ export function ReactBlockCanvas() {
       if (url) {
         const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ') || 'Uploaded Photo';
         const isVid = file.type.startsWith('video/') || isVideoMediaUrl(url);
+        const uploadRoleType: MediaVaultAsset['type'] =
+          swapMediaTarget.role === 'hero'
+            ? 'hero'
+            : swapMediaTarget.role === 'gallery'
+              ? isVid
+                ? 'video'
+                : 'gallery'
+              : swapMediaTarget.role === 'service'
+                ? 'service'
+                : swapMediaTarget.role === 'product'
+                  ? 'product'
+                  : 'general';
         const created = service.addMediaAsset({
           url,
           thumbnailUrl: isVid ? undefined : url,
           name: cleanName,
-          type: swapMediaTarget.role === 'hero' ? 'hero' : isVid ? 'video' : 'gallery',
+          type: uploadRoleType,
           mediaKind: isVid ? 'video' : 'image',
           source: 'upload',
         });

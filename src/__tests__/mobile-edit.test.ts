@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultBlueprint } from '@/core/blueprint-schema';
+import { resolveHeroAndGalleryAssets } from '@/core/media-utils';
 import { renderTemplateEngine } from '@/core/template-engines';
+import { BlueprintManager } from '@/studio/engine/BlueprintManager';
 import { HistoryManager } from '@/studio/engine/HistoryManager';
 import {
   applyMobileImageReplacement,
@@ -516,5 +518,74 @@ describe('Mobile Live Preview Quick-Edit Mutations', () => {
     expect(itemEdit.blueprint.pages?.[0].sections?.[0].items?.[0].detail).toBe(
       'Full DaVinci Resolve cinema grading'
     );
+  });
+
+  it('never hijacks the Hero Cover or pollutes the Portfolio Gallery when uploading new non-hero images', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Matamat',
+      templateId: 'noir-showcase',
+      mediaVault: [
+        { id: 'mv-hero', url: 'https://example.com/hero.webp', name: 'Original Hero', type: 'gallery', source: 'instagram', addedAt: '' },
+        { id: 'mv-gal-1', url: 'https://example.com/gal1.webp', name: 'Gallery 1', type: 'gallery', source: 'instagram', addedAt: '' },
+      ],
+    });
+    bp.pages = [
+      {
+        id: 'pg-about',
+        slug: 'about',
+        title: 'About',
+        showInNav: true,
+        heroImageUrl: '',
+        sections: [],
+      },
+    ];
+
+    // 1. Adding a new photo via BlueprintManager.addMediaAsset must NOT swap the Hero Cover
+    const mgr = new BlueprintManager('Matamat', bp);
+    mgr.addMediaAsset({
+      url: 'https://example.com/new-upload.webp',
+      name: 'New Portfolio Shot',
+      type: 'gallery',
+      source: 'upload',
+    });
+    mgr.addMediaAsset({
+      url: 'https://example.com/service-only.webp',
+      name: 'Service Thumbnail',
+      type: 'service',
+      source: 'upload',
+    });
+
+    const afterAdd = resolveHeroAndGalleryAssets(mgr.getMediaVault());
+    expect(afterAdd.heroAsset?.id).toBe('mv-hero');
+    expect(afterAdd.galleryAssets.map((m) => m.url)).toEqual([
+      'https://example.com/gal1.webp',
+      'https://example.com/new-upload.webp',
+    ]);
+    // Service-only upload stays in the Media Vault without polluting the Portfolio Gallery
+    expect(afterAdd.galleryAssets.some((m) => m.url === 'https://example.com/service-only.webp')).toBe(false);
+
+    // 2. Swapping a sub-page header with a brand-new upload must NOT hijack the Home Hero or Portfolio Gallery
+    const aboutSwap = applyMobileImageReplacement(
+      mgr.getBlueprint(),
+      {
+        role: 'subpage_hero',
+        pageSlug: 'about',
+        label: 'About Header Photo',
+        currentSrc: '',
+      },
+      {
+        id: 'mv-about-upload',
+        url: 'https://example.com/about-hero.webp',
+        name: 'About Portrait',
+        type: 'general',
+        source: 'upload',
+        addedAt: '',
+      }
+    );
+
+    const afterAbout = resolveHeroAndGalleryAssets(aboutSwap.blueprint.mediaVault);
+    expect(afterAbout.heroAsset?.id).toBe('mv-hero');
+    expect(aboutSwap.blueprint.pages?.[0].heroImageUrl).toBe('https://example.com/about-hero.webp');
+    expect(afterAbout.galleryAssets.some((m) => m.id === 'mv-about-upload')).toBe(false);
   });
 });

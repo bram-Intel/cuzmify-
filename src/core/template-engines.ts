@@ -25,6 +25,7 @@ import {
   isVideoMediaUrl,
   renderSmartMediaHtml,
   resolveAssetMediaKind,
+  resolveHeroAndGalleryAssets,
 } from './media-utils';
 import { ENGINE_PRIMITIVES_CSS } from './engine-primitives-css';
 import {
@@ -1416,9 +1417,7 @@ function renderEditorialAtelier(bp: BusinessBlueprint, niche: NicheBlueprint, si
   const profile = bp.profile;
   const currencySymbol = SUPPORTED_CURRENCIES[profile.currency || 'NGN']?.symbol || '₦';
   const services = (bp.modules?.services?.items || []).filter((s) => s.enabled !== false);
-  const vault = (bp.mediaVault || []).filter((m) => Boolean(m.thumbnailUrl || m.url));
-  const heroAsset = vault[0] || null;
-  const galleryAssets = vault.length > 1 ? vault.slice(1) : vault;
+  const { vault, heroAsset, galleryAssets } = resolveHeroAndGalleryAssets(bp.mediaVault);
   const igHandle = (profile.instagramHandle || profile.instagram || '').replace(/^@/, '');
   const locationLine = [profile.city, profile.country].filter(Boolean).join(', ');
   const copy = bp.customCopy || {};
@@ -1618,9 +1617,7 @@ function renderNoirShowcase(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
   const profile = bp.profile;
   const currencySymbol = SUPPORTED_CURRENCIES[profile.currency || 'NGN']?.symbol || '₦';
   const services = (bp.modules?.services?.items || []).filter((s) => s.enabled !== false);
-  const vault = (bp.mediaVault || []).filter((m) => Boolean(m.thumbnailUrl || m.url));
-  const heroAsset = vault[0] || null;
-  const galleryAssets = vault.length > 1 ? vault.slice(1) : vault;
+  const { vault, heroAsset, galleryAssets } = resolveHeroAndGalleryAssets(bp.mediaVault);
   const igHandle = (profile.instagramHandle || profile.instagram || '').replace(/^@/, '');
   const locationLine = [profile.city, profile.country].filter(Boolean).join(', ');
   const copy = bp.customCopy || {};
@@ -1809,9 +1806,10 @@ function renderModernStudio(bp: BusinessBlueprint, niche: NicheBlueprint, siteId
   const profile = bp.profile;
   const currencySymbol = SUPPORTED_CURRENCIES[profile.currency || 'NGN']?.symbol || '₦';
   const services = (bp.modules?.services?.items || []).filter((s) => s.enabled !== false);
-  const vault = (bp.mediaVault || []).filter((m) => Boolean(m.thumbnailUrl || m.url));
-  const heroAsset = vault[0] || null;
-  const stripAssets = vault.slice(0, 3);
+  const { vault, heroAsset } = resolveHeroAndGalleryAssets(bp.mediaVault);
+  const stripAssets = heroAsset
+    ? [heroAsset, ...vault.filter((m) => m.id !== heroAsset.id && m.type !== 'service' && m.type !== 'product' && m.type !== 'general').slice(0, 2)]
+    : vault.slice(0, 3);
   const igHandle = (profile.instagramHandle || profile.instagram || '').replace(/^@/, '');
   const locationLine = [profile.city, profile.country].filter(Boolean).join(', ');
   const copy = bp.customCopy || {};

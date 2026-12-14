@@ -612,11 +612,15 @@ export function MobilePreviewPane() {
         type:
           activeImageTarget.role === 'hero'
             ? 'hero'
-            : isVideo
-              ? 'video'
+            : activeImageTarget.role === 'gallery'
+              ? isVideo
+                ? 'video'
+                : 'gallery'
               : activeImageTarget.role === 'service'
                 ? 'service'
-                : 'gallery',
+                : activeImageTarget.role === 'product'
+                  ? 'product'
+                  : 'general',
         mediaKind: isVideo ? 'video' : 'image',
         mimeType: file.type || undefined,
         source: 'upload',

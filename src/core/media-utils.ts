@@ -114,3 +114,43 @@ export function renderSmartMediaHtml(opts: SmartMediaRenderOptions): string {
   const styleAttr = opts.style ? ` style="${escapeAttr(opts.style)}"` : '';
   return `<img ${commonAttrs} src="${escapeAttr(src)}"${altAttr}${loadingAttrs}${styleAttr}/>`;
 }
+
+const NON_GALLERY_ASSET_TYPES = new Set<MediaVaultAsset['type']>([
+  'logo',
+  'service',
+  'product',
+  'general',
+  'testimonial',
+]);
+
+/**
+ * Deterministically resolves the active Hero Cover asset and Portfolio Gallery items
+ * from a blueprint's Media Vault:
+ * - Prefers an explicit `type === 'hero'` asset so adding new photos never hijacks the Hero.
+ * - Excludes service/product/general/logo/testimonial utility uploads from automatically
+ *   polluting the Portfolio Gallery.
+ */
+export function resolveHeroAndGalleryAssets(mediaVault?: MediaVaultAsset[] | null): {
+  vault: MediaVaultAsset[];
+  heroAsset: MediaVaultAsset | null;
+  galleryAssets: MediaVaultAsset[];
+} {
+  const vault = (mediaVault || []).filter((m) => Boolean(m && (m.thumbnailUrl || m.url) && m.type !== 'logo'));
+  const heroAsset =
+    vault.find((m) => m.type === 'hero') ||
+    vault.find((m) => !NON_GALLERY_ASSET_TYPES.has(m.type)) ||
+    vault[0] ||
+    null;
+
+  const dedicatedGallery = vault.filter(
+    (m) => m.id !== heroAsset?.id && !NON_GALLERY_ASSET_TYPES.has(m.type)
+  );
+  const galleryAssets =
+    dedicatedGallery.length > 0
+      ? dedicatedGallery
+      : heroAsset && vault.length === 1
+        ? [heroAsset]
+        : [];
+
+  return { vault, heroAsset, galleryAssets };
+}

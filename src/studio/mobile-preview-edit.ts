@@ -384,7 +384,23 @@ export function applyMobileImageReplacement(
   const vault = [...(bp.mediaVault || [])];
   const existsIdx = vault.findIndex((m) => m.id === pickedAsset.id);
   if (existsIdx === -1) {
-    vault.unshift({ ...pickedAsset, mediaKind: pickedKind });
+    // Lock the existing Hero Cover so adding a new upload for another slot never hijacks the Hero
+    if (vault.length > 0 && !vault.some((m) => m.type === 'hero')) {
+      vault[0] = { ...vault[0], type: 'hero' };
+    }
+    const safeType: MediaVaultAsset['type'] =
+      target.role === 'hero'
+        ? 'hero'
+        : target.role === 'gallery'
+          ? pickedKind === 'video'
+            ? 'video'
+            : 'gallery'
+          : target.role === 'service'
+            ? 'service'
+            : target.role === 'product'
+              ? 'product'
+              : 'general';
+    vault.push({ ...pickedAsset, type: safeType, mediaKind: pickedKind });
   }
 
   const mapMatchingSection = (
@@ -466,8 +482,8 @@ export function applyMobileImageReplacement(
     const pickedIdx = vault.findIndex((m) => m.id === pickedAsset.id);
     if (pickedIdx >= 0) {
       const [chosen] = vault.splice(pickedIdx, 1);
-      const updatedRest = vault.map((m, i) =>
-        i === 0 && m.type === 'hero'
+      const updatedRest = vault.map((m) =>
+        m.type === 'hero'
           ? { ...m, type: (resolveAssetMediaKind(m) === 'video' ? 'video' : 'gallery') as MediaVaultAsset['type'] }
           : m
       );
