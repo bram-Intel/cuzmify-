@@ -39,8 +39,25 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
-        display: ['var(--font-jakarta)', 'var(--font-outfit)', 'Plus Jakarta Sans', 'Outfit', 'system-ui', 'sans-serif'],
+        sans: [
+          'var(--font-inter, -apple-system)',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          'Inter',
+          'system-ui',
+          'sans-serif',
+        ],
+        display: [
+          'var(--font-jakarta, var(--font-outfit, -apple-system))',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          'Plus Jakarta Sans',
+          'Outfit',
+          'system-ui',
+          'sans-serif',
+        ],
       },
       boxShadow: {
         '2xs': '0 1px 2px 0 rgba(15, 23, 42, 0.04)',

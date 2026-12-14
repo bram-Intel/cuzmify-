@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
+import { CuzmifyWatermarkBadge } from '@/components/public-site/CuzmifyWatermarkBadge';
 import {
   buildPublicSiteMetadata,
   buildPublicSubPageJsonLd,
@@ -115,6 +116,7 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
   const unavailableDates = matchedPage.includeBookingForm
     ? await getSiteUnavailableDateKeys(site.id)
     : [];
+  const isProSite = (site as any).plan === 'pro';
   const subPageJsonLd = buildPublicSubPageJsonLd(site as any, matchedPage);
 
   return (
@@ -149,6 +151,10 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
           animate
         />
       </main>
+
+      {!isProSite && (
+        <CuzmifyWatermarkBadge refSlug={site.subdomain || domain || site.id} />
+      )}
     </>
   );
 }

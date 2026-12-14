@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
+import { CuzmifyWatermarkBadge } from '@/components/public-site/CuzmifyWatermarkBadge';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import {
   buildPublicSiteFaqJsonLd,
@@ -121,22 +122,7 @@ export default async function PublicSitePage({ params }: SitePageProps) {
       )}
 
       {site.plan !== 'pro' && (
-        <div className="fixed bottom-3 right-3 z-[9999] pointer-events-auto">
-          <a
-            href={`${
-              process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-              (process.env.NEXT_PUBLIC_ROOT_DOMAIN ? `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN}` : 'https://cuzmify.com')
-            }/onboarding?ref=${encodeURIComponent(site.subdomain || site.id)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Create your own portfolio & WhatsApp booking website free on Cuzmify"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0D212A]/90 hover:bg-[#0D212A] text-white text-[10px] font-bold shadow-lg border border-[#163847] backdrop-blur-md transition-all hover:scale-105"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-[#94A3B8]">Built with</span>
-            <span className="text-[#38BDF8] font-extrabold tracking-wide">CUZMIFY</span>
-          </a>
-        </div>
+        <CuzmifyWatermarkBadge refSlug={site.subdomain || site.id} />
       )}
     </>
   );
