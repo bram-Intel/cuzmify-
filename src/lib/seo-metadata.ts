@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { BlueprintPage, BusinessBlueprint } from '@/core/blueprint-schema';
 import { resolveBlueprintLogoUrl, resolveBlueprintSocialMap } from '@/core/template-engines';
+import { resolveCanonicalSiteUrl } from '@/lib/public-url';
 
 export interface PublicSiteRecord {
   id: string;
@@ -63,13 +64,11 @@ export function buildPublicSiteMetadata(site: PublicSiteRecord | null, fallbackS
 
   const canonical =
     seo.canonicalUrl?.trim() ||
-    (site.customDomain
-      ? `https://${site.customDomain}`
-      : site.subdomain
-        ? rootDomain
-          ? `https://${site.subdomain}.${rootDomain}`
-          : `https://cuzmify.com/s/${site.subdomain}`
-        : undefined);
+    resolveCanonicalSiteUrl({
+      subdomain: site.subdomain,
+      customDomain: site.customDomain,
+    }) ||
+    undefined;
 
   return {
     title,
@@ -143,16 +142,14 @@ export function buildPublicSiteJsonLd(
   const services = (bp?.modules?.services?.items || []).filter((s) => s.enabled !== false);
   const products = (bp?.modules?.products?.items || []).filter((p) => p.enabled !== false);
   const currency = profile?.currency || 'NGN';
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
   const url =
     seo.canonicalUrl?.trim() ||
-    (site.customDomain
-      ? `https://${site.customDomain}`
-      : site.subdomain
-        ? rootDomain
-          ? `https://${site.subdomain}.${rootDomain}`
-          : `${baseOrigin}/s/${site.subdomain}`
-        : `${baseOrigin}/site/${site.id}`);
+    resolveCanonicalSiteUrl({
+      subdomain: site.subdomain,
+      customDomain: site.customDomain,
+      fallbackId: site.id,
+    }) ||
+    `${baseOrigin}/site/${site.id}`;
 
   const logoUrl = bp ? resolveBlueprintLogoUrl(bp) : '';
   const heroVaultImg = (bp?.mediaVault || []).find((m) => m.type === 'hero' && isPublicHttpUrl(m.url))?.url;
@@ -309,16 +306,14 @@ export function buildPublicSubPageJsonLd(
   baseOrigin = process.env.NEXT_PUBLIC_ROOT_DOMAIN ? `https://${process.env.NEXT_PUBLIC_ROOT_DOMAIN}` : 'https://cuzmify.com'
 ): Record<string, any> {
   const bp = parseSiteBlueprint(site.publishedBlueprintData || site.blueprintData);
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
   const homeUrl =
     bp?.seo?.canonicalUrl?.trim() ||
-    (site.customDomain
-      ? `https://${site.customDomain}`
-      : site.subdomain
-        ? rootDomain
-          ? `https://${site.subdomain}.${rootDomain}`
-          : `${baseOrigin}/s/${site.subdomain}`
-        : `${baseOrigin}/site/${site.id}`);
+    resolveCanonicalSiteUrl({
+      subdomain: site.subdomain,
+      customDomain: site.customDomain,
+      fallbackId: site.id,
+    }) ||
+    `${baseOrigin}/site/${site.id}`;
   const cleanHome = homeUrl.replace(/\/+$/, '');
   const pageUrl = `${cleanHome}/${encodeURIComponent(page.slug)}`;
   const siteName = bp?.profile?.name || site.name;

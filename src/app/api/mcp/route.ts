@@ -16,6 +16,7 @@ import {
 } from '@/lib/mcp/mcp-auth';
 import { MCP_CORS_HEADERS } from '@/lib/mcp/mcp-oauth';
 import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
+import { resolveCanonicalSiteUrl } from '@/lib/public-url';
 
 type McpAuthResult =
   | { status: 'authenticated'; userId: string }
@@ -247,13 +248,24 @@ export async function POST(req: Request) {
           where: { userId },
           orderBy: { updatedAt: 'desc' },
           take: 10,
-          select: { id: true, name: true, subdomain: true, status: true, templateId: true, updatedAt: true },
+          select: { id: true, name: true, subdomain: true, customDomain: true, status: true, templateId: true, updatedAt: true },
         }),
         prisma.enquiry.count({ where: { siteId: site.id } }),
       ]);
       const accountSites = accountSitesRaw.map(
-        (s: { id: string; name: string; subdomain: string | null; status: string; templateId: string; updatedAt: Date }) => ({
-          ...s,
+        (s: { id: string; name: string; subdomain: string | null; customDomain: string | null; status: string; templateId: string; updatedAt: Date }) => ({
+          id: s.id,
+          name: s.name,
+          subdomain: s.subdomain,
+          customDomain: s.customDomain,
+          liveUrl: resolveCanonicalSiteUrl({
+            subdomain: s.subdomain,
+            customDomain: s.customDomain,
+            fallbackName: s.name,
+            fallbackId: s.id,
+          }),
+          status: s.status,
+          templateId: s.templateId,
           updatedAt: s.updatedAt.toISOString(),
         })
       );
@@ -297,14 +309,19 @@ export async function POST(req: Request) {
           site.subdomain ||
           (bp.profile.name || site.name).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) ||
           'studio';
-        const liveUrl = `/s/${cleanSlug}`;
+        const canonicalLiveUrl =
+          resolveCanonicalSiteUrl({
+            subdomain: cleanSlug,
+            customDomain: site.customDomain,
+            fallbackId: site.id,
+          }) || `https://${cleanSlug}.cuzmify.com`;
         const publishedBpStr = JSON.stringify(bp);
         await prisma.site.update({
           where: { id: site.id },
           data: {
             status: 'live',
             subdomain: cleanSlug,
-            liveUrl,
+            liveUrl: canonicalLiveUrl,
             htmlContent: rendered.fullHtml,
             publishedBlueprintData: publishedBpStr,
             publishedHtmlContent: rendered.fullHtml,
@@ -321,9 +338,6 @@ export async function POST(req: Request) {
           customDomain: site.customDomain,
           previousSubdomain: site.subdomain,
         });
-        const origin = new URL(req.url).origin;
-        const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
-        const canonicalLiveUrl = rootDomain ? `https://${cleanSlug}.${rootDomain}` : `${origin}${liveUrl}`;
         return mcpJson({
           jsonrpc: '2.0',
           id: rpcId,
@@ -338,7 +352,6 @@ export async function POST(req: Request) {
                   siteId: site.id,
                   liveUrl: canonicalLiveUrl,
                   previewImageUrl: `https://cuzmify.com/api/sites/${site.id}/preview-image`,
-                  fallbackPath: liveUrl,
                   template: TEMPLATE_ENGINES[rendered.templateId].name,
                 }),
               },
@@ -391,7 +404,12 @@ export async function POST(req: Request) {
           subdomain: site.subdomain,
           status: site.status,
           customDomain: site.customDomain,
-          liveUrl: site.liveUrl,
+          liveUrl: resolveCanonicalSiteUrl({
+            subdomain: site.subdomain,
+            customDomain: site.customDomain,
+            fallbackName: site.name,
+            fallbackId: site.id,
+          }),
           plan: site.plan,
           enquiriesCount,
           accountSites,

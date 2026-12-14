@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { resolveCanonicalSiteUrl } from '@/lib/public-url';
 import Link from 'next/link';
 import {
   Users,
@@ -569,7 +570,13 @@ export function AdminPowerhouseClient({ adminEmail }: { adminEmail: string }) {
                         {u.sites.map((s) => (
                           <a
                             key={s.id}
-                            href={s.customDomain ? `https://${s.customDomain}` : `/s/${s.subdomain || s.id}`}
+                            href={
+                              resolveCanonicalSiteUrl({
+                                subdomain: s.subdomain,
+                                customDomain: s.customDomain,
+                                fallbackId: s.id,
+                              }) || '/'
+                            }
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0D5771]/40 text-[11px] font-medium text-[#334155]"

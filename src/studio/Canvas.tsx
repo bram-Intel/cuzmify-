@@ -6,6 +6,7 @@ import { useEditor } from './engine/EditorContext';
 import { EditorService } from './engine/EditorService';
 import { Lock, RefreshCw, Instagram, Scissors, Phone, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import { attachStudioRuntime } from './engine/studio-runtime';
+import { getPublicRootDomain } from '@/lib/public-url';
 import { StudioLoader } from './StudioLoader';
 import { ReactBlockCanvas } from './ReactBlockCanvas';
 
@@ -63,8 +64,7 @@ export function Canvas() {
   }, [currentUserId]);
 
   const cleanSlug = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'studio';
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-  const domain = rootDomain ? `${cleanSlug}.${rootDomain}` : `cuzmify.vercel.app/s/${cleanSlug}`;
+  const domain = `${cleanSlug}.${getPublicRootDomain()}`;
 
   useEffect(() => {
     const service = new EditorService(null, businessNameRef.current);

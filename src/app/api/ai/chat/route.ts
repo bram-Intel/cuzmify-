@@ -22,6 +22,7 @@ import {
   type AiTargetElementPayload,
 } from '@/lib/ai-copilot-context';
 import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
+import { resolveCanonicalSiteUrl } from '@/lib/public-url';
 
 export const maxDuration = 120; // Allow full AI visual synthesis on Vercel/Node
 
@@ -415,7 +416,13 @@ VENDOR REQUEST: "${message}"`;
                     .replace(/[^a-z0-9]/g, '')
                     .slice(0, 30) ||
                   'studio';
-                const summary = `Published site live at /s/${cleanSlug}`;
+                const canonicalLiveUrl =
+                  resolveCanonicalSiteUrl({
+                    subdomain: cleanSlug,
+                    customDomain: dbSite.customDomain,
+                    fallbackId: dbSite.id,
+                  }) || `https://${cleanSlug}.cuzmify.com`;
+                const summary = `Published site live at ${canonicalLiveUrl}`;
                 toolCalls.push({ name: 'publish_site', args, ok: true, summary });
                 changesApplied.push(summary);
                 responseParts.push({
@@ -423,7 +430,7 @@ VENDOR REQUEST: "${message}"`;
                     name: 'publish_site',
                     response: {
                       ok: true,
-                      liveUrl: `/s/${cleanSlug}`,
+                      liveUrl: canonicalLiveUrl,
                       template: TEMPLATE_ENGINES[resolveTemplateEngineId(bpCursor.templateId)].name,
                     },
                   },
@@ -516,7 +523,12 @@ VENDOR REQUEST: "${message}"`;
                 .replace(/[^a-z0-9]/g, '')
                 .slice(0, 30) ||
               'studio';
-            liveUrl = dbSite.liveUrl || `/s/${cleanSub}`;
+            liveUrl =
+              resolveCanonicalSiteUrl({
+                subdomain: cleanSub,
+                customDomain: dbSite.customDomain,
+                fallbackId: dbSite.id,
+              }) || `https://${cleanSub}.cuzmify.com`;
             const nextBpStr = JSON.stringify(bpCursor);
             const aiPublishFields = shouldPublish
               ? {

@@ -4,13 +4,13 @@ import React from 'react';
 import { ShieldCheck, Palette, Code2 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
 import { TEMPLATE_ENGINES } from '@/core/template-engines';
+import { getPublicRootDomain } from '@/lib/public-url';
 
 export function BottomBar() {
   const { selectedComponent, businessName, templateId } = useEditor();
 
   const cleanSlug = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'studio';
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-  const displayUrl = rootDomain ? `${cleanSlug}.${rootDomain}` : `cuzmify.vercel.app/s/${cleanSlug}`;
+  const displayUrl = `${cleanSlug}.${getPublicRootDomain()}`;
   const templateLabel = TEMPLATE_ENGINES[templateId]?.name || 'Editorial Atelier';
 
   return (

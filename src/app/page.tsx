@@ -356,7 +356,7 @@ export default function HomePage() {
                 <ul className="space-y-3 text-[14px] text-[#1E293B]">
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Instant <code className="font-mono text-[#0D5771] font-semibold">/s/yourbrand</code> shareable website link</span>
+                    <span>Instant <code className="font-mono text-[#0D5771] font-semibold">yourbrand.cuzmify.com</code> website link</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />

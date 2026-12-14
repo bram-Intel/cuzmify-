@@ -14,6 +14,7 @@ import {
 import { WebPushSoftPromptBanner } from '@/components/notifications/WebPushSoftPromptBanner';
 import { computeDaysUntilExpiry } from '@/lib/domain-registrar';
 import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt';
+import { resolveCanonicalSiteUrl, resolveDisplaySiteDomain } from '@/lib/public-url';
 
 export interface SiteRecord {
   id: string;
@@ -269,19 +270,21 @@ export default async function DashboardPage() {
     });
   }
 
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-  const primarySlug = primarySite
-    ? (primarySite.subdomain || primarySite.name.toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 30) || primarySite.id
-    : '';
   const primaryDisplayDomain = primarySite
-    ? primarySite.customDomain || (rootDomain ? `${primarySlug}.${rootDomain}` : `/s/${primarySite.subdomain || primarySite.id}`)
+    ? resolveDisplaySiteDomain({
+        subdomain: primarySite.subdomain,
+        customDomain: primarySite.customDomain,
+        fallbackName: primarySite.name,
+        fallbackId: primarySite.id,
+      })
     : '';
   const primaryLiveHref = primarySite
-    ? primarySite.customDomain
-      ? `https://${primarySite.customDomain}`
-      : rootDomain
-        ? `https://${primarySlug}.${rootDomain}`
-        : `/s/${primarySite.subdomain || primarySite.id}`
+    ? resolveCanonicalSiteUrl({
+        subdomain: primarySite.subdomain,
+        customDomain: primarySite.customDomain,
+        fallbackName: primarySite.name,
+        fallbackId: primarySite.id,
+      }) || '/'
     : '/';
 
   return (

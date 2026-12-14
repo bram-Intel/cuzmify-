@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Globe, Plus, Clock, ExternalLink, Trash2, Loader2, Layers, X, Check, Instagram, RefreshCw } from 'lucide-react';
 import type { SiteRecord } from '@/app/dashboard/page';
+import { resolveCanonicalSiteUrl, resolveDisplaySiteDomain } from '@/lib/public-url';
 
 interface ProjectManagerSectionProps {
   sites: SiteRecord[];
@@ -114,10 +115,20 @@ export function ProjectManagerSection({ sites: initialSites }: ProjectManagerSec
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {sites.map((site) => {
-          const cleanSubdomain = (site.subdomain || site.name.toLowerCase().replace(/[^a-z0-9]/g, '')).slice(0, 30);
           const isLive = site.status === 'live';
-          const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-          const displayUrl = rootDomain ? `${cleanSubdomain}.${rootDomain}` : `/s/${cleanSubdomain}`;
+          const displayUrl = resolveDisplaySiteDomain({
+            subdomain: site.subdomain,
+            customDomain: site.customDomain,
+            fallbackName: site.name,
+            fallbackId: site.id,
+          });
+          const liveHref =
+            resolveCanonicalSiteUrl({
+              subdomain: site.subdomain,
+              customDomain: site.customDomain,
+              fallbackName: site.name,
+              fallbackId: site.id,
+            }) || '/';
           const isSyncing = syncingId === site.id;
 
           return (
@@ -186,7 +197,7 @@ export function ProjectManagerSection({ sites: initialSites }: ProjectManagerSec
                   Edit in Studio
                 </Link>
                 <Link
-                  href={`/s/${cleanSubdomain}`}
+                  href={liveHref}
                   target="_blank"
                   className="p-1.5 rounded-lg hover:bg-slate-100 text-[#64748B] hover:text-[#0D5771] transition-colors"
                   title="Visit Website"

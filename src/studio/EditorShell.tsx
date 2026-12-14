@@ -14,6 +14,7 @@ import {
 import { TopBar } from './TopBar';
 import { getCachedDomainPlan, primeDomainPanelCache } from './modules/domain-plan-cache';
 import { fetchStudioSitePayload } from './engine/studio-site-cache';
+import { getPublicRootDomain, resolveCanonicalSiteUrl } from '@/lib/public-url';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
 
@@ -114,11 +115,12 @@ function EditorShellInner() {
     if (opts.customDomain && opts.domainVerified) {
       return `https://${opts.customDomain}`;
     }
-    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-    if (opts.subdomain && rootDomain) {
-      return `https://${opts.subdomain}.${rootDomain}`;
-    }
-    return opts.liveUrl || (opts.subdomain ? `/s/${opts.subdomain}` : null);
+    const canonical = resolveCanonicalSiteUrl({
+      subdomain: opts.subdomain,
+      customDomain: opts.customDomain,
+      domainVerified: opts.domainVerified,
+    });
+    return canonical || opts.liveUrl || null;
   };
 
   useEffect(() => {
@@ -297,7 +299,7 @@ function EditorShellInner() {
   const handlePublish = async (): Promise<string> => {
     setIsPublishing(true);
     const cleanSubdomain = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) || 'studio';
-    const publicUrl = `/s/${cleanSubdomain}`;
+    const publicUrl = `https://${cleanSubdomain}.${getPublicRootDomain()}`;
 
     if (service) {
       service.saveToLocalStorage(projectId);

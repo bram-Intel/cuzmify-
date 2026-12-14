@@ -15,6 +15,7 @@ import {
   getAssetRenderSource,
   resolveAssetMediaKind,
 } from '@/core/media-utils';
+import { resolveCanonicalSiteUrl } from '@/lib/public-url';
 
 export interface SiteAccountMeta {
   id?: string;
@@ -420,7 +421,13 @@ export function inspectRenderedSite(bp: BusinessBlueprint, siteMeta?: SiteAccoun
       status: siteMeta?.status || 'draft',
       subdomain: siteMeta?.subdomain || null,
       customDomain: siteMeta?.customDomain || null,
-      liveUrl: siteMeta?.liveUrl || (siteMeta?.subdomain ? `/s/${siteMeta.subdomain}` : null),
+      liveUrl:
+        resolveCanonicalSiteUrl({
+          subdomain: siteMeta?.subdomain,
+          customDomain: siteMeta?.customDomain,
+          fallbackName: siteMeta?.name || bp.profile.name,
+          fallbackId: siteMeta?.id,
+        }) || (siteMeta?.liveUrl && siteMeta.liveUrl.startsWith('http') ? siteMeta.liveUrl : null),
       plan: siteMeta?.plan || 'free',
       enquiriesCount: siteMeta?.enquiriesCount ?? null,
       ...(siteMeta?.accountSites ? { accountSites: siteMeta.accountSites } : {}),

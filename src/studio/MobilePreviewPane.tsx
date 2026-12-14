@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { getPublicRootDomain } from '@/lib/public-url';
 import {
   Instagram,
   Scissors,
@@ -260,8 +261,7 @@ export function MobilePreviewPane() {
   const allReady = doneSteps === 3;
 
   const cleanSlug = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'studio';
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-  const previewDomainLabel = rootDomain ? `${cleanSlug}.${rootDomain}` : `cuzmify.vercel.app/s/${cleanSlug}`;
+  const previewDomainLabel = `${cleanSlug}.${getPublicRootDomain()}`;
   const fontUrl = TEMPLATE_ENGINES[resolvedTplId]?.googleFontsUrl;
 
   const clearPickedHighlight = (el?: HTMLElement | null) => {

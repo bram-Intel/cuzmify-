@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { getPublicRootDomain } from '@/lib/public-url';
 import {
   Rocket,
   CheckCircle2,
@@ -47,22 +48,17 @@ export function PublishModal({
 
   const cleanBusinessSlug =
     (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) || 'studio';
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://cuzmify.vercel.app';
-  const rootWildcard = process.env.NEXT_PUBLIC_ROOT_DOMAIN; // e.g. 'cuzmify.com' once domain is purchased
+  const rootWildcard = getPublicRootDomain();
 
-  const primaryLiveUrl = rootWildcard
-    ? `https://${cleanBusinessSlug}.${rootWildcard}`
-    : `${origin}/s/${cleanBusinessSlug}`;
+  const primaryLiveUrl = `https://${cleanBusinessSlug}.${rootWildcard}`;
 
   const handlePublish = async () => {
     setState('publishing');
     try {
       const returnedPath = await onPublish();
-      const finalUrl = rootWildcard
-        ? primaryLiveUrl
-        : returnedPath?.startsWith('http')
-          ? returnedPath
-          : `${origin}${returnedPath || `/s/${cleanBusinessSlug}`}`;
+      const finalUrl = returnedPath?.startsWith('http')
+        ? returnedPath
+        : primaryLiveUrl;
       setPublishedUrl(finalUrl);
       setState('success');
     } catch {
