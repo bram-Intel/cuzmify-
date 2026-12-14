@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { getPublicRootDomain } from '@/lib/public-url';
+import { StudioPowerUpStrip, openStudioInsertSectionsDrawer } from './StudioPowerUpStrip';
 import {
   Instagram,
   Scissors,
@@ -26,6 +27,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Trash2,
+  Plus,
 } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
@@ -797,7 +799,8 @@ export function MobilePreviewPane() {
 
       {/* Scrollable Workspace Body */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain p-3 space-y-3">
-        {/* 2. Guided Setup Card (only once hydrated so 0/3 never flashes over ready sites) */}
+        {/* 2. Guided Setup Card (graduates to smart 1-tap section suggestions once 3/3 ready) */}
+        {!isHydratingSite && blueprint && allReady && <StudioPowerUpStrip compact />}
         {!isHydratingSite && blueprint && !allReady && (
           <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-2.5">
             <button
@@ -1045,6 +1048,20 @@ export function MobilePreviewPane() {
                 onTouchStart={handlePreviewTouchStart}
                 onTouchEnd={handlePreviewTouchEnd}
               />
+              {/* Studio-only canvas footer discovery button (never shown on live visitor sites) */}
+              <div className="p-3 bg-slate-50/90 border-t border-slate-200 flex justify-center">
+                <button
+                  type="button"
+                  onClick={openStudioInsertSectionsDrawer}
+                  className="w-full py-2.5 px-3.5 rounded-xl border border-dashed border-[#0D5771]/35 bg-white hover:bg-[#0D5771]/5 text-[#0D5771] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <span>Add a section</span>
+                  <span className="text-[10px] font-normal text-slate-500 ml-1 truncate">
+                    (Reviews, FAQs, Before &amp; After…)
+                  </span>
+                </button>
+              </div>
             </>
           )}
         </div>

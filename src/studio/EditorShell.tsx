@@ -84,6 +84,7 @@ function EditorShellInner() {
     projectId,
     isLeftPanelOpen,
     setIsLeftPanelOpen,
+    setLeftPanelTab,
     handlePreviewToggle,
     handleSave,
     handleUndo,
@@ -104,6 +105,7 @@ function EditorShellInner() {
   const [sitePlan, setSitePlan] = useState<'free' | 'pro' | undefined>(() => getCachedDomainPlan(projectId));
   const [showMobileSections, setShowMobileSections] = useState(false);
   const [mobileInitialSectionKey, setMobileInitialSectionKey] = useState<string | null>(null);
+  const [mobileSectionsInitialTab, setMobileSectionsInitialTab] = useState<'flow' | 'add'>('flow');
   const [mobileSettingsPageSlug, setMobileSettingsPageSlug] = useState<string | null>(null);
 
   const resolveLiveSiteHref = (opts: {
@@ -221,16 +223,30 @@ function EditorShellInner() {
     const onMobileSectionSettings = (e: Event) => {
       const detail = (e as CustomEvent<{ sectionKey?: string | null; activePageSlug?: string | null }>).detail;
       setMobileInitialSectionKey(detail?.sectionKey || null);
+      setMobileSectionsInitialTab('flow');
       setMobileSettingsPageSlug(detail?.activePageSlug || null);
       setShowMobileSections(true);
     };
+    const onOpenInsertSections = () => {
+      if (window.innerWidth >= 1024) {
+        setIsLeftPanelOpen(true);
+        setLeftPanelTab('add');
+      } else {
+        setMobileInitialSectionKey(null);
+        setMobileSectionsInitialTab('add');
+        setMobileSettingsPageSlug(activePageSlug || null);
+        setShowMobileSections(true);
+      }
+    };
     window.addEventListener('cuzmify:open-section-settings', onOpenSettings);
     window.addEventListener('cuzmify:mobile-open-section-settings', onMobileSectionSettings);
+    window.addEventListener('cuzmify:open-insert-sections', onOpenInsertSections);
     return () => {
       window.removeEventListener('cuzmify:open-section-settings', onOpenSettings);
       window.removeEventListener('cuzmify:mobile-open-section-settings', onMobileSectionSettings);
+      window.removeEventListener('cuzmify:open-insert-sections', onOpenInsertSections);
     };
-  }, []);
+  }, [activePageSlug, setIsLeftPanelOpen, setLeftPanelTab]);
 
   // Keyboard shortcuts: Esc (preview), Ctrl/Cmd+S (save), Ctrl/Cmd+Z (undo), Ctrl/Cmd+Y / Cmd+Shift+Z (redo)
   useEffect(() => {
@@ -513,7 +529,11 @@ function EditorShellInner() {
           <button
             type="button"
             data-tour="sections-trigger"
-            onClick={() => setShowMobileSections(true)}
+            onClick={() => {
+              setMobileInitialSectionKey(null);
+              setMobileSectionsInitialTab('flow');
+              setShowMobileSections(true);
+            }}
             style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 88px)' }}
             className="lg:hidden fixed left-4 z-[55] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-[#0F172A] border border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-xs font-bold active:scale-95 transition-all cursor-pointer"
             aria-label="Open page sections manager"
@@ -530,10 +550,12 @@ function EditorShellInner() {
         <MobileSectionsSheet
           isOpen={showMobileSections}
           initialSectionKey={mobileInitialSectionKey}
+          initialTab={mobileSectionsInitialTab}
           activePageSlug={mobileSettingsPageSlug}
           onClose={() => {
             setShowMobileSections(false);
             setMobileInitialSectionKey(null);
+            setMobileSectionsInitialTab('flow');
             setMobileSettingsPageSlug(null);
           }}
         />

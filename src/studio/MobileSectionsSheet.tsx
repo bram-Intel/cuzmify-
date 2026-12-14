@@ -84,11 +84,13 @@ export function MobileSectionsSheet({
   isOpen,
   onClose,
   initialSectionKey = null,
+  initialTab = 'flow',
   activePageSlug = null,
 }: {
   isOpen: boolean;
   onClose: () => void;
   initialSectionKey?: string | null;
+  initialTab?: 'flow' | 'add';
   activePageSlug?: string | null;
 }) {
   const {
@@ -98,7 +100,7 @@ export function MobileSectionsSheet({
     setActivePageSlug,
     handleSave,
   } = useEditor();
-  const [tab, setTab] = useState<'flow' | 'add'>('flow');
+  const [tab, setTab] = useState<'flow' | 'add'>(initialTab);
   const [editingSectionKey, setEditingSectionKey] = useState<string | null>(initialSectionKey);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [addingPage, setAddingPage] = useState(false);
@@ -107,13 +109,13 @@ export function MobileSectionsSheet({
   useEffect(() => {
     if (isOpen) {
       setEditingSectionKey(initialSectionKey || null);
-      if (initialSectionKey) setTab('flow');
+      setTab(initialSectionKey ? 'flow' : initialTab);
       setAddingPage(false);
     } else {
       setEditingSectionKey(null);
       setAddingPage(false);
     }
-  }, [isOpen, initialSectionKey]);
+  }, [isOpen, initialSectionKey, initialTab]);
 
   if (!isOpen) return null;
 

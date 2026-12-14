@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Loader2,
   MessageSquare,
+  Plus,
   SlidersHorizontal,
   Trash2,
   UploadCloud,
@@ -19,6 +20,7 @@ import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { TEMPLATE_ENGINES } from '@/core/template-engines';
 import { getAssetRenderSource, isVideoMediaUrl } from '@/core/media-utils';
 import { uploadMediaFile } from '@/lib/media-upload';
+import { openStudioInsertSectionsDrawer } from './StudioPowerUpStrip';
 import { useEditor } from './engine/EditorContext';
 import {
   applyMobileImageReplacement,
@@ -1004,6 +1006,23 @@ export function ReactBlockCanvas() {
           studioEditable={!isPreviewMode}
           activePageSlug={activePageSlug}
         />
+
+        {/* Studio-only canvas footer discovery button (never shown on live visitor sites) */}
+        {!isPreviewMode && (
+          <div className="py-5 px-6 bg-slate-50/95 border-t border-slate-200 flex justify-center">
+            <button
+              type="button"
+              onClick={openStudioInsertSectionsDrawer}
+              className="px-5 py-2.5 rounded-xl border border-dashed border-[#0D5771]/35 bg-white hover:bg-[#0D5771]/5 hover:border-[#0D5771]/60 text-[#0D5771] text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Add a section</span>
+              <span className="text-[11px] font-normal text-slate-500">
+                · Before &amp; After, Client Reviews, FAQs, Shop &amp; more
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Anchored Inline Text Editor Overlay (real native input/textarea — 100% highlight, copy/paste & dark-theme safe) */}
         {!isPreviewMode && activeInlineEdit && (() => {

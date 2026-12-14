@@ -9,6 +9,7 @@ import { attachStudioRuntime } from './engine/studio-runtime';
 import { getPublicRootDomain } from '@/lib/public-url';
 import { StudioLoader } from './StudioLoader';
 import { ReactBlockCanvas } from './ReactBlockCanvas';
+import { StudioPowerUpStrip } from './StudioPowerUpStrip';
 
 /**
  * PHASE 2 — DESKTOP REACT BLOCK CANVAS SHELL
@@ -97,7 +98,8 @@ export function Canvas() {
 
   return (
     <div className="relative flex-1 h-full bg-[#F1F5F9] overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center gap-2.5 min-w-0">
-      {/* Desktop Quick Website Setup Checklist (auto-hides once 3/3 ready) */}
+      {/* Desktop Quick Website Setup Checklist (auto-graduates to 1-tap section suggestions once 3/3 ready) */}
+      {!isHydratingSite && blueprint && allReady && <StudioPowerUpStrip />}
       {!isHydratingSite && blueprint && !allReady && (
         <div className="w-full max-w-[1280px] rounded-2xl bg-white border border-[#E2E8F0] shadow-2xs px-3.5 py-2.5 shrink-0">
           <div className="flex items-center justify-between gap-3 flex-wrap">
