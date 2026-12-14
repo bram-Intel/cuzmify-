@@ -230,7 +230,7 @@ function EditorShellInner() {
     const onOpenInsertSections = () => {
       if (window.innerWidth >= 1024) {
         setIsLeftPanelOpen(true);
-        setLeftPanelTab('add');
+        setLeftPanelTab('pages');
       } else {
         setMobileInitialSectionKey(null);
         setMobileSectionsInitialTab('add');

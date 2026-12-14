@@ -262,10 +262,25 @@ function AddTab() {
   );
 }
 
-function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['service'] }) {
+function SectionsTab({
+  service,
+  scrollToInsertTick = 0,
+}: {
+  service: ReturnType<typeof useEditor>['service'];
+  scrollToInsertTick?: number;
+}) {
   const { blueprint, activePageSlug, setActivePageSlug, setSaveToast, handleSave } = useEditor();
   const [addingPage, setAddingPage] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState('');
+  const insertSectionRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!scrollToInsertTick) return;
+    const tid = window.setTimeout(() => {
+      insertSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(tid);
+  }, [scrollToInsertTick]);
 
   const subPages = blueprint?.pages || [];
   const currentSections = buildPageSectionsForSlug(blueprint, activePageSlug);
@@ -365,7 +380,7 @@ function SectionsTab({ service }: { service: ReturnType<typeof useEditor>['servi
 
       <div className="h-px bg-slate-200" />
 
-      <div className="space-y-2">
+      <div ref={insertSectionRef} className="space-y-2 scroll-mt-2">
         <div className="flex items-center justify-between px-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
             + Insert Section
@@ -495,6 +510,15 @@ function BusinessSetupTab() {
 
 export function LeftPanel() {
   const { leftPanelTab, setLeftPanelTab, service, setIsLeftPanelOpen } = useEditor();
+  const [scrollToInsertTick, setScrollToInsertTick] = useState(0);
+
+  React.useEffect(() => {
+    const onOpenInsert = () => {
+      setScrollToInsertTick((n) => n + 1);
+    };
+    window.addEventListener('cuzmify:open-insert-sections', onOpenInsert);
+    return () => window.removeEventListener('cuzmify:open-insert-sections', onOpenInsert);
+  }, []);
 
   return (
     <aside
@@ -551,7 +575,9 @@ export function LeftPanel() {
         }
       >
         {leftPanelTab === 'add' && <AddTab />}
-        {leftPanelTab === 'pages' && <SectionsTab service={service} />}
+        {leftPanelTab === 'pages' && (
+          <SectionsTab service={service} scrollToInsertTick={scrollToInsertTick} />
+        )}
         {leftPanelTab === 'modules' && <BusinessSetupTab />}
       </div>
     </aside>
