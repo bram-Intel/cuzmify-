@@ -2,8 +2,6 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-@import 'grapesjs/dist/css/grapes.min.css';
-
 :root {
   /* Bram Intel Light Mode Palette (DEFAULT) */
   --background: #FFFFFF;
@@ -25,14 +23,14 @@
 body {
   color: var(--text);
   background-color: var(--background);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-inter), 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6, .font-display {
-  font-family: 'Plus Jakarta Sans', 'Outfit', system-ui, sans-serif;
+  font-family: var(--font-jakarta), var(--font-outfit), 'Plus Jakarta Sans', 'Outfit', system-ui, sans-serif;
   letter-spacing: -0.02em;
 }
 

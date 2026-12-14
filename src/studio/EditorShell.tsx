@@ -12,24 +12,68 @@ import {
   Layers,
 } from 'lucide-react';
 import { TopBar } from './TopBar';
-import { LeftPanel } from './LeftPanel';
-import { RightPanel } from './RightPanel';
-import { BottomBar } from './BottomBar';
-import { MobilePreviewPane } from './MobilePreviewPane';
-import { MobileStudioRuntime } from './MobileStudioRuntime';
-import { MobileSectionsSheet } from './MobileSectionsSheet';
-import { StudioSpotlightTour } from './StudioSpotlightTour';
-import { PublishModal } from './publish/PublishModal';
-import { StudioInfrastructureHub } from './modules/StudioInfrastructureHub';
-import { getCachedDomainPlan, primeDomainPanelCache } from './modules/DomainAndProPanel';
+import { getCachedDomainPlan, primeDomainPanelCache } from './modules/domain-plan-cache';
+import { fetchStudioSitePayload } from './engine/studio-site-cache';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
 
-// Canvas must be dynamically imported — GrapesJS requires window/document
+// Code-split desktop-only, mobile-only, and on-demand modal/sheet shells for fast mobile TBT & LCP
 const Canvas = dynamic(() => import('./Canvas').then((m) => ({ default: m.Canvas })), {
   ssr: false,
   loading: () => <StudioLoader className="flex-1 h-full" />,
 });
+
+const LeftPanel = dynamic(() => import('./LeftPanel').then((m) => ({ default: m.LeftPanel })), {
+  ssr: false,
+});
+
+const RightPanel = dynamic(() => import('./RightPanel').then((m) => ({ default: m.RightPanel })), {
+  ssr: false,
+});
+
+const BottomBar = dynamic(() => import('./BottomBar').then((m) => ({ default: m.BottomBar })), {
+  ssr: false,
+});
+
+const MobilePreviewPane = dynamic(
+  () => import('./MobilePreviewPane').then((m) => ({ default: m.MobilePreviewPane })),
+  {
+    ssr: false,
+    loading: () => <StudioLoader className="flex-1 h-full" />,
+  }
+);
+
+const MobileStudioRuntime = dynamic(
+  () => import('./MobileStudioRuntime').then((m) => ({ default: m.MobileStudioRuntime })),
+  { ssr: false }
+);
+
+const MobileSectionsSheet = dynamic(
+  () => import('./MobileSectionsSheet').then((m) => ({ default: m.MobileSectionsSheet })),
+  { ssr: false }
+);
+
+const StudioSpotlightTour = dynamic(
+  () => import('./StudioSpotlightTour').then((m) => ({ default: m.StudioSpotlightTour })),
+  { ssr: false }
+);
+
+const PublishModal = dynamic(
+  () => import('./publish/PublishModal').then((m) => ({ default: m.PublishModal })),
+  { ssr: false }
+);
+
+const StudioInfrastructureHub = dynamic(
+  () => import('./modules/StudioInfrastructureHub').then((m) => ({ default: m.StudioInfrastructureHub })),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-[100] bg-white flex items-center justify-center">
+        <StudioLoader subtitle="Opening Studio module…" className="h-64" />
+      </div>
+    ),
+  }
+);
 
 function EditorShellInner() {
   const {
@@ -83,8 +127,7 @@ function EditorShellInner() {
       setLiveSiteUrl(null);
       return;
     }
-    fetch(`/api/sites?mode=studio&siteId=${encodeURIComponent(projectId)}`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchStudioSitePayload(projectId)
       .then((data) => {
         if (cancelled) return;
         const site = data?.site || (Array.isArray(data?.sites) ? data.sites[0] : null);
@@ -332,14 +375,14 @@ function EditorShellInner() {
           activeModuleModal || showPublish ? 'invisible pointer-events-none' : ''
         }`}
       >
-        {/* Desktop Left Sidebar (>=1024px) */}
-        {!isPreviewMode && isLeftPanelOpen && (
+        {/* Desktop Left Sidebar (>=1024px — only mounted & downloaded on desktop viewports) */}
+        {isDesktopViewport && !isPreviewMode && isLeftPanelOpen && (
           <div className="hidden lg:flex h-full shrink-0">
             <LeftPanel />
           </div>
         )}
 
-        {/* Viewport-Gated Runtime: Mobile Touch-Safe 60fps Owner Studio (<1024px) vs Full GrapesJS Canvas on Desktop (>=1024px) */}
+        {/* Viewport-Gated Runtime: Mobile Touch-Safe 60fps Owner Studio (<1024px) vs Desktop Canvas (>=1024px) */}
         {isDesktopViewport ? (
           <div className="hidden lg:flex lg:flex-1 lg:min-w-0 h-full">
             <Canvas />
@@ -351,8 +394,8 @@ function EditorShellInner() {
           </>
         )}
 
-        {/* Desktop Right Design Inspector (>=1024px — always ready for element styling & theme presets) */}
-        {!isPreviewMode && isRightPanelOpen && (
+        {/* Desktop Right Design Inspector (>=1024px — only mounted & downloaded on desktop viewports) */}
+        {isDesktopViewport && !isPreviewMode && isRightPanelOpen && (
           <div className="hidden lg:flex h-full shrink-0">
             <RightPanel />
           </div>
@@ -387,7 +430,7 @@ function EditorShellInner() {
       )}
 
       {/* Desktop Bottom Status Bar (>=1024px) */}
-      {!isPreviewMode && !activeModuleModal && !showPublish && (
+      {isDesktopViewport && !isPreviewMode && !activeModuleModal && !showPublish && (
         <div className="hidden lg:block">
           <BottomBar />
         </div>
@@ -481,16 +524,18 @@ function EditorShellInner() {
         );
       })()}
 
-      <MobileSectionsSheet
-        isOpen={showMobileSections}
-        initialSectionKey={mobileInitialSectionKey}
-        activePageSlug={mobileSettingsPageSlug}
-        onClose={() => {
-          setShowMobileSections(false);
-          setMobileInitialSectionKey(null);
-          setMobileSettingsPageSlug(null);
-        }}
-      />
+      {showMobileSections && (
+        <MobileSectionsSheet
+          isOpen={showMobileSections}
+          initialSectionKey={mobileInitialSectionKey}
+          activePageSlug={mobileSettingsPageSlug}
+          onClose={() => {
+            setShowMobileSections(false);
+            setMobileInitialSectionKey(null);
+            setMobileSettingsPageSlug(null);
+          }}
+        />
+      )}
 
       <StudioSpotlightTour
         disabled={Boolean(isPreviewMode || activeModuleModal || showPublish || showMobileSections)}

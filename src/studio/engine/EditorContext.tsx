@@ -121,6 +121,7 @@ export function EditorProvider({
   initialWhatsapp,
   initialInstagram,
   initialTemplate,
+  initialBlueprint = null,
 }: {
   children: React.ReactNode;
   initialBusinessName: string;
@@ -132,6 +133,7 @@ export function EditorProvider({
   initialWhatsapp?: string;
   initialInstagram?: string;
   initialTemplate?: string;
+  initialBlueprint?: BusinessBlueprint | null;
 }) {
   const [service, setService] = useState<EditorService | null>(null);
   const [breakpoint, setBreakpoint] = useState<Breakpoint>('desktop');
@@ -164,8 +166,12 @@ export function EditorProvider({
     return snap.blueprint;
   }, [currentUserId, projectId]);
 
-  const [blueprint, setBlueprint] = useState<BusinessBlueprint | null>(initialCachedSnapshot);
-  const [isHydratingSite, setIsHydratingSite] = useState<boolean>(() => !initialCachedSnapshot);
+  const [blueprint, setBlueprint] = useState<BusinessBlueprint | null>(
+    () => initialBlueprint || initialCachedSnapshot
+  );
+  const [isHydratingSite, setIsHydratingSite] = useState<boolean>(
+    () => !(initialBlueprint || initialCachedSnapshot)
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

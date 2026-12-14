@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Instagram,
   Scissors,
@@ -55,8 +56,17 @@ import {
   formatMcpElementReference,
   type CapturedElementSnapshot,
 } from './mcp-target-clipboard';
-import { AIPanel, type AIPanelAppliedPayload } from './ai/AIPanel';
+import type { AIPanelAppliedPayload } from './ai/AIPanel';
 import { buildPageSectionsForSlug, type CanonicalSectionItem } from './sections-catalog';
+
+const AIPanel = dynamic(() => import('./ai/AIPanel').then((m) => ({ default: m.AIPanel })), {
+  ssr: false,
+  loading: () => (
+    <div className="flex-1 flex items-center justify-center p-8 text-xs font-mono text-slate-500">
+      Loading Cuzmify AI…
+    </div>
+  ),
+});
 
 /**
  * Memoized canonical React site renderer so local modal/drawer/input state updates never re-render preview nodes.

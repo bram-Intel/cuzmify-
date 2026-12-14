@@ -26,6 +26,7 @@ import {
   resolveAssetMediaKind,
 } from '@/core/media-utils';
 import { buildCanonicalPageSections, CANONICAL_BODY_ORDER } from '../sections-catalog';
+import { fetchStudioSitePayload } from './studio-site-cache';
 
 export class EditorService {
   private adapter: GrapesAdapter | HeadlessBlueprintAdapter;
@@ -1310,7 +1311,7 @@ export class EditorService {
 
   async loadFromDatabase(
     projectId: string,
-    opts?: { allowFallback?: boolean }
+    opts?: { allowFallback?: boolean; forceFresh?: boolean }
   ): Promise<{
     loaded: boolean;
     siteId?: string;
@@ -1319,9 +1320,8 @@ export class EditorService {
     blueprint?: BusinessBlueprint;
   }> {
     try {
-      const res = await fetch(`/api/sites?mode=studio&siteId=${encodeURIComponent(projectId)}`, { cache: 'no-store' });
-      if (!res.ok) return { loaded: false };
-      const data = await res.json();
+      const data = await fetchStudioSitePayload(projectId, { forceFresh: opts?.forceFresh });
+      if (!data) return { loaded: false };
       const sites = Array.isArray(data?.sites) ? data.sites : [];
       const exactMatch = sites.find((s: any) => s.id === projectId);
       const site = exactMatch || (opts?.allowFallback !== false ? sites[0] : undefined);
@@ -1438,7 +1438,7 @@ export class EditorService {
     const prevStamp = `${resolveTemplateEngineId(prevBp?.templateId)}:${prevBp?.updatedAt || ''}`;
     this.lastSyncedCanvasKey = '';
     const targetId = this.activeSiteId || projectId;
-    const res = await this.loadFromDatabase(targetId, { allowFallback: true });
+    const res = await this.loadFromDatabase(targetId, { allowFallback: true, forceFresh: true });
     if (!res.loaded || !res.blueprint) {
       return { refreshed: false, updated: false };
     }
@@ -1466,9 +1466,8 @@ export class EditorService {
   }> {
     try {
       const targetId = this.activeSiteId || projectId;
-      const res = await fetch(`/api/sites?mode=studio&siteId=${encodeURIComponent(targetId)}`, { cache: 'no-store' });
-      if (!res.ok) return { synced: false };
-      const data = await res.json();
+      const data = await fetchStudioSitePayload(targetId, { forceFresh: true });
+      if (!data) return { synced: false };
       const sites = Array.isArray(data?.sites) ? data.sites : [];
       const site = sites.find((s: any) => s.id === targetId) || sites[0];
       if (!site?.blueprintData) return { synced: false };

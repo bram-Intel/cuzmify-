@@ -1,11 +1,33 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
+import { Inter, Outfit, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { Providers } from '@/components/auth/Providers';
 import { isPlatformHost } from '@/lib/host-routing';
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-inter',
+});
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  display: 'swap',
+  variable: '--font-outfit',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  display: 'swap',
+  variable: '--font-jakarta',
+});
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -102,14 +124,12 @@ export default async function RootLayout({
   const showPlatformChrome = isPlatformHost(host);
 
   return (
-    <html lang="en" className="light scroll-smooth" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`light scroll-smooth ${inter.variable} ${outfit.variable} ${plusJakartaSans.variable}`}
+      suppressHydrationWarning
+    >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
         {showPlatformChrome && (
           <>
             <script
