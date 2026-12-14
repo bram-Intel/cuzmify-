@@ -23,7 +23,10 @@ function ServiceMediaThumb({ srv, style }: { srv: ServiceItem; style: React.CSSP
     <img
       src={srv.imageUrl}
       alt={srv.name}
+      width={640}
+      height={400}
       loading="lazy"
+      decoding="async"
       data-cuzmify-img-role="service"
       data-cuzmify-target-id={srv.id}
       style={style}

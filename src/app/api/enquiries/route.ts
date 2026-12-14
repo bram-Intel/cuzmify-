@@ -4,6 +4,7 @@ import { auth } from '@/auth';
 import { buildCustomerToVendorWhatsAppUrl, buildVendorReplyWhatsAppUrl } from '@/lib/enquiry-utils';
 import { sendEnquiryNotificationEmail } from '@/lib/email';
 import { notifyCreatorEvent } from '@/lib/push-server';
+import { revalidatePublicSiteDatesCache } from '@/lib/public-site-loader';
 
 async function resolveUserId() {
   const session = await auth();
@@ -225,6 +226,10 @@ export async function PATCH(req: Request) {
       include: { site: { select: { id: true, name: true, subdomain: true } } },
     });
 
+    if (status === 'blocked' || existing.status === 'blocked') {
+      revalidatePublicSiteDatesCache(updated.siteId);
+    }
+
     return NextResponse.json({ success: true, enquiry: updated });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to update enquiry' }, { status: 500 });
@@ -282,6 +287,10 @@ export async function PUT(req: Request) {
       include: { site: { select: { id: true, name: true, subdomain: true } } },
     });
 
+    if (mode === 'block') {
+      revalidatePublicSiteDatesCache(site.id);
+    }
+
     return NextResponse.json({ success: true, enquiry: created });
   } catch (err: any) {
     console.error('[PUT /api/enquiries Error]:', err);
@@ -314,6 +323,9 @@ export async function DELETE(req: Request) {
     }
 
     await prisma.enquiry.delete({ where: { id } });
+    if (existing.status === 'blocked') {
+      revalidatePublicSiteDatesCache(existing.siteId);
+    }
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to delete entry' }, { status: 500 });

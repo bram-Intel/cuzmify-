@@ -16,6 +16,7 @@ import {
   resolvePublicSiteBasePath,
 } from '@/lib/public-site-loader';
 import { resolvePublishedSiteSnapshot } from '@/lib/publish-state';
+import { getAssetPosterUrl, getAssetRenderSource, resolveAssetMediaKind } from '@/core/media-utils';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import Link from 'next/link';
 import { ArrowRight, Globe } from 'lucide-react';
@@ -97,6 +98,19 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
   const jsonLd = buildPublicSiteJsonLd(site as any);
   const faqJsonLd = buildPublicSiteFaqJsonLd(site as any);
 
+  let heroPreloadUrl: string | null = null;
+  if (parsedBlueprint && !parsedBlueprint.designOverrides?.hideHeroImage) {
+    const vault = Array.isArray(parsedBlueprint.mediaVault) ? parsedBlueprint.mediaVault : [];
+    const heroAsset = vault.find((a) => a.type === 'hero') || vault[0];
+    if (heroAsset) {
+      const kind = resolveAssetMediaKind(heroAsset);
+      const src = kind === 'video' ? getAssetPosterUrl(heroAsset) : getAssetRenderSource(heroAsset);
+      if (src && (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('/'))) {
+        heroPreloadUrl = src;
+      }
+    }
+  }
+
   const [unavailableDates, basePath] = await Promise.all([
     parsedBlueprint ? getSiteUnavailableDateKeys(site.id) : Promise.resolve([]),
     resolvePublicSiteBasePath(domain),
@@ -106,6 +120,9 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      {heroPreloadUrl && (
+        <link rel="preload" as="image" href={heroPreloadUrl} fetchPriority="high" />
+      )}
       <link href={fontUrl} rel="stylesheet" />
       <style
         dangerouslySetInnerHTML={{

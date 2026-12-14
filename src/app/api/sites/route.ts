@@ -7,6 +7,7 @@ import { createDefaultBlueprint, type CurrencyCode, type MediaVaultAsset } from 
 import { renderTemplateEngine } from '@/core/template-engines';
 import { resolveUniqueSubdomain } from '@/lib/subdomain';
 import { hasUnpublishedDraftChanges } from '@/lib/publish-state';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 async function resolveUserId() {
   const session = await auth();
@@ -250,13 +251,21 @@ export async function DELETE(req: Request) {
     const siteId = url.searchParams.get('siteId');
 
     if (siteId) {
+      const target = await prisma.site.findFirst({
+        where: { id: siteId, userId },
+        select: { id: true, name: true, subdomain: true, domain: true, customDomain: true },
+      });
       await prisma.site.deleteMany({
         where: { id: siteId, userId },
       });
+      if (target) {
+        revalidatePublicSiteCache(target);
+      }
       return NextResponse.json({ success: true, message: 'Website project deleted.' });
     }
 
     await prisma.site.deleteMany({ where: { userId } });
+    revalidatePublicSiteCache();
     return NextResponse.json({ success: true, message: 'All user sites reset successfully.' });
   } catch (err: any) {
     console.error('[API DELETE /api/sites Error]:', err);

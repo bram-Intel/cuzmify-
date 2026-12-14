@@ -87,7 +87,10 @@ export function PortfolioLightboxIsland({
               <img
                 src={item.src}
                 alt={item.alt}
+                width={600}
+                height={800}
                 loading="lazy"
+                decoding="async"
                 data-cuzmify-img-role="gallery"
                 data-cuzmify-media-kind="image"
                 data-cuzmify-asset-id={item.id}

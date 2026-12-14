@@ -34,6 +34,9 @@ export function BeforeAfterIsland({
       <img
         src={afterImageUrl}
         alt={afterLabel}
+        width={860}
+        height={645}
+        decoding="async"
         data-cuzmify-img-role="before_after_after"
         data-cuzmify-section-id={sectionId}
         className="cz-compare-img"
@@ -43,6 +46,9 @@ export function BeforeAfterIsland({
         <img
           src={beforeImageUrl}
           alt={beforeLabel}
+          width={860}
+          height={645}
+          decoding="async"
           data-cuzmify-img-role="before_after_before"
           data-cuzmify-section-id={sectionId}
           className="cz-compare-img"

@@ -15,6 +15,7 @@ import {
   verifyUserMcpToken,
 } from '@/lib/mcp/mcp-auth';
 import { MCP_CORS_HEADERS } from '@/lib/mcp/mcp-oauth';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 type McpAuthResult =
   | { status: 'authenticated'; userId: string }
@@ -312,6 +313,14 @@ export async function POST(req: Request) {
             updatedAt: new Date(),
           },
         });
+        revalidatePublicSiteCache({
+          id: site.id,
+          name: bp.profile.name || site.name,
+          subdomain: cleanSlug,
+          domain: site.domain,
+          customDomain: site.customDomain,
+          previousSubdomain: site.subdomain,
+        });
         const origin = new URL(req.url).origin;
         const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
         const canonicalLiveUrl = rootDomain ? `https://${cleanSlug}.${rootDomain}` : `${origin}${liveUrl}`;
@@ -345,6 +354,13 @@ export async function POST(req: Request) {
             status: 'draft',
             updatedAt: new Date(),
           },
+        });
+        revalidatePublicSiteCache({
+          id: site.id,
+          name: site.name,
+          subdomain: site.subdomain,
+          domain: site.domain,
+          customDomain: site.customDomain,
         });
         return mcpJson({
           jsonrpc: '2.0',

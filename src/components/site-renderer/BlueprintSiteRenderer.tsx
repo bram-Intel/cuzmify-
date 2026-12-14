@@ -243,11 +243,16 @@ export function BlueprintSiteRenderer({
                     <img
                       src={matchedSubPage.heroImageUrl}
                       alt={matchedSubPage.title}
+                      width={1200}
+                      height={675}
+                      fetchPriority="high"
+                      decoding="sync"
                       data-cuzmify-img-role="subpage_hero"
                       data-cuzmify-page-slug={matchedSubPage.slug}
                       data-cuzmify-media-kind="image"
                       style={{
                         width: '100%',
+                        aspectRatio: '16 / 9',
                         maxHeight: 460,
                         objectFit: 'cover',
                         borderRadius: 20,

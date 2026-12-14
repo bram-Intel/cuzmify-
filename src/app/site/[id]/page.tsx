@@ -1,6 +1,5 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
-import { prisma } from '@/lib/prisma';
 import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
 import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
@@ -12,7 +11,8 @@ import {
   buildPublicSiteMetadata,
   serializeJsonLd,
 } from '@/lib/seo-metadata';
-import { parseEventDateToKey } from '@/lib/calendar-utils';
+import { getPublicSiteById, getSiteUnavailableDateKeys } from '@/lib/public-site-loader';
+import { getAssetPosterUrl, getAssetRenderSource, resolveAssetMediaKind } from '@/core/media-utils';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 
 interface SitePageProps {
@@ -21,26 +21,14 @@ interface SitePageProps {
 
 export async function generateMetadata({ params }: SitePageProps): Promise<Metadata> {
   const { id } = await params;
-  const site = await prisma.site.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      subdomain: true,
-      customDomain: true,
-      category: true,
-      whatsappPhone: true,
-      blueprintData: true,
-      updatedAt: true,
-    },
-  });
+  const site = await getPublicSiteById(id);
 
-  return buildPublicSiteMetadata(site);
+  return buildPublicSiteMetadata(site as any);
 }
 
 export default async function PublicSitePage({ params }: SitePageProps) {
   const { id } = await params;
-  const site = await prisma.site.findUnique({ where: { id } });
+  const site = await getPublicSiteById(id);
 
   if (!site) notFound();
 
@@ -65,27 +53,31 @@ export default async function PublicSitePage({ params }: SitePageProps) {
   if (!parsedBlueprint && !finalHtml) notFound();
 
   const fontUrl = TEMPLATE_ENGINES[tplId]?.googleFontsUrl || TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
-  const jsonLd = buildPublicSiteJsonLd(site);
-  const faqJsonLd = buildPublicSiteFaqJsonLd(site);
+  const jsonLd = buildPublicSiteJsonLd(site as any);
+  const faqJsonLd = buildPublicSiteFaqJsonLd(site as any);
 
-  let unavailableDates: string[] = [];
-  if (parsedBlueprint) {
-    try {
-      const blockedRows = await prisma.enquiry.findMany({
-        where: { siteId: site.id, status: 'blocked' },
-        select: { eventDate: true },
-        take: 120,
-      });
-      unavailableDates = blockedRows
-        .map((r: { eventDate: string | null }) => parseEventDateToKey(r.eventDate))
-        .filter((k: string | null): k is string => Boolean(k));
-    } catch {}
+  let heroPreloadUrl: string | null = null;
+  if (parsedBlueprint && !parsedBlueprint.designOverrides?.hideHeroImage) {
+    const vault = Array.isArray(parsedBlueprint.mediaVault) ? parsedBlueprint.mediaVault : [];
+    const heroAsset = vault.find((a) => a.type === 'hero') || vault[0];
+    if (heroAsset) {
+      const kind = resolveAssetMediaKind(heroAsset);
+      const src = kind === 'video' ? getAssetPosterUrl(heroAsset) : getAssetRenderSource(heroAsset);
+      if (src && (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('/'))) {
+        heroPreloadUrl = src;
+      }
+    }
   }
+
+  const unavailableDates = parsedBlueprint ? await getSiteUnavailableDateKeys(site.id) : [];
 
   return (
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      {heroPreloadUrl && (
+        <link rel="preload" as="image" href={heroPreloadUrl} fetchPriority="high" />
+      )}
       <link href={fontUrl} rel="stylesheet" />
       <style dangerouslySetInnerHTML={{ __html: RESPONSIVE_CORE_CSS }} />
       <script

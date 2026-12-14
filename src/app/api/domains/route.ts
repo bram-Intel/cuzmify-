@@ -14,6 +14,7 @@ import {
   VERCEL_FALLBACK_APEX_IP,
   VERCEL_NAMESERVERS,
 } from '@/lib/domain-registrar';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 async function resolveSessionUser() {
   const session = await auth();
@@ -100,6 +101,15 @@ export async function POST(req: Request) {
         domain: cleanDomain,
         domainVerified: liveConfig.verifiedOnVercel,
       },
+    });
+    revalidatePublicSiteCache({
+      id: site.id,
+      name: site.name,
+      subdomain: site.subdomain,
+      domain: updated.domain,
+      customDomain: updated.customDomain,
+      previousDomain: site.domain,
+      previousCustomDomain: site.customDomain,
     });
 
     return NextResponse.json({
@@ -367,6 +377,14 @@ export async function DELETE(req: Request) {
         domain: fallbackSubdomain,
         domainVerified: false,
       },
+    });
+    revalidatePublicSiteCache({
+      id: site.id,
+      name: site.name,
+      subdomain: site.subdomain,
+      domain: fallbackSubdomain,
+      previousDomain: site.domain,
+      previousCustomDomain: site.customDomain,
     });
 
     return NextResponse.json({ success: true });

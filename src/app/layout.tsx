@@ -126,7 +126,11 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`light scroll-smooth ${inter.variable} ${outfit.variable} ${plusJakartaSans.variable}`}
+      className={
+        showPlatformChrome
+          ? `light scroll-smooth ${inter.variable} ${outfit.variable} ${plusJakartaSans.variable}`
+          : 'light scroll-smooth'
+      }
       suppressHydrationWarning
     >
       <head>
@@ -147,12 +151,16 @@ export default async function RootLayout({
         )}
       </head>
       <body className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#0F172A] antialiased selection:bg-[#0D5771] selection:text-white font-sans" suppressHydrationWarning>
-        <Providers>
-          {showPlatformChrome && <PwaRegistrar />}
-          {showPlatformChrome && <Header />}
+        {showPlatformChrome ? (
+          <Providers>
+            <PwaRegistrar />
+            <Header />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </Providers>
+        ) : (
           <main className="flex-1">{children}</main>
-          {showPlatformChrome && <Footer />}
-        </Providers>
+        )}
       </body>
     </html>
   );

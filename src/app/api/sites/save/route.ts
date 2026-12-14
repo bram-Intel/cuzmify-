@@ -6,6 +6,7 @@ import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES } from 
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import { isSubdomainUniqueError, resolveUniqueSubdomain } from '@/lib/subdomain';
 import { hasUnpublishedDraftChanges } from '@/lib/publish-state';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 async function readOnboardingIgToken(): Promise<{ accessToken?: string; expiresAt?: Date; handle?: string }> {
   try {
@@ -214,6 +215,18 @@ export async function POST(req: Request) {
             updatedAt: new Date(),
           },
         });
+        if (isPublishing || status !== undefined || body.subdomain !== undefined || body.customDomain !== undefined) {
+          revalidatePublicSiteCache({
+            id: savedSite.id,
+            name: savedSite.name,
+            subdomain: savedSite.subdomain,
+            domain: savedSite.domain,
+            customDomain: savedSite.customDomain,
+            previousSubdomain: existing.subdomain,
+            previousDomain: existing.domain,
+            previousCustomDomain: existing.customDomain,
+          });
+        }
       } else {
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId);
         savedSite = await createSiteWithUniqueSubdomain(desiredSubdomainInput, (uniqueSub) =>
@@ -326,6 +339,18 @@ export async function POST(req: Request) {
             updatedAt: new Date(),
           },
         });
+        if (isPublishing || status !== undefined || body.subdomain !== undefined || body.customDomain !== undefined) {
+          revalidatePublicSiteCache({
+            id: savedSite.id,
+            name: savedSite.name,
+            subdomain: savedSite.subdomain,
+            domain: savedSite.domain,
+            customDomain: savedSite.customDomain,
+            previousSubdomain: existing.subdomain,
+            previousDomain: existing.domain,
+            previousCustomDomain: existing.customDomain,
+          });
+        }
       } else {
         const resolvedTplId = resolveTemplateEngineId(templateId || parsedBlueprint?.templateId);
         savedSite = await createSiteWithUniqueSubdomain(desiredSubdomainInput, (uniqueSub) =>
@@ -370,6 +395,15 @@ export async function POST(req: Request) {
             },
           })
         );
+      }
+      if (isPublishing) {
+        revalidatePublicSiteCache({
+          id: savedSite.id,
+          name: savedSite.name,
+          subdomain: savedSite.subdomain,
+          domain: savedSite.domain,
+          customDomain: savedSite.customDomain,
+        });
       }
     }
 

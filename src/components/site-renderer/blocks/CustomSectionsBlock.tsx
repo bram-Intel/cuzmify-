@@ -662,12 +662,19 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
               <img
                 src={mediaUrl}
                 alt={sec.title}
+                width={960}
+                height={720}
                 loading="lazy"
+                decoding="async"
                 data-cuzmify-img-role="custom_section_media"
                 data-cuzmify-section-id={sec.id}
                 data-cuzmify-page-slug={activePageSlug || ''}
                 data-cuzmify-media-kind="image"
-                style={{ border: `1px solid ${tokens.borderVar}`, cursor: studioEditable ? 'pointer' : undefined }}
+                style={{
+                  border: `1px solid ${tokens.borderVar}`,
+                  aspectRatio: '4 / 3',
+                  cursor: studioEditable ? 'pointer' : undefined,
+                }}
               />
             )}
           </div>
@@ -830,7 +837,10 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
               <img
                 src={directMedia}
                 alt={sec.title}
+                width={960}
+                height={540}
                 loading="lazy"
+                decoding="async"
                 data-cuzmify-img-role="custom_section_media"
                 data-cuzmify-section-id={sec.id}
                 data-cuzmify-page-slug={ctx.activePageSlug || ''}
@@ -893,7 +903,10 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
                   <img
                     src={it.imageUrl}
                     alt={it.label}
+                    width={640}
+                    height={480}
                     loading="lazy"
+                    decoding="async"
                     data-cuzmify-img-role="custom_card_image"
                     data-cuzmify-section-id={sec.id}
                     data-cuzmify-item-index={rawIdx}

@@ -377,6 +377,7 @@ export const ENGINE_PRIMITIVES_CSS = `
   .cz-split-media img,
   .cz-split-media video {
     width: 100%;
+    aspect-ratio: 4 / 3;
     height: auto;
     max-height: 520px;
     object-fit: cover;

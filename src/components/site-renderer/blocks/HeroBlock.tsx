@@ -42,6 +42,8 @@ function HeroMediaElement({
       src={src}
       alt={asset.name || 'Featured work'}
       className={className}
+      fetchPriority={role === 'hero' ? 'high' : undefined}
+      decoding={role === 'hero' ? 'sync' : 'async'}
       data-cuzmify-img-role={role}
       data-cuzmify-media-kind="image"
       data-cuzmify-asset-id={asset.id}

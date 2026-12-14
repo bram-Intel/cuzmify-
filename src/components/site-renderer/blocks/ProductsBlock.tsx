@@ -94,7 +94,10 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                       <img
                         src={p.imageUrl}
                         alt={p.name}
+                        width={640}
+                        height={480}
                         loading="lazy"
+                        decoding="async"
                         data-cuzmify-img-role="product"
                         data-cuzmify-target-id={p.id}
                         data-cuzmify-media-kind="image"

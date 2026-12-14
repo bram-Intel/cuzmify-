@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { verifyPaystackWebhookSignature } from '@/lib/billing';
 import { sendProUpgradeEmail } from '@/lib/email';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 /**
  * Signed Paystack Webhook (`POST /api/billing/paystack/webhook`)
@@ -36,9 +37,10 @@ export async function POST(req: Request) {
         const s = await prisma.site.update({
           where: { id: meta.siteId },
           data: { plan: 'pro' },
-          select: { name: true },
+          select: { id: true, name: true, subdomain: true, domain: true, customDomain: true },
         });
         upgradedSiteName = s.name;
+        revalidatePublicSiteCache(s);
       }
       if (meta.userId) {
         const u = await prisma.user.update({

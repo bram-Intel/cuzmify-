@@ -121,6 +121,9 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      {matchedPage.heroImageUrl && (
+        <link rel="preload" as="image" href={matchedPage.heroImageUrl} fetchPriority="high" />
+      )}
       <link href={fontUrl} rel="stylesheet" />
       <style dangerouslySetInnerHTML={{ __html: RESPONSIVE_CORE_CSS }} />
       <script

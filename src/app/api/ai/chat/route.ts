@@ -21,6 +21,7 @@ import {
   classifyAiCopilotMode,
   type AiTargetElementPayload,
 } from '@/lib/ai-copilot-context';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 export const maxDuration = 120; // Allow full AI visual synthesis on Vercel/Node
 
@@ -554,6 +555,16 @@ VENDOR REQUEST: "${message}"`;
                 updatedAt: new Date(),
               },
             });
+            if (shouldPublish || shouldUnpublish) {
+              revalidatePublicSiteCache({
+                id: dbSite.id,
+                name: bpCursor.profile.name || dbSite.name,
+                subdomain: cleanSub,
+                domain: dbSite.domain,
+                customDomain: dbSite.customDomain,
+                previousSubdomain: dbSite.subdomain,
+              });
+            }
             savedToAccount = true;
           }
 
