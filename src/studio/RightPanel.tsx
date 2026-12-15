@@ -35,9 +35,10 @@ import {
   Upload,
   Check,
   Copy,
+  Globe,
+  Briefcase,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
-import { DESIGN_TOKENS } from './theme/DesignTokens';
 import { AIEngine } from './ai/AIEngine';
 import {
   buildElementSnapshotFromSelection,
@@ -46,8 +47,10 @@ import {
 } from './mcp-target-clipboard';
 import { buildPageSectionsForSlug, type CanonicalSectionItem } from './sections-catalog';
 import { SectionSettingsPanel } from './SectionSettingsPanel';
+import { TemplateGalleryModal } from './TemplateGalleryModal';
+import { BrandColorPicker } from '@/components/ui/BrandColorPicker';
+import { resolveTemplateEngineId } from '@/core/template-engines';
 import type { BlueprintSlotId } from '@/core/blueprint-schema';
-import type { ThemeName } from '@/core/project-schema';
 
 // ── Color Sanitizer ─────────────────────────────────────────────────────────
 function ensureHexColor(color?: string, fallback: string = '#FFFFFF'): string {
@@ -1195,34 +1198,40 @@ function AdvancedDrawer({ service }: { service: ReturnType<typeof useEditor>['se
 // ── No Selection Panel ──────────────────────────────────────────────────────
 function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
   const {
-    theme,
-    handleThemeChange,
-    templateId,
-    handleTemplateSwitch,
+    activePreset,
     setActiveModuleModal,
     blueprint,
     service,
+    projectId,
+    theme,
+    handleSave,
+    setSaveToast,
     activePageSlug,
   } = useEditor();
+  const [showTemplateGallery, setShowTemplateGallery] = useState(false);
+
   const activeSections = React.useMemo(
     () => buildPageSectionsForSlug(blueprint, activePageSlug),
     [blueprint, activePageSlug]
   );
 
-  const THEMES: { id: ThemeName; label: string }[] = [
-    { id: 'bram-light', label: 'Bram Light' },
-    { id: 'luxury', label: 'Luxury Gold' },
-    { id: 'dark-obsidian', label: 'Dark Obsidian' },
-    { id: 'editorial', label: 'Editorial' },
-    { id: 'minimal', label: 'Minimal' },
-    { id: 'modern', label: 'Modern' },
-  ];
-
-  const STYLES: { id: 'editorial-atelier' | 'noir-showcase' | 'modern-studio'; name: string; sub: string; dot: string }[] = [
-    { id: 'editorial-atelier', name: 'Editorial Atelier', sub: 'Warm ivory & serif menu', dot: '#9A6B4C' },
-    { id: 'noir-showcase', name: 'Noir Showcase', sub: 'Dark cinema & bold gallery', dot: '#09090B' },
-    { id: 'modern-studio', name: 'Modern Studio', sub: 'Crisp cards & sticky bar', dot: '#0D5771' },
-  ];
+  const handleBrandColorChange = (nextColor?: string) => {
+    if (!service || !blueprint) return;
+    const draft = JSON.parse(JSON.stringify(blueprint));
+    draft.profile = { ...(draft.profile || {}), brandColor: nextColor || undefined };
+    const activeTpl = resolveTemplateEngineId(draft.templateId);
+    if (!draft.templateDesignOverrides) draft.templateDesignOverrides = {};
+    const prevOv = draft.templateDesignOverrides[activeTpl] || draft.designOverrides || {};
+    const nextOv = { ...prevOv, accentColor: nextColor || undefined };
+    draft.designOverrides = nextOv;
+    draft.templateDesignOverrides[activeTpl] = nextOv;
+    draft.updatedAt = new Date().toISOString();
+    service.applyExternalBlueprint(draft, projectId);
+    service.saveToLocalStorage(projectId, theme);
+    void handleSave(true);
+    setSaveToast(nextColor ? '✓ Updated brand accent color' : '✓ Reset to template color');
+    setTimeout(() => setSaveToast(null), 2000);
+  };
 
   return (
     <div className="space-y-3">
@@ -1268,38 +1277,52 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
         </div>
       )}
 
-      {/* 1-Tap Lossless Website Style Switcher */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2">
+      {/* Active Template & AI Layout Gallery Shortcut */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono border-b border-slate-100 pb-2">
+          <span className="flex items-center gap-1.5">
+            <Layout className="w-3.5 h-3.5 text-[#0D5771]" />
+            <span>Template &amp; Layout</span>
+          </span>
+          <div className="flex items-center gap-1">
+            {[activePreset.swatches[0], activePreset.swatches[2], activePreset.swatches[3]].map((hex, i) => (
+              <span
+                key={`rp-sw-${i}`}
+                className="w-2.5 h-2.5 rounded-full border border-black/15"
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-900 truncate">
+              {blueprint?.templatePresetId ? activePreset.name : 'AI Custom Layout'}
+            </p>
+            <p className="text-[10px] text-slate-500 truncate">{activePreset.vibe}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowTemplateGallery(true)}
+          className="w-full py-2 px-3 rounded-xl bg-[#0D5771] hover:bg-[#094156] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+        >
+          <CuzmifyAiIcon className="w-3.5 h-3.5" />
+          <span>Browse Templates &amp; AI Layout</span>
+        </button>
+      </div>
+
+      {/* Live Brand Signature Color */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2.5">
         <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono border-b border-slate-100 pb-2">
-          <Layout className="w-3.5 h-3.5 text-[#0D5771]" />
-          <span>Website Layout Engine</span>
+          <Palette className="w-3.5 h-3.5 text-[#0D5771]" />
+          <span>Brand Accent Color</span>
         </div>
-        <div className="space-y-1.5">
-          {STYLES.map((st) => {
-            const active = templateId === st.id;
-            return (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => handleTemplateSwitch(st.id)}
-                className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                  active
-                    ? 'border-[#0D5771] bg-[#0D5771]/6'
-                    : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-3 h-3 rounded-full shrink-0 border border-black/15" style={{ background: st.dot }} />
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{st.name}</p>
-                    <p className="text-[10px] text-slate-500 truncate">{st.sub}</p>
-                  </div>
-                </div>
-                {active && <Check className="w-3.5 h-3.5 text-[#0D5771] shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
+        <BrandColorPicker
+          value={blueprint?.profile?.brandColor}
+          onChange={handleBrandColorChange}
+          compact
+        />
       </div>
 
       {/* Quick Content Shortcuts */}
@@ -1312,61 +1335,42 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
           <button
             type="button"
             onClick={() => setActiveModuleModal('media')}
-            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer text-left"
+            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer flex items-center gap-1.5"
           >
-            📷 IG &amp; Photos
+            <ImageIcon className="w-3.5 h-3.5 text-[#0D5771] shrink-0" />
+            <span className="truncate">IG &amp; Photos</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveModuleModal('services')}
-            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer text-left"
+            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer flex items-center gap-1.5"
           >
-            Services
+            <Briefcase className="w-3.5 h-3.5 text-[#0D5771] shrink-0" />
+            <span className="truncate">Services</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveModuleModal('whatsapp')}
-            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer text-left"
+            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer flex items-center gap-1.5"
           >
-            💬 WhatsApp
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="truncate">WhatsApp</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveModuleModal('payments')}
-            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer text-left truncate"
+            className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-800 cursor-pointer flex items-center gap-1.5"
           >
-            🌐 Domain &amp; Pro
+            <Globe className="w-3.5 h-3.5 text-[#0D5771] shrink-0" />
+            <span className="truncate">Domain &amp; Pro</span>
           </button>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2">
-        <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono border-b border-slate-100 pb-2">
-          <Palette className="w-3.5 h-3.5 text-[#0D5771]" />
-          <span>Color Mood Presets</span>
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {THEMES.map((t) => {
-            const tok = DESIGN_TOKENS[t.id];
-            const isSelected = theme === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => handleThemeChange(t.id)}
-                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer ${
-                  isSelected
-                    ? 'border-[#0D5771] bg-[#0D5771]/10 text-[#0D5771] font-bold'
-                    : 'border-slate-200 bg-slate-50 hover:border-[#0D5771]/40 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <div className="w-3 h-3 rounded-full shrink-0 border border-slate-300" style={{ background: tok.colorSecondary }} />
-                <span className="text-[11px] font-semibold truncate">{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <TemplateGalleryModal
+        isOpen={showTemplateGallery}
+        onClose={() => setShowTemplateGallery(false)}
+      />
     </div>
   );
 }
