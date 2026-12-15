@@ -114,29 +114,36 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           ? 12
           : tokens.ctaRadius;
 
-  const headline =
+  const stripStrayMd = (s: string) =>
+    s.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1');
+
+  const headline = stripStrayMd(
     copy.headline ||
-    profile.tagline ||
-    (templateId === 'editorial-atelier'
-      ? `${niche.label}${locationLine ? ` in ${locationLine}` : ''}`
-      : templateId === 'modern-studio'
-        ? `${profile.name} — ${niche.shortLabel}`
-        : profile.name);
+      profile.tagline ||
+      (templateId === 'editorial-atelier'
+        ? `${niche.label}${locationLine ? ` in ${locationLine}` : ''}`
+        : templateId === 'modern-studio'
+          ? `${profile.name} — ${niche.shortLabel}`
+          : profile.name)
+  );
 
-  const subheadline =
+  const subheadline = stripStrayMd(
     copy.subheadline ||
-    profile.bio ||
-    (templateId === 'editorial-atelier'
-      ? igHandle
-        ? `Explore selected work from @${igHandle} and check availability directly.`
-        : 'Explore selected work and enquire directly below.'
-      : templateId === 'modern-studio'
-        ? locationLine
-          ? `Serving clients in ${locationLine}. View packages and book directly below.`
-          : 'View our packages, recent work, and check availability directly below.'
-        : `${niche.label}${locationLine ? ` • ${locationLine}` : ''}`);
+      profile.bio ||
+      (templateId === 'editorial-atelier'
+        ? igHandle
+          ? `Explore selected work from @${igHandle} and check availability directly.`
+          : 'Explore selected work and enquire directly below.'
+        : templateId === 'modern-studio'
+          ? locationLine
+            ? `Serving clients in ${locationLine}. View packages and book directly below.`
+            : 'View our packages, recent work, and check availability directly below.'
+          : `${niche.label}${locationLine ? ` • ${locationLine}` : ''}`)
+  );
 
-  const heroBadge = copy.heroBadge || `${niche.shortLabel}${locationLine ? ` • ${locationLine}` : ''}`;
+  const heroBadge = stripStrayMd(
+    copy.heroBadge || `${niche.shortLabel}${locationLine ? ` • ${locationLine}` : ''}`
+  );
   const isTechMood = overrides?.fontMood === 'tech_mono';
   const isSoftLuxe = overrides?.fontMood === 'soft_luxe';
   const formattedHeroBadge = isSoftLuxe ? `✦  ${heroBadge}  ✦` : heroBadge;
@@ -199,6 +206,10 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   if (requestedLayout === 'split_bleed') {
     const hasMedia = Boolean(heroAsset && !hideHeroImage);
     const socialPillBg = tokens.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.06)';
+    const framedShape =
+      overrides?.heroImageShape === 'circle' || overrides?.heroImageShape === 'arch'
+        ? overrides.heroImageShape
+        : null;
     return (
       <section
         id="hero"
@@ -207,44 +218,104 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         className="cz-hero-split-bleed"
       >
         {hasMedia && heroAsset ? (
-          <div
-            className="cz-hero-split-bleed-media cz-hero-media"
-            style={{ background: tokens.isDark ? '#111118' : '#E7E5E0' }}
-          >
-            {useSlideshow ? (
-              <HeroSlideshowIsland
-                slides={slideshowAssets}
-                intervalSec={slideshowIntervalSec}
-                variant="background"
-              />
-            ) : (
-              <HeroMediaElement asset={heroAsset} role="hero" />
-            )}
-            {studioEditable ? (
-              <button
-                type="button"
-                data-cuzmify-img-role="hero"
-                data-cuzmify-asset-id={heroAsset.id}
+          framedShape ? (
+            <div className="cz-hero-split-bleed-framed">
+              <div
                 style={{
-                  position: 'absolute',
-                  top: 16,
-                  left: 16,
-                  zIndex: 5,
-                  padding: '7px 13px',
-                  borderRadius: 999,
-                  background: 'rgba(15, 23, 42, 0.72)',
-                  color: '#FFFFFF',
-                  border: '1px solid rgba(255,255,255,0.22)',
-                  backdropFilter: 'blur(10px)',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                  position: 'relative',
+                  width: '100%',
+                  maxWidth: framedShape === 'circle' ? 420 : 440,
+                  aspectRatio: framedShape === 'circle' ? '1 / 1' : '4 / 5',
+                  borderRadius: framedShape === 'circle' ? '9999px' : '220px 220px 24px 24px',
+                  overflow: 'hidden',
+                  background: tokens.isDark ? '#111118' : '#E7E5E0',
+                  boxShadow: tokens.isDark
+                    ? '0 24px 60px -20px rgba(0,0,0,0.65)'
+                    : '0 24px 56px -24px rgba(15,23,42,0.2)',
+                  border: `1px solid ${tokens.borderVar}`,
                 }}
               >
-                Swap Cover Media
-              </button>
-            ) : null}
-          </div>
+                {useSlideshow ? (
+                  <HeroSlideshowIsland
+                    slides={slideshowAssets}
+                    intervalSec={slideshowIntervalSec}
+                    variant="frame"
+                  />
+                ) : (
+                  <HeroMediaElement
+                    asset={heroAsset}
+                    role="hero"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                )}
+                {studioEditable ? (
+                  <button
+                    type="button"
+                    data-cuzmify-img-role="hero"
+                    data-cuzmify-asset-id={heroAsset.id}
+                    style={{
+                      position: 'absolute',
+                      bottom: 16,
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      zIndex: 5,
+                      padding: '7px 13px',
+                      borderRadius: 999,
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      color: '#FFFFFF',
+                      border: '1px solid rgba(255,255,255,0.22)',
+                      backdropFilter: 'blur(10px)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Swap Cover Media
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <div
+              className="cz-hero-split-bleed-media"
+              style={{ background: tokens.isDark ? '#111118' : '#E7E5E0' }}
+            >
+              {useSlideshow ? (
+                <HeroSlideshowIsland
+                  slides={slideshowAssets}
+                  intervalSec={slideshowIntervalSec}
+                  variant="background"
+                />
+              ) : (
+                <HeroMediaElement asset={heroAsset} role="hero" />
+              )}
+              {studioEditable ? (
+                <button
+                  type="button"
+                  data-cuzmify-img-role="hero"
+                  data-cuzmify-asset-id={heroAsset.id}
+                  style={{
+                    position: 'absolute',
+                    top: 16,
+                    left: 16,
+                    zIndex: 5,
+                    padding: '7px 13px',
+                    borderRadius: 999,
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    color: '#FFFFFF',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    backdropFilter: 'blur(10px)',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Swap Cover Media
+                </button>
+              ) : null}
+            </div>
+          )
         ) : null}
 
         <div
@@ -444,7 +515,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         >
           {avatarSrc ? (
             <div
-              className="cz-hero-media"
+              className="cz-avatar-frame"
               style={{
                 width: 108,
                 height: 108,

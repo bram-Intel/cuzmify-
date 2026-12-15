@@ -149,7 +149,6 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
       buttonRadius: 'pill',
       navStyle: 'none',
       heroLayout: 'split_bleed',
-      heroImageShape: 'rounded',
       heroTextAlign: 'left',
       heroSlideshow: true,
       heroSlideshowIntervalSec: 5,

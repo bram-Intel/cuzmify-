@@ -205,6 +205,18 @@ function isValidHex(hex?: unknown): hex is string {
   return typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex.trim());
 }
 
+/** Strips accidental Markdown emphasis (*word*, **word**, _word_) from plain website copy fields. */
+function cleanPlainCopy(raw: string, maxLen: number): string {
+  return raw
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,!?;:])/g, '$1$2')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function hexLuminance(hex: string): number {
   const clean = hex.replace('#', '');
   const toLinear = (c: number) => {
@@ -583,20 +595,20 @@ export function applyArchitectPlanToBlueprint(
     }
   }
 
-  // Optional tailored hero copy (preserve existing if blank)
+  // Optional tailored hero copy (preserve existing if blank; strip accidental Markdown asterisks)
   if (rawPlan.copy && typeof rawPlan.copy === 'object') {
     next.customCopy = { ...(next.customCopy || {}) };
     if (typeof rawPlan.copy.headline === 'string' && rawPlan.copy.headline.trim()) {
-      next.customCopy.headline = rawPlan.copy.headline.trim().slice(0, 140);
+      next.customCopy.headline = cleanPlainCopy(rawPlan.copy.headline, 140);
     }
     if (typeof rawPlan.copy.subheadline === 'string' && rawPlan.copy.subheadline.trim()) {
-      next.customCopy.subheadline = rawPlan.copy.subheadline.trim().slice(0, 280);
+      next.customCopy.subheadline = cleanPlainCopy(rawPlan.copy.subheadline, 280);
     }
     if (typeof rawPlan.copy.heroBadge === 'string' && rawPlan.copy.heroBadge.trim()) {
-      next.customCopy.heroBadge = rawPlan.copy.heroBadge.trim().slice(0, 80);
+      next.customCopy.heroBadge = cleanPlainCopy(rawPlan.copy.heroBadge, 80);
     }
     if (typeof rawPlan.copy.primaryCta === 'string' && rawPlan.copy.primaryCta.trim()) {
-      next.customCopy.primaryCta = rawPlan.copy.primaryCta.trim().slice(0, 48);
+      next.customCopy.primaryCta = cleanPlainCopy(rawPlan.copy.primaryCta, 48);
     }
   }
 
@@ -755,6 +767,8 @@ SELECTIVE SECTION COMPOSITION:
 - Set sectionOrder to arrange body sections intentionally (e.g. ["hero","portfolio","booking"] or ["hero","products","services","booking"]).
 - Optionally include 0–2 native customSections ("stats_strip", "process_steps", "checklist", "banner_cta", "social_bar", "split_feature", "cards") ONLY when they genuinely elevate the user's request. NEVER invent fake prices, street addresses, or fake client testimonials!
 - Always ensure high WCAG contrast (>= 7:1) between backgroundColor and textColor.
+- For "split_bleed", omit heroImageShape (or use "card") for a crisp edge-to-edge 50/50 split; only set heroImageShape="circle" or "arch" when the user explicitly wants a padded circular/arch portrait frame inside the left panel.
+- NEVER use Markdown syntax (*asterisks*, **bold**, or _underscores_) inside copy.headline, copy.subheadline, copy.heroBadge, or copy.primaryCta — always write clean plain text.
 ${options?.keepBrandColor && bp.profile?.brandColor ? `- IMPORTANT: Keep the user's signature brand accent color "${bp.profile.brandColor}" as design.accentColor.` : ''}
 
 Return STRICT valid JSON matching this schema:

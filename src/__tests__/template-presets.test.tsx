@@ -167,12 +167,26 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     expect(artHtml).toContain('data-cz-pattern="dot_matrix"');
     expect(artHtml).not.toContain('data-cuzmify-type="navbar"');
 
-    // 50/50 Split Bleed archetype -> headerless split_bleed + wave_lines
+    // 50/50 Split Bleed archetype -> headerless split_bleed + wave_lines (and framed padding when circle shape is set)
     const splitBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Velvet Split' }), 'blush-velvet').blueprint;
     const splitHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={splitBp} templateId={splitBp.templateId} />);
     expect(splitHtml).toContain('data-cuzmify-hero-layout="split_bleed"');
     expect(splitHtml).toContain('data-cz-pattern="wave_lines"');
     expect(splitHtml).not.toContain('data-cuzmify-type="navbar"');
+
+    const circleSplitBp = JSON.parse(JSON.stringify(splitBp));
+    circleSplitBp.mediaVault = [
+      { id: 'hero-c', url: 'https://example.com/c.webp', name: 'Portrait', type: 'hero', source: 'upload', addedAt: '' },
+    ];
+    circleSplitBp.designOverrides = { ...(circleSplitBp.designOverrides || {}), heroImageShape: 'circle' };
+    circleSplitBp.templateDesignOverrides[circleSplitBp.templateId] = circleSplitBp.designOverrides;
+    circleSplitBp.customCopy = { headline: 'Kemi: Bespoke *Artisanal* Design' };
+    const circleSplitHtml = renderToStaticMarkup(
+      <BlueprintSiteRenderer blueprint={circleSplitBp} templateId={circleSplitBp.templateId} />
+    );
+    expect(circleSplitHtml).toContain('cz-hero-split-bleed-framed');
+    expect(circleSplitHtml).toContain('Kemi: Bespoke Artisanal Design');
+    expect(circleSplitHtml).not.toContain('*Artisanal*');
 
     // Glass Profile Card archetype -> headerless avatar_glass + iso_grid
     const glassBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Deckard Studio' }), 'zen-minimal').blueprint;

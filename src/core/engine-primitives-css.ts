@@ -1203,6 +1203,15 @@ export const ENGINE_PRIMITIVES_CSS = `
     min-height: 44vh;
     width: 100%;
     overflow: hidden;
+    border-radius: 0 !important;
+  }
+  .cz-hero-split-bleed-framed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(32px, 6cqw, 72px) clamp(24px, 5cqw, 56px);
+    box-sizing: border-box;
+    width: 100%;
   }
   .cz-hero-split-bleed-media img,
   .cz-hero-split-bleed-media video {

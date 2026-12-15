@@ -291,7 +291,7 @@ function compileDeviceDesignRules(
   else if (dev.heroImageShape === 'card') heroMediaDecls.push('border-radius:12px !important;');
   else if (dev.heroImageShape === 'circle') heroMediaDecls.push('border-radius:9999px !important;aspect-ratio:1 / 1 !important;');
 
-  if (heroMediaDecls.length > 0) rules.push(`.cz-hero-media{${heroMediaDecls.join('')}}`);
+  if (heroMediaDecls.length > 0) rules.push(`.cz-hero-media:not(.cz-hero-split-bleed-media):not(.cz-avatar-frame){${heroMediaDecls.join('')}}`);
 
   if (dev.heroImageFit === 'contain') {
     rules.push(`.cz-hero-media{padding:16px;box-sizing:border-box;}.cz-hero-media img,.cz-hero-media video{object-fit:contain !important;border-radius:16px;}`);
