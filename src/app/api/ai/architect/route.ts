@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const prompt = String(body?.prompt || '').trim();
     const keepBrandColor = Boolean(body?.keepBrandColor);
+    const saveToCustomLibrary = Boolean(body?.saveToCustomLibrary);
     const incomingBlueprint = body?.blueprint as BusinessBlueprint | undefined;
 
     if (!prompt) {
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
       applyArchitectPlanToBlueprint(workingBlueprint, plan, {
         keepBrandColor,
         prompt,
-        saveToCustomLibrary: true,
+        saveToCustomLibrary,
       });
 
     let savedToAccount = false;

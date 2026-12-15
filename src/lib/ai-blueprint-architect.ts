@@ -661,8 +661,12 @@ export function applyArchitectPlanToBlueprint(
     delete next.bespokeHero;
   }
 
+  const hasStructuralChange = Boolean(
+    (designIn.heroLayout && VALID_HERO_LAYOUTS.has(designIn.heroLayout)) ||
+      (rawPlan.baseTemplateId && resolveTemplateEngineId(rawPlan.baseTemplateId) !== prevTpl)
+  );
   next.templateId = baseTemplateId;
-  next.templatePresetId = undefined;
+  next.templatePresetId = hasStructuralChange ? undefined : bp.templatePresetId;
   next.designOverrides = nextOverrides;
   next.templateDesignOverrides = {
     ...(next.templateDesignOverrides || {}),
@@ -677,7 +681,7 @@ export function applyArchitectPlanToBlueprint(
 
   let finalBlueprint = next;
   let savedCustomTemplateId: string | undefined;
-  if (options?.saveToCustomLibrary !== false) {
+  if (options?.saveToCustomLibrary === true) {
     const customPreset = snapshotCurrentBlueprintAsCustomTemplate(next, {
       name: archetypeName,
       vibe: 'AI Custom',

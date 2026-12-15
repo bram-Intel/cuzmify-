@@ -264,17 +264,41 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     expect(buildCanonicalPageSections(classicPreset).some((s) => s.sectionKey === 'navbar')).toBe(true);
     expect(isInsertBlockActive(navInsertDef, classicPreset)).toBe(true);
 
-    // Auto-saved into the user's personal My Custom category & detected as active preset
-    expect(applied.savedCustomTemplateId).toBeTruthy();
-    expect(applied.blueprint.savedCustomTemplates).toHaveLength(1);
-    expect(detectActivePreset(applied.blueprint).id).toBe(applied.savedCustomTemplateId);
+    // By default, AI edits/designs do NOT clutter My Custom until explicitly saved
+    expect(applied.savedCustomTemplateId).toBeUndefined();
+    expect(applied.blueprint.savedCustomTemplates || []).toHaveLength(0);
+
+    // Explicit save into the user's personal My Custom category & detected as active preset
+    const explicitlySaved = applyArchitectPlanToBlueprint(
+      bp,
+      {
+        ...detPlan,
+        design: {
+          ...detPlan.design,
+          backgroundColor: '#0A0D14',
+          textColor: '#F8FAFC',
+        },
+      },
+      { keepBrandColor: true, saveToCustomLibrary: true }
+    );
+    expect(explicitlySaved.savedCustomTemplateId).toBeTruthy();
+    expect(explicitlySaved.blueprint.savedCustomTemplates).toHaveLength(1);
+    expect(detectActivePreset(explicitlySaved.blueprint).id).toBe(
+      explicitlySaved.savedCustomTemplateId
+    );
 
     // Switching away to another curated preset and back to their saved custom template is 100% lossless
-    const switchedAway = applyTemplatePresetToBlueprint(applied.blueprint, 'editorial-atelier').blueprint;
+    const switchedAway = applyTemplatePresetToBlueprint(
+      explicitlySaved.blueprint,
+      'editorial-atelier'
+    ).blueprint;
     expect(switchedAway.savedCustomTemplates).toHaveLength(1);
     expect(switchedAway.designOverrides?.heroLayout).toBe('split');
 
-    const restored = applySavedCustomTemplateToBlueprint(switchedAway, applied.savedCustomTemplateId!);
+    const restored = applySavedCustomTemplateToBlueprint(
+      switchedAway,
+      explicitlySaved.savedCustomTemplateId!
+    );
     expect(restored).not.toBeNull();
     expect(restored!.blueprint.designOverrides?.heroLayout).toBe('avatar_glass');
     expect(restored!.blueprint.sectionVisibility?.navbar).toBe(false);
@@ -282,7 +306,7 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
 
     const afterDelete = deleteSavedCustomTemplateFromBlueprint(
       restored!.blueprint,
-      applied.savedCustomTemplateId!
+      explicitlySaved.savedCustomTemplateId!
     );
     expect(afterDelete.savedCustomTemplates).toHaveLength(0);
 

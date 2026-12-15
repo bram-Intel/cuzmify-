@@ -87,6 +87,7 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
   const [keepBrandColors, setKeepBrandColors] = useState<boolean>(Boolean(savedBrandColor));
   const [mounted, setMounted] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
+  const [saveAiToCustom, setSaveAiToCustom] = useState(false);
   const [isArchitecting, setIsArchitecting] = useState(false);
   const [architectError, setArchitectError] = useState<string | null>(null);
   const [customSaveName, setCustomSaveName] = useState('');
@@ -193,6 +194,7 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
           siteId: projectId,
           prompt: cleanPrompt,
           keepBrandColor: keepBrandColors,
+          saveToCustomLibrary: saveAiToCustom,
           blueprint: service.getBlueprint(),
         }),
       });
@@ -206,7 +208,9 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
         void handleSave(true);
       }
       setSaveToast(
-        `✓ AI designed "${data.archetypeName || 'Custom Layout'}" & saved it under My Custom!`
+        data.savedCustomTemplateId
+          ? `✓ AI designed "${data.archetypeName || 'Custom Layout'}" & saved it under My Custom!`
+          : `✓ AI designed "${data.archetypeName || 'Custom Layout'}" — bookmark it under My Custom anytime`
       );
       setTimeout(() => setSaveToast(null), 4200);
       setAiPrompt('');
@@ -384,22 +388,34 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
               </button>
             </form>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-sky-200/75 mr-1">Try:</span>
-              {ARCHITECT_QUICK_PROMPTS.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  disabled={isArchitecting}
-                  onClick={() => {
-                    setAiPrompt(chip.prompt);
-                    void handleDesignWithAi(chip.prompt);
-                  }}
-                  className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-sky-50 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {chip.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-semibold text-sky-200/75 mr-1">Try:</span>
+                {ARCHITECT_QUICK_PROMPTS.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    disabled={isArchitecting}
+                    onClick={() => {
+                      setAiPrompt(chip.prompt);
+                      void handleDesignWithAi(chip.prompt);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-sky-50 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-sky-100/90 cursor-pointer select-none shrink-0">
+                <input
+                  type="checkbox"
+                  checked={saveAiToCustom}
+                  onChange={(e) => setSaveAiToCustom(e.target.checked)}
+                  className="rounded border-white/40 accent-sky-300 cursor-pointer"
+                />
+                <span>Also save to My Custom</span>
+              </label>
             </div>
 
             {architectError && (
@@ -417,7 +433,7 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                   Save your current site look as a reusable template
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  AI-built designs auto-save here too — switch freely without losing your favorite looks.
+                  Save only the looks you love — switch templates freely without losing your favorites.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">

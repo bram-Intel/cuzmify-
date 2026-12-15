@@ -114,6 +114,11 @@ const STUDIO_ARCHITECT_TOOL_DECLARATION: FunctionDeclaration = {
         items: { type: SchemaType.STRING },
         description: 'Section keys to ensure visible (e.g. ["portfolio", "booking"]).',
       },
+      saveAsCustomTemplate: {
+        type: SchemaType.BOOLEAN,
+        description:
+          'Set to true ONLY when the vendor explicitly asks to save this look as a custom template in their My Custom library. Leave false (default) for regular layout edits or experiments.',
+      },
     },
   },
 };
@@ -236,7 +241,7 @@ export async function POST(req: Request) {
         : copilotMode === 'add-section-mcp'
           ? `MODE: ADD STRUCTURED SECTION. Prefer native Blueprint MCP tools — upsert_custom_section (with rich React layouts: "before_after", "tabs", "stats_strip", "countdown_banner", "social_bar", "cards", "checklist", "hours_info", "banner_cta"), upsert_faq, upsert_testimonial, upsert_service_package, or toggle_section_visibility — so the new section renders natively in the React Engine.`
           : copilotMode === 'full-redesign-mcp'
-            ? `MODE: CUSTOM TEMPLATE & FULL ARCHITECT REDESIGN. The vendor wants a custom template or coordinated architectural redesign. Prefer calling architect_site_layout (which composes structural hero shells, headerless/nav mode, font moods, card styles, canvas textures, palette, section ordering, and selective section hiding — and automatically saves the design under the vendor's "My Custom" templates!) and optionally chain customize_template_copy, update_business_profile, or upsert_custom_section while preserving their real services, media, and WhatsApp details.`
+            ? `MODE: CUSTOM TEMPLATE & FULL ARCHITECT REDESIGN. The vendor wants a custom template or coordinated architectural redesign. Prefer calling architect_site_layout (which composes structural hero shells, headerless/nav mode, font moods, card styles, canvas textures, palette, section ordering, and selective section hiding) and optionally chain customize_template_copy, update_business_profile, or upsert_custom_section while preserving their real services, media, and WhatsApp details. Only pass saveAsCustomTemplate=true if the vendor explicitly asks to save it as a custom template.`
             : `MODE: STANDARD AUTONOMOUS EDIT. Keep the current template ("${activeTemplateId}") intact unless the vendor specifically asks to switch templates.`;
 
     const mcpSystemInstruction = `You are Cuzmify AI Copilot, wired directly to Cuzmify's canonical React Engine and MCP tools.
@@ -394,6 +399,7 @@ VENDOR REQUEST: "${message}"`;
           let mutatedBlueprint = false;
           let shouldPublish = false;
           let shouldUnpublish = false;
+          let architectedTemplateMeta: { name: string; savedToMyCustom: boolean } | null = null;
           let finalTextReply = '';
 
           let nudgedForToolCall = false;
@@ -620,20 +626,29 @@ VENDOR REQUEST: "${message}"`;
                   sectionOrder: Array.isArray(args.sectionOrder) ? args.sectionOrder : undefined,
                   sectionVisibility: Object.keys(visMap).length > 0 ? visMap : undefined,
                 };
+                const explicitSave = Boolean(args.saveAsCustomTemplate);
                 const applied = applyArchitectPlanToBlueprint(bpCursor, planInput, {
                   prompt: message,
-                  saveToCustomLibrary: true,
+                  saveToCustomLibrary: explicitSave,
                 });
                 if (applied.blueprint.templateId !== bpCursor.templateId) {
                   templateSwitched = true;
                 }
                 bpCursor = applied.blueprint;
                 mutatedBlueprint = true;
-                const summary = `Architected "${applied.archetypeName}" & saved to My Custom templates (${applied.changesApplied.join('; ')})`;
+                architectedTemplateMeta = {
+                  name: applied.archetypeName,
+                  savedToMyCustom: Boolean(applied.savedCustomTemplateId),
+                };
+                const summary = applied.savedCustomTemplateId
+                  ? `Architected "${applied.archetypeName}" & saved to My Custom templates (${applied.changesApplied.join('; ')})`
+                  : `Architected "${applied.archetypeName}" (${applied.changesApplied.join('; ')})`;
                 toolCalls.push({ name: 'architect_site_layout', args, ok: true, summary });
                 changesApplied.push(
                   ...applied.changesApplied,
-                  `Saved "${applied.archetypeName}" under Templates → My Custom`
+                  ...(applied.savedCustomTemplateId
+                    ? [`Saved "${applied.archetypeName}" under Templates → My Custom`]
+                    : [])
                 );
                 responseParts.push({
                   functionResponse: {
@@ -641,8 +656,8 @@ VENDOR REQUEST: "${message}"`;
                     response: {
                       ok: true,
                       archetypeName: applied.archetypeName,
-                      savedCustomTemplateId: applied.savedCustomTemplateId,
-                      savedToMyCustom: true,
+                      savedCustomTemplateId: applied.savedCustomTemplateId || null,
+                      savedToMyCustom: Boolean(applied.savedCustomTemplateId),
                       changes: applied.changesApplied,
                       templateId: bpCursor.templateId,
                     },
@@ -794,6 +809,7 @@ VENDOR REQUEST: "${message}"`;
             changesApplied,
             toolCalls,
             templateSwitched,
+            architectedTemplateMeta,
             published: shouldPublish,
             savedToAccount,
             savedSiteId: dbSite?.id || null,

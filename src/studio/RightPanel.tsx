@@ -37,6 +37,7 @@ import {
   Copy,
   Globe,
   Briefcase,
+  BookmarkPlus,
 } from 'lucide-react';
 import { useEditor } from './engine/EditorContext';
 import { AIEngine } from './ai/AIEngine';
@@ -49,6 +50,10 @@ import { buildPageSectionsForSlug, type CanonicalSectionItem } from './sections-
 import { SectionSettingsPanel } from './SectionSettingsPanel';
 import { TemplateGalleryModal } from './TemplateGalleryModal';
 import { BrandColorPicker } from '@/components/ui/BrandColorPicker';
+import {
+  saveCustomTemplateToBlueprint,
+  snapshotCurrentBlueprintAsCustomTemplate,
+} from '@/core/template-presets';
 import { resolveTemplateEngineId } from '@/core/template-engines';
 import type { BlueprintSlotId } from '@/core/blueprint-schema';
 
@@ -1239,6 +1244,20 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
     setTimeout(() => setSaveToast(null), 2000);
   };
 
+  const handleQuickSaveLook = () => {
+    if (!service || !blueprint) return;
+    const entry = snapshotCurrentBlueprintAsCustomTemplate(blueprint, {
+      name: `${blueprint.profile?.name || 'My'} Custom Look`,
+      vibe: 'Saved Custom',
+    });
+    const nextBp = saveCustomTemplateToBlueprint(blueprint, entry);
+    service.applyExternalBlueprint(nextBp, projectId);
+    service.saveToLocalStorage(projectId, theme);
+    void handleSave(true);
+    setSaveToast(`✓ Saved "${entry.name}" to My Custom`);
+    setTimeout(() => setSaveToast(null), 2600);
+  };
+
   const handleBrandColorChange = (nextColor?: string) => {
     if (!service || !blueprint) return;
     const draft = JSON.parse(JSON.stringify(blueprint));
@@ -1321,10 +1340,23 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-900 truncate">
-              {blueprint?.templatePresetId ? activePreset.name : 'AI Custom Layout'}
+              {blueprint?.templatePresetId ? activePreset.name : 'Custom Unsaved Look'}
             </p>
-            <p className="text-[10px] text-slate-500 truncate">{activePreset.vibe}</p>
+            <p className="text-[10px] text-slate-500 truncate">
+              {blueprint?.templatePresetId ? activePreset.vibe : 'Save to reuse anytime'}
+            </p>
           </div>
+          {!blueprint?.templatePresetId && (
+            <button
+              type="button"
+              onClick={handleQuickSaveLook}
+              className="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[#0D5771] text-[10px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+              title="Save this custom look under Templates → My Custom"
+            >
+              <BookmarkPlus className="w-3 h-3" />
+              <span>Save Look</span>
+            </button>
+          )}
         </div>
         <button
           type="button"

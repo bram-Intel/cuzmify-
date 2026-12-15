@@ -18,11 +18,16 @@ import {
   Palette,
   Briefcase,
   LayoutTemplate,
+  BookmarkPlus,
 } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from '../engine/EditorContext';
 import { useSession } from 'next-auth/react';
 import type { ThemeName } from '@/core/project-schema';
+import {
+  saveCustomTemplateToBlueprint,
+  snapshotCurrentBlueprintAsCustomTemplate,
+} from '@/core/template-presets';
 
 export interface ToolCallSummary {
   name: string;
@@ -44,6 +49,9 @@ export interface ChatMessage {
   snapshotBlueprint?: any;
   resultHtml?: string;
   retryPrompt?: string;
+  canSaveAsTemplate?: boolean;
+  templateSuggestedName?: string;
+  savedAsTemplate?: boolean;
   targetInfo?: {
     id?: string;
     tagName?: string;
@@ -263,6 +271,34 @@ export function AIPanel({
       } catch (err) {
         console.error('[AIPanel] Rollback error:', err);
       }
+    },
+    [service, projectId, theme, userId, businessName, setSaveToast, storageKey]
+  );
+
+  // ── 4b. Explicit 1-Tap Save Current Look as Personal Custom Template ──────
+  const handleSaveReplyAsCustomTemplate = useCallback(
+    (msgId: string, suggestedName?: string) => {
+      if (!service) return;
+      const liveBp = service.getBlueprint();
+      if (!liveBp) return;
+      const entry = snapshotCurrentBlueprintAsCustomTemplate(liveBp, {
+        name: suggestedName || `${liveBp.profile?.name || 'My'} Custom Style`,
+        vibe: 'AI Custom',
+      });
+      const nextBp = saveCustomTemplateToBlueprint(liveBp, entry);
+      service.applyExternalBlueprint(nextBp, projectId);
+      service.saveToLocalStorage(projectId, theme, userId);
+      void service.saveToDatabase(projectId, { businessName, theme });
+
+      setMessages((prev) => {
+        const next = prev.map((m) => (m.id === msgId ? { ...m, savedAsTemplate: true } : m));
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+      setSaveToast(`✓ Saved "${entry.name}" under Templates → My Custom`);
+      setTimeout(() => setSaveToast(null), 3000);
     },
     [service, projectId, theme, userId, businessName, setSaveToast, storageKey]
   );
@@ -507,6 +543,18 @@ export function AIPanel({
               ]
             : ['Reviewed active website blueprint (no site mutations applied)'];
 
+      const usedArchitectOrDesign =
+        Boolean(data?.architectedTemplateMeta) ||
+        (Array.isArray(data?.toolCalls) &&
+          data.toolCalls.some(
+            (tc: any) =>
+              tc?.ok &&
+              (tc.name === 'architect_site_layout' ||
+                tc.name === 'customize_template_design' ||
+                tc.name === 'switch_template_style')
+          ));
+      const alreadySavedCustom = Boolean(data?.architectedTemplateMeta?.savedToMyCustom);
+
       const assistantMsg: ChatMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
@@ -519,6 +567,9 @@ export function AIPanel({
         snapshotHtml: didMutateSite ? currentHtml : undefined,
         snapshotBlueprint: didMutateSite ? snapshotBlueprint : undefined,
         resultHtml: data.updatedHtml,
+        canSaveAsTemplate: didMutateSite && usedArchitectOrDesign,
+        templateSuggestedName: data?.architectedTemplateMeta?.name,
+        savedAsTemplate: alreadySavedCustom,
         targetInfo: activeTarget
           ? {
               id: activeTarget.id,
@@ -872,13 +923,14 @@ export function AIPanel({
                       </div>
                     )}
 
-                    {/* Action Bar: Retry / View Site (Mobile) / Undo / Technical Details */}
+                    {/* Action Bar: Retry / View Site (Mobile) / Undo / Save Template / Technical Details */}
                     {(m.retryPrompt ||
                       canRollback ||
+                      m.canSaveAsTemplate ||
                       hasDetails ||
                       (isMobileVariant && hasChanges && onRequestClose)) && (
                       <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {m.retryPrompt && (
                             <button
                               type="button"
@@ -912,6 +964,34 @@ export function AIPanel({
                             >
                               <RotateCcw className="w-3 h-3 text-[#0D5771]" />
                               <span>Undo</span>
+                            </button>
+                          )}
+
+                          {m.canSaveAsTemplate && (
+                            <button
+                              type="button"
+                              disabled={Boolean(m.savedAsTemplate)}
+                              onClick={() =>
+                                handleSaveReplyAsCustomTemplate(m.id, m.templateSuggestedName)
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                                m.savedAsTemplate
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700 cursor-default'
+                                  : 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-[#0D5771] cursor-pointer'
+                              }`}
+                              title="Save this look to Templates → My Custom"
+                            >
+                              {m.savedAsTemplate ? (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>Saved</span>
+                                </>
+                              ) : (
+                                <>
+                                  <BookmarkPlus className="w-3 h-3" />
+                                  <span>Save Template</span>
+                                </>
+                              )}
                             </button>
                           )}
                         </div>
@@ -1022,7 +1102,7 @@ export function AIPanel({
               <div className="flex items-center gap-1.5 min-w-0">
                 <LayoutTemplate className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                 <span className="text-[11px] font-bold truncate">
-                  Custom Template Builder — auto-saves to My Custom
+                  Custom Template Builder — save any result you love
                 </span>
               </div>
               <button
