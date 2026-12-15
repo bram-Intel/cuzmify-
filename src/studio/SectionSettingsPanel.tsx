@@ -25,7 +25,7 @@ import type {
   TemplateDesignOverrides,
 } from '@/core/blueprint-schema';
 import { resolveTemplateEngineId } from '@/core/template-engines';
-import { getAssetRenderSource } from '@/core/media-utils';
+import { getAssetRenderSource, resolveAssetMediaKind } from '@/core/media-utils';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { resolveSafeEmbedIframeUrl } from '@/components/site-renderer/blocks/CustomSectionsBlock';
 import { useEditor } from './engine/EditorContext';
@@ -653,6 +653,96 @@ export function SectionSettingsPanel({
               />
               {!overrides.hideHeroImage ? (
                 <>
+                  <ToggleRow
+                    label="Auto-Play Photo Slideshow"
+                    hint="Smoothly fade between up to 5 portfolio photos in your cover"
+                    checked={Boolean(overrides.heroSlideshow)}
+                    onChange={(enabled) => patchDesign({ heroSlideshow: enabled })}
+                  />
+                  {overrides.heroSlideshow ? (() => {
+                    const eligiblePhotos = (blueprint.mediaVault || []).filter(
+                      (m) =>
+                        Boolean(getAssetRenderSource(m)) &&
+                        m.type !== 'logo' &&
+                        m.type !== 'testimonial' &&
+                        m.type !== 'service' &&
+                        m.type !== 'product' &&
+                        resolveAssetMediaKind(m) === 'image'
+                    );
+                    const pickedIds = Array.isArray(overrides.heroSlideshowAssetIds)
+                      ? overrides.heroSlideshowAssetIds
+                      : [];
+                    return (
+                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                        <SegmentedChoice
+                          label="Slide Speed"
+                          columns={3}
+                          value={overrides.heroSlideshowIntervalSec || 4}
+                          options={[
+                            { value: 3, label: 'Fast (3s)' },
+                            { value: 4, label: 'Balanced' },
+                            { value: 7, label: 'Slow (7s)' },
+                          ]}
+                          onChange={(val) => patchDesign({ heroSlideshowIntervalSec: val })}
+                        />
+                        {eligiblePhotos.length < 2 ? (
+                          <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug">
+                            Add at least 2 photos in Media Vault to animate multiple cover slides.
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-bold text-slate-600">
+                                {pickedIds.length > 0
+                                  ? `${pickedIds.length} slides selected (max 5)`
+                                  : `Using top ${Math.min(5, eligiblePhotos.length)} photos automatically`}
+                              </span>
+                              {pickedIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => patchDesign({ heroSlideshowAssetIds: [] })}
+                                  className="text-[10px] font-bold text-[#0D5771] hover:underline cursor-pointer"
+                                >
+                                  Auto
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-5 gap-1.5">
+                              {eligiblePhotos.slice(0, 10).map((m) => {
+                                const src = m.thumbnailUrl || getAssetRenderSource(m);
+                                const isPicked = pickedIds.includes(m.id);
+                                return (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const nextIds = isPicked
+                                        ? pickedIds.filter((id) => id !== m.id)
+                                        : [...pickedIds, m.id].slice(0, 5);
+                                      patchDesign({ heroSlideshowAssetIds: nextIds });
+                                    }}
+                                    className={`relative aspect-square rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                                      isPicked
+                                        ? 'border-[#0D5771] ring-2 ring-[#0D5771]/25'
+                                        : 'border-slate-200 opacity-80 hover:opacity-100'
+                                    }`}
+                                    title={m.name || 'Select slide photo'}
+                                  >
+                                    <img src={src} alt={m.name || 'Slide'} className="w-full h-full object-cover" />
+                                    {isPicked && (
+                                      <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#0D5771] text-white text-[9px] font-bold flex items-center justify-center">
+                                        {pickedIds.indexOf(m.id) + 1}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })() : null}
                   <SegmentedChoice
                     label="Corner Shape"
                     columns={4}

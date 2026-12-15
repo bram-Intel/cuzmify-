@@ -171,8 +171,9 @@ export function attachStudioRuntime(
     const urlTpl = urlParams?.get('template') || urlParams?.get('templateId');
     const urlCat = urlParams?.get('category') || urlParams?.get('nicheId');
     if (urlCat) service.switchNiche(urlCat, projectId);
+    if (urlTpl) service.switchTemplate(urlTpl, projectId);
     if (!isHeadless) {
-      const rendered = renderTemplateEngine(urlTpl || service.getTemplateId(), service.getBlueprint(), {
+      const rendered = renderTemplateEngine(service.getTemplateId(), service.getBlueprint(), {
         siteId: projectId,
       });
       service.loadHtml(rendered.fullHtml, 'Initial Template', 'initial');

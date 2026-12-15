@@ -193,6 +193,9 @@ export interface DeviceDesignOverrides {
   heroImageShape?: 'arch' | 'rounded' | 'card' | 'circle';
   heroImageFit?: 'cover' | 'contain';
   heroTextAlign?: 'left' | 'center';
+  heroSlideshow?: boolean;
+  heroSlideshowIntervalSec?: number;
+  heroSlideshowAssetIds?: string[];
   galleryColumns?: number;
   servicesColumns?: number;
   fontScale?: 'compact' | 'normal' | 'large';
@@ -415,6 +418,7 @@ export interface BlueprintFaqItem {
 export interface BusinessBlueprint {
   version: '1.0';
   templateId?: string;
+  templatePresetId?: string;
   nicheId?: string;
   profile: BusinessProfile;
   modules: {
@@ -472,6 +476,8 @@ export interface BlueprintInitOptions {
   category?: string;
   nicheId?: string;
   templateId?: string;
+  templatePresetId?: string;
+  designOverrides?: TemplateDesignOverrides;
   phone?: string;
   whatsapp?: string;
   email?: string;
@@ -497,6 +503,8 @@ export function createDefaultBlueprint(optionsOrName?: string | BlueprintInitOpt
     version: '1.0',
     nicheId: options.nicheId || 'beauty_makeup',
     templateId: options.templateId || 'editorial-atelier',
+    ...(options.templatePresetId ? { templatePresetId: options.templatePresetId } : {}),
+    ...(options.designOverrides ? { designOverrides: { ...options.designOverrides } } : {}),
     profile: {
       name: businessName,
       tagline: options.tagline || '',

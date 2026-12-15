@@ -8,7 +8,8 @@ import { HeroCanvasBackground } from '@/components/ui/HeroCanvasBackground';
 import { HeroVisualAccents } from '@/components/ui/HeroVisualAccents';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
 import { NICHE_LIST } from '@/core/niche-blueprints';
-import { TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
+import { TEMPLATE_PRESETS } from '@/core/template-presets';
+import { TemplateMiniPreview } from '@/components/templates/TemplateMiniPreview';
 import {
   Globe,
   Rocket,
@@ -198,75 +199,87 @@ export default function HomePage() {
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════════
-          3. LOSSLESS TEMPLATE SWITCHER — 3 Distinct Designer Looks
+          3. LOSSLESS TEMPLATE SWITCHER — 12 Curated Designer Templates
       ═══════════════════════════════════════════════════════════════════ */}
       <section id="templates" className="py-16 sm:py-24 px-5 sm:px-8 scroll-mt-20">
         <div className="max-w-6xl mx-auto space-y-12">
           <div className="text-center space-y-3 max-w-2xl mx-auto">
             <span className="text-xs font-bold text-[#0D5771] uppercase tracking-[0.18em] font-mono">
-              Lossless Design Systems
+              12 Lossless Starter Templates
             </span>
             <h2 className="text-[26px] sm:text-4xl font-extrabold font-display text-[#0F172A] leading-[1.2]">
-              Three distinct looks. Switch anytime without losing work.
+              Pick a designer template. Switch anytime without losing work.
             </h2>
             <p className="text-[15px] sm:text-base text-[#475569] leading-[1.65]">
-              Your photos, bio, and service packages stay completely intact while you change your website&apos;s typography, palette, and layout in one tap.
+              Your photos, bio, bookings, and service packages stay 100% intact while you audition curated layouts, auto-playing hero slideshows, and typography in one tap.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {TEMPLATE_ENGINE_LIST.map((tpl) => {
-              const [bgHex, textHex, accentHex] = tpl.swatches;
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {TEMPLATE_PRESETS.filter((p) =>
+              [
+                'editorial-atelier',
+                'obsidian-cinema',
+                'blush-velvet',
+                'emerald-luxe',
+                'sunset-bistro',
+                'crisp-storefront',
+              ].includes(p.id)
+            ).map((preset) => {
               return (
                 <div
-                  key={tpl.id}
+                  key={preset.id}
                   className="rounded-3xl border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden shadow-2xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div>
-                    <div
-                      className="p-7 border-b border-black/5 space-y-4 transition-transform"
-                      style={{ background: bgHex, color: textHex }}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className="text-[11px] font-mono font-bold uppercase tracking-wider px-3 py-1 rounded-full"
-                          style={{ background: `${accentHex}24`, color: accentHex }}
-                        >
-                          {tpl.vibe}
+                    <div className="border-b border-black/5">
+                      <TemplateMiniPreview preset={preset} heightClass="h-44" />
+                    </div>
+
+                    <div className="p-6 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-[#0D5771]">
+                          {preset.vibe}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          {tpl.swatches.map((hex) => (
+                          {[preset.swatches[0], preset.swatches[2], preset.swatches[3]].map((hex, idx) => (
                             <span
-                              key={hex}
-                              className="w-3.5 h-3.5 rounded-full border border-black/10 shadow-2xs"
+                              key={`${preset.id}-${idx}`}
+                              className="w-3.5 h-3.5 rounded-full border border-black/15 shadow-2xs"
                               style={{ background: hex }}
                             />
                           ))}
                         </div>
                       </div>
-                      <div className="pt-4 space-y-1">
-                        <h3 className="text-2xl font-extrabold tracking-tight font-display">{tpl.name}</h3>
-                        <p className="text-[13px] opacity-75">Mobile-first portfolio &amp; booking engine</p>
-                      </div>
-                    </div>
-
-                    <div className="p-6">
-                      <p className="text-[14px] sm:text-[15px] text-[#475569] leading-[1.65]">{tpl.tagline}</p>
+                      <h3 className="text-xl font-extrabold tracking-tight font-display text-[#0F172A]">
+                        {preset.name}
+                      </h3>
+                      <p className="text-[14px] text-[#475569] leading-[1.6]">{preset.tagline}</p>
                     </div>
                   </div>
 
                   <div className="px-6 pb-6">
                     <Link
-                      href={`/onboarding?templateId=${encodeURIComponent(tpl.id)}`}
+                      href={`/onboarding?templateId=${encodeURIComponent(preset.id)}`}
                       className="w-full py-3 px-4 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-[14px] font-bold flex items-center justify-center gap-2 transition-colors"
                     >
-                      <span>Use {tpl.name}</span>
+                      <span>Use {preset.shortName}</span>
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                   </div>
                 </div>
               );
             })}
+          </div>
+
+          <div className="text-center">
+            <Link
+              href="/onboarding"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#0D5771] text-xs font-bold transition-colors"
+            >
+              <span>Browse all 12 templates in Onboarding</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
         </div>
       </section>
@@ -368,7 +381,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>All 3 lossless design styles + WhatsApp &amp; dashboard inbox</span>
+                    <span>All 12 lossless starter templates + WhatsApp &amp; dashboard inbox</span>
                   </li>
                 </ul>
               </div>

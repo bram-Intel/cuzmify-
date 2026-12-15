@@ -28,11 +28,12 @@ import {
   SlidersHorizontal,
   Trash2,
   Plus,
+  LayoutGrid,
 } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from './engine/EditorContext';
 import { StudioLoader } from './StudioLoader';
-import { resolveTemplateEngineId, TEMPLATE_ENGINES, TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
+import { resolveTemplateEngineId, resolveTemplateGoogleFontsUrl } from '@/core/template-engines';
 import { createDefaultBlueprint, type BusinessBlueprint, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import {
@@ -61,6 +62,11 @@ import {
 } from './mcp-target-clipboard';
 import type { AIPanelAppliedPayload } from './ai/AIPanel';
 import { buildPageSectionsForSlug, type CanonicalSectionItem } from './sections-catalog';
+
+const TemplateGalleryModal = dynamic(
+  () => import('./TemplateGalleryModal').then((m) => ({ default: m.TemplateGalleryModal })),
+  { ssr: false }
+);
 
 const AIPanel = dynamic(() => import('./ai/AIPanel').then((m) => ({ default: m.AIPanel })), {
   ssr: false,
@@ -168,13 +174,13 @@ export function MobilePreviewPane() {
     businessName,
     projectId,
     templateId,
+    activePreset,
     nicheId,
     isPreviewMode,
     isHydratingSite,
     isRefreshing,
     activeModuleModal,
     service,
-    handleTemplateSwitch,
     handleSave,
     handleRefreshSite,
     setActiveModuleModal,
@@ -186,6 +192,7 @@ export function MobilePreviewPane() {
 
   const [checklistCollapsed, setChecklistCollapsed] = useState(false);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
+  const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false);
   const [mobileAiBanner, setMobileAiBanner] = useState<AIPanelAppliedPayload | null>(null);
   const aiBannerTimerRef = useRef<number | null>(null);
 
@@ -264,7 +271,7 @@ export function MobilePreviewPane() {
 
   const cleanSlug = (businessName || 'studio').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'studio';
   const previewDomainLabel = `${cleanSlug}.${getPublicRootDomain()}`;
-  const fontUrl = TEMPLATE_ENGINES[resolvedTplId]?.googleFontsUrl;
+  const fontUrl = resolveTemplateGoogleFontsUrl(resolvedTplId, activeBp);
 
   const clearPickedHighlight = (el?: HTMLElement | null) => {
     const target = el ?? pickedDomEl;
@@ -503,6 +510,11 @@ export function MobilePreviewPane() {
       return;
     }
 
+    // Tapping hero slideshow dots advances slides without opening image swapper
+    if (rawTarget.closest('[data-cuzmify-slideshow-nav]')) {
+      return;
+    }
+
     // Tapping Brand Logo opens Logo & Socials module directly
     if (rawTarget.closest('[data-cuzmify-img-role="logo"]')) {
       e.stopPropagation();
@@ -686,34 +698,33 @@ export function MobilePreviewPane() {
     <div className="flex-1 flex flex-col overflow-hidden bg-[#F1F5F9] lg:hidden">
       {fontUrl && <link rel="stylesheet" href={fontUrl} />}
 
-      {/* 1. Dedicated Mobile Style Switcher + AI Assistant Trigger */}
+      {/* 1. Dedicated Mobile Template Switcher + AI Assistant Trigger */}
       <div className="bg-white border-b border-slate-200 px-3 py-2 shrink-0 flex items-center gap-2">
-        <div
+        <button
+          type="button"
           data-tour="style-switcher"
-          className="flex-1 grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70"
+          onClick={() => setIsTemplateGalleryOpen(true)}
+          className="flex-1 min-w-0 flex items-center justify-between gap-2 bg-slate-100 hover:bg-slate-200/70 px-3 py-2 rounded-xl border border-slate-200/80 text-xs font-bold text-[#0F172A] transition-colors cursor-pointer"
         >
-          {TEMPLATE_ENGINE_LIST.map((tpl) => {
-            const isSelected = templateId === tpl.id;
-            const shortName =
-              tpl.id === 'editorial-atelier' ? 'Editorial' : tpl.id === 'noir-showcase' ? 'Noir' : 'Modern';
-            return (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => handleTemplateSwitch(tpl.id)}
-                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  isSelected ? 'bg-white text-[#0D5771] shadow-2xs' : 'text-slate-600'
-                }`}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
-                  style={{ backgroundColor: tpl.swatches[0] === '#09090B' ? '#09090B' : tpl.swatches[2] }}
-                />
-                <span className="truncate">{shortName}</span>
-              </button>
-            );
-          })}
-        </div>
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+              <span
+                className="w-3 h-3 rounded-full border border-black/15"
+                style={{ backgroundColor: activePreset.swatches[0] }}
+              />
+              <span
+                className="w-3 h-3 rounded-full border border-white"
+                style={{ backgroundColor: activePreset.swatches[3] }}
+              />
+            </span>
+            <span className="truncate">{activePreset.shortName}</span>
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[#0D5771] text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
+            <LayoutGrid className="w-2.5 h-2.5" />
+            <span>Templates</span>
+            <ChevronDown className="w-3 h-3 text-slate-400" />
+          </span>
+        </button>
 
         <button
           type="button"
@@ -1675,6 +1686,13 @@ export function MobilePreviewPane() {
             </div>
           </form>
         </div>
+      )}
+
+      {isTemplateGalleryOpen && (
+        <TemplateGalleryModal
+          isOpen={isTemplateGalleryOpen}
+          onClose={() => setIsTemplateGalleryOpen(false)}
+        />
       )}
     </div>
   );

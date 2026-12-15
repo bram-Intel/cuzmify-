@@ -95,6 +95,52 @@ export function resolveTemplateEngineId(input?: string | null): TemplateEngineId
   return 'editorial-atelier';
 }
 
+/**
+ * Resolves the exact Google Fonts stylesheet URL needed for `(templateId, blueprint.designOverrides.fontMood)`.
+ * Always caps loaded families at <= 2 so customer mobile LCP remains fast across all 12 presets.
+ */
+export function resolveTemplateGoogleFontsUrl(
+  templateIdInput?: string | null,
+  blueprint?: BusinessBlueprint | null
+): string {
+  const tplId = resolveTemplateEngineId(templateIdInput || blueprint?.templateId);
+  const baseUrl =
+    TEMPLATE_ENGINES[tplId]?.googleFontsUrl ||
+    TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
+  const ov = blueprint ? getActiveDesignOverrides(tplId, blueprint) : undefined;
+  const mood = ov?.fontMood;
+  if (!mood) return baseUrl;
+
+  if (mood === 'editorial_serif') {
+    if (tplId === 'noir-showcase') {
+      return 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;700&display=swap';
+    }
+    if (tplId === 'modern-studio') {
+      return 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap';
+    }
+    return TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
+  }
+
+  if (mood === 'bold_display') {
+    if (tplId === 'editorial-atelier') {
+      return 'https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
+    }
+    return baseUrl;
+  }
+
+  if (mood === 'modern_sans') {
+    if (tplId === 'editorial-atelier') {
+      return 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
+    }
+    if (tplId === 'noir-showcase') {
+      return 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;700&display=swap';
+    }
+    return TEMPLATE_ENGINES['modern-studio'].googleFontsUrl;
+  }
+
+  return baseUrl;
+}
+
 export function escapeHtml(raw?: string | number | null): string {
   if (raw === null || raw === undefined) return '';
   return String(raw)

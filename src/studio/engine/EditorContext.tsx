@@ -6,7 +6,12 @@ import type { EditorService } from './EditorService';
 import type { ThemeName } from '@/core/project-schema';
 
 import type { BusinessBlueprint, CurrencyCode } from '@/core/blueprint-schema';
-import { resolveTemplateEngineId, TEMPLATE_ENGINES, type TemplateEngineId } from '@/core/template-engines';
+import { resolveTemplateEngineId, type TemplateEngineId } from '@/core/template-engines';
+import {
+  detectActivePreset,
+  resolveTemplatePreset,
+  type TemplatePreset,
+} from '@/core/template-presets';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
 import { readStudioLocalSnapshot } from './blueprint-persistence';
 
@@ -93,8 +98,9 @@ interface EditorContextValue {
 
   // Template & Niche Engine
   templateId: TemplateEngineId;
+  activePreset: TemplatePreset;
   nicheId: string;
-  handleTemplateSwitch: (tplId: TemplateEngineId) => void;
+  handleTemplateSwitch: (templateOrPresetId: string, options?: { keepBrandColors?: boolean }) => void;
   handleNicheSwitch: (nicheId: string) => void;
 
   // Actions
@@ -331,20 +337,33 @@ export function EditorProvider({
     }, 1500);
   }, [service, projectId, currentUserId]);
 
-  const handleTemplateSwitch = useCallback((tplId: TemplateEngineId) => {
-    setTemplateId(tplId);
-    service?.switchTemplate(tplId, projectId);
-    service?.saveToLocalStorage(projectId, theme, currentUserId);
-    setSaveToast(`✓ Switched look to "${TEMPLATE_ENGINES[tplId].name}" — all your content stayed intact`);
-    setTimeout(() => setSaveToast(null), 3000);
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(async () => {
-      if (!service) return;
-      service.saveToLocalStorage(projectId, theme, currentUserId);
-      const ok = await service.saveToDatabase(projectId, { businessName, theme });
-      setSaveState(ok ? 'saved' : 'error');
-    }, 600);
-  }, [service, projectId, theme, businessName, currentUserId]);
+  const activePreset = React.useMemo(
+    () =>
+      blueprint
+        ? detectActivePreset(blueprint)
+        : resolveTemplatePreset(initialTemplate || templateId),
+    [blueprint, initialTemplate, templateId]
+  );
+
+  const handleTemplateSwitch = useCallback(
+    (templateOrPresetId: string, options?: { keepBrandColors?: boolean }) => {
+      const applied =
+        service?.switchTemplate(templateOrPresetId, projectId, options) ||
+        resolveTemplatePreset(templateOrPresetId);
+      setTemplateId(applied.baseTemplateId);
+      service?.saveToLocalStorage(projectId, theme, currentUserId);
+      setSaveToast(`✓ Switched template to "${applied.name}" — all your content stayed intact`);
+      setTimeout(() => setSaveToast(null), 3000);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(async () => {
+        if (!service) return;
+        service.saveToLocalStorage(projectId, theme, currentUserId);
+        const ok = await service.saveToDatabase(projectId, { businessName, theme });
+        setSaveState(ok ? 'saved' : 'error');
+      }, 600);
+    },
+    [service, projectId, theme, businessName, currentUserId]
+  );
 
   const handleNicheSwitch = useCallback((nextNicheId: string) => {
     const resolved = resolveNicheBlueprint(nextNicheId);
@@ -404,6 +423,7 @@ export function EditorProvider({
     projectId,
     saveToast, setSaveToast,
     templateId,
+    activePreset,
     nicheId,
     handleTemplateSwitch,
     handleNicheSwitch,

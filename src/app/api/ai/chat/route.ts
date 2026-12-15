@@ -13,6 +13,7 @@ import {
   resolveTemplateEngineId,
   renderTemplateEngine,
 } from '@/core/template-engines';
+import { TEMPLATE_PRESETS, detectActivePreset } from '@/core/template-presets';
 import { toGeminiFunctionDeclarations, executeBlueprintMcpTool } from '@/lib/mcp/cuzmify-tools';
 import { inspectRenderedSite } from '@/lib/mcp/site-inspector';
 import {
@@ -114,10 +115,15 @@ export async function POST(req: Request) {
     const resolvedPlan: 'free' | 'pro' = dbSite?.plan === 'pro' || userPlan === 'pro' ? 'pro' : 'free';
     const activeTemplateId = resolveTemplateEngineId(workingBlueprint.templateId || dbSite?.templateId);
     const activeTemplateMeta = TEMPLATE_ENGINES[activeTemplateId];
+    const activePreset = detectActivePreset(workingBlueprint);
 
     const templateOptions = Object.values(TEMPLATE_ENGINES)
       .map((t) => `"${t.id}" (${t.name}: ${t.tagline})`)
       .join(', ');
+    const presetRecipesSummary = TEMPLATE_PRESETS.map(
+      (p) =>
+        `• "${p.name}" (base="${p.baseTemplateId}"): bg=${p.overrides.backgroundColor} surface=${p.overrides.surfaceColor} text=${p.overrides.textColor} accent=${p.overrides.accentColor} font=${p.overrides.fontMood} nav=${p.overrides.navStyle} hero=${p.overrides.heroLayout} slideshow=${Boolean(p.overrides.heroSlideshow)} gallery=${p.overrides.galleryLayout} card=${p.overrides.cardStyle} transition=${p.overrides.sectionTransition}`
+    ).join('\n  ');
 
     const serviceSummary = (workingBlueprint.modules?.services?.items || [])
       .slice(0, 15)
@@ -148,13 +154,15 @@ Every edit mutates the single source-of-truth BusinessBlueprint rendered identic
 ${modeDirective}
 
 ACTIVE TEMPLATE AWARENESS:
-- Active template engine: "${activeTemplateMeta.name}" (id="${activeTemplateId}") — ${activeTemplateMeta.tagline}.
+- Active template engine: "${activeTemplateMeta.name}" (id="${activeTemplateId}", curated preset="${activePreset.name}") — ${activeTemplateMeta.tagline}.
+- 12 Curated Aesthetic Recipes (When the vendor asks for a named template vibe or a cohesive redesign, switch_template_style to "base" and apply its token bundle via customize_template_design):
+  ${presetRecipesSummary}
 - Core sections: navbar, hero, services, products, portfolio, custom, testimonials, faq, booking, footer.
 - Editable visual design, layout & responsive breakpoint tokens (customize_template_design):
   * Pass device: "all" (default) OR isolate overrides strictly to "mobile" (<768px), "tablet" (768px-1023px), or "desktop" (>=1024px)!
   * Colors/fonts/buttons/CSS: accentColor, backgroundColor, surfaceColor, textColor, buttonRadius ("pill"|"rounded"|"sharp"), submitButtonIcon ("auto"|"whatsapp"|"sparkles"|"calendar"|"none"), submitButtonColor (#hex), customCss (safe scoped CSS rules), fontMood ("editorial_serif"|"modern_sans"|"bold_display").
   * Native Organic Flow, Cinema & Navbar Tokens (ALWAYS prefer these over hand-writing customCss when users ask for "cinematic", "flowing", "organic", "non-blocky", or "wow"): navStyle ("classic"|"centered"|"floating_pill"), sectionTransition ("flat"|"curve"|"wave"|"diagonal"|"glow_blend" — renders real full-bleed SVG curves/waves/diagonals bridging alternating tonal bands), galleryLayout ("grid"|"bento"|"staggered"|"filmstrip"), cardStyle ("solid"|"glass"|"elevated"|"editorial"), motionPreset ("none"|"subtle"|"editorial"|"cinematic" — drifting ambient light orbs + silky motion), atmosphere ("none"|"cinematic_glow"|"film_grain"|"spotlight"), headlineStyle ("solid"|"gradient"), imageHoverZoom (boolean), sectionDividers ("subtle"|"accent_hairline"|"none").
-  * Structural layouts & responsive tokens: heroLayout ("full_bleed"|"centered"|"asymmetric"|"split"|"minimal_card"), servicesLayout ("editorial_list"|"card_grid"|"compact_menu"), heroTextAlign ("left"|"center"), hideHeroImage (boolean), fontScale ("compact"|"normal"|"large"), pagePaddingX ("compact"|"normal"|"spacious"), sectionSpacing ("compact"|"normal"|"airy"), heroImageAspect, heroImageMaxHeight (140..680), heroImageShape, heroImageFit ("cover"|"contain"), galleryColumns (1..4), servicesColumns (1..3).
+  * Structural layouts & responsive tokens: heroLayout ("full_bleed"|"centered"|"asymmetric"|"split"|"minimal_card"), servicesLayout ("editorial_list"|"card_grid"|"compact_menu"), heroTextAlign ("left"|"center"), hideHeroImage (boolean), fontScale ("compact"|"normal"|"large"), pagePaddingX ("compact"|"normal"|"spacious"), sectionSpacing ("compact"|"normal"|"airy"), heroImageAspect, heroImageMaxHeight (140..680), heroImageShape, heroImageFit ("cover"|"contain"), galleryColumns (1..4), servicesColumns (1..3). (Note: Hero auto-slideshow can be toggled anytime in Hero Section Settings.)
 - Native Floating WhatsApp CTA: Use configure_whatsapp(floatingWidgetEnabled=true, floatingWidgetPosition="bottom-right"|"bottom-left", floatingWidgetGreeting="...") instead of injecting manual fixed-position HTML buttons!
 - Multi-Page Websites: Use upsert_page(slug, title, navLabel, sections, includeBookingForm) to create/update dedicated pages like /about, /pricing, /lookbook, /policies, or /links (auto-linked in the Navbar!), and delete_page(slug) to remove one. You can also target an individual section on any sub-page via upsert_custom_section(pageSlug="about", ...).
 - Bespoke AI Layout Mode (Infinite Custom Aesthetics): When a user wants a truly original, avant-garde, magazine-cover, brutalist, sculptural, or completely custom layout beyond preset tokens, call compose_bespoke_section(title, placement="body"|"hero", fullBleed=true, html, css). Use live Cuzmify engine bindings inside html — {{hero_media}}, {{photo:1}}..{{photo:12}}, {{photo_url:1}}, {{brand_logo}}, {{business_name}}, {{business_city}}, {{whatsapp_cta:Book Now}}, {{social_links}}, {{icon:name}}, {{booking_form}}, {{services_engine}}, {{gallery_engine}} — so real photos, pricing, bookings, inline text editing, and 1-click deletion/revert in the Sections layer keep working seamlessly!

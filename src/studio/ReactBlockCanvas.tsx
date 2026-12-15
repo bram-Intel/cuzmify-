@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
-import { TEMPLATE_ENGINES } from '@/core/template-engines';
+import { resolveTemplateGoogleFontsUrl } from '@/core/template-engines';
 import { getAssetRenderSource, isVideoMediaUrl } from '@/core/media-utils';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { openStudioInsertSectionsDrawer } from './StudioPowerUpStrip';
@@ -333,11 +333,10 @@ export function ReactBlockCanvas() {
   );
 
   // Inject active template Google Fonts & responsive core CSS cleanly in <head>
+  const activeFontUrl = resolveTemplateGoogleFontsUrl(templateId, blueprint);
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const fontUrl =
-      TEMPLATE_ENGINES[templateId]?.googleFontsUrl ||
-      TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
+    const fontUrl = activeFontUrl;
 
     let linkEl = document.getElementById('cuzmify-studio-template-fonts') as HTMLLinkElement | null;
     if (!linkEl) {
@@ -357,7 +356,7 @@ export function ReactBlockCanvas() {
       document.head.appendChild(coreStyle);
     }
     coreStyle.textContent = RESPONSIVE_CORE_CSS;
-  }, [templateId]);
+  }, [activeFontUrl]);
 
   const clearSelection = useCallback(() => {
     setSelectedEl(null);
@@ -582,6 +581,11 @@ export function ReactBlockCanvas() {
       const targetSlug = navPageLink.getAttribute('data-cuzmify-page-slug') || '';
       clearSelection();
       setActivePageSlug(targetSlug || null);
+      return;
+    }
+
+    // 0b. Ignore clicks on hero slideshow dots so slide switching works cleanly without opening image swapper
+    if (rawTarget.closest('[data-cuzmify-slideshow-nav]')) {
       return;
     }
 

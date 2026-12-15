@@ -9,6 +9,7 @@ import { StudioAuthGate } from '@/studio/StudioAuthGate';
 import { MobileGuard } from '@/studio/MobileGuard';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
 import { resolveTemplateEngineId } from '@/core/template-engines';
+import { resolveTemplatePreset } from '@/core/template-presets';
 import type { BusinessBlueprint } from '@/core/blueprint-schema';
 import type { ThemeName } from '@/core/project-schema';
 import { StudioLoader } from '@/studio/StudioLoader';
@@ -67,8 +68,9 @@ export default function StudioContent({
   }
 
   const resolvedNiche = resolveNicheBlueprint(categoryParam || ssrBlueprint?.nicheId || ssrSite?.nicheId);
-  const resolvedTemplate = templateParam
-    ? resolveTemplateEngineId(templateParam)
+  const urlPreset = templateParam ? resolveTemplatePreset(templateParam) : null;
+  const resolvedTemplate = urlPreset
+    ? urlPreset.baseTemplateId
     : ssrBlueprint?.templateId
       ? resolveTemplateEngineId(ssrBlueprint.templateId)
       : ssrSite?.templateId
@@ -76,7 +78,13 @@ export default function StudioContent({
         : resolvedNiche.recommendedTemplate;
   const initialTheme: ThemeName =
     (ssrSite?.theme as ThemeName) ||
-    (resolvedTemplate === 'noir-showcase' ? 'dark-obsidian' : 'bram-light');
+    (urlPreset
+      ? urlPreset.previewMeta.dark
+        ? 'dark-obsidian'
+        : 'bram-light'
+      : resolvedTemplate === 'noir-showcase'
+        ? 'dark-obsidian'
+        : 'bram-light');
   const cleanAccountFirst = effectiveUser?.name
     ? effectiveUser.name
         .split(/[@._\s]+/)[0]
@@ -96,7 +104,7 @@ export default function StudioContent({
         initialNicheId={resolvedNiche.id}
         initialWhatsapp={whatsappParam || undefined}
         initialInstagram={instagramParam || undefined}
-        initialTemplate={resolvedTemplate}
+        initialTemplate={urlPreset ? urlPreset.id : resolvedTemplate}
         initialBlueprint={ssrBlueprint}
       >
         <EditorShell

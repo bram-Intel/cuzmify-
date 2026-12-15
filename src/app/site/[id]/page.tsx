@@ -2,7 +2,10 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
-import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
+import {
+  resolveTemplateEngineId,
+  resolveTemplateGoogleFontsUrl,
+} from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
 import { CuzmifyWatermarkBadge } from '@/components/public-site/CuzmifyWatermarkBadge';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
@@ -53,7 +56,7 @@ export default async function PublicSitePage({ params }: SitePageProps) {
 
   if (!parsedBlueprint && !finalHtml) notFound();
 
-  const fontUrl = TEMPLATE_ENGINES[tplId]?.googleFontsUrl || TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
+  const fontUrl = resolveTemplateGoogleFontsUrl(tplId, parsedBlueprint);
   const jsonLd = buildPublicSiteJsonLd(site as any);
   const faqJsonLd = buildPublicSiteFaqJsonLd(site as any);
 

@@ -76,12 +76,12 @@ export function StudioSpotlightTour({ disabled = false }: { disabled?: boolean }
       {
         id: 'style',
         selector: '[data-tour="style-switcher"]',
-        badge: 'Step 1 of 6 • Website Style',
+        badge: 'Step 1 of 6 • Website Templates',
         title: 'Switch Your Look in 1 Tap',
         mobileBody:
-          'Tap Editorial, Noir, or Modern anytime to change your whole website design. Your photos, prices, and words stay safe.',
+          'Tap Templates anytime to switch across 12 curated website designs. Your photos, prices, and words stay safe.',
         desktopBody:
-          'Click Editorial, Noir, or Modern anytime to switch your entire website layout. All your photos, services, and text carry over automatically.',
+          'Click Templates anytime to switch across 12 designer website layouts. All your photos, services, and text carry over automatically.',
         icon: <Palette className="w-4 h-4 text-sky-400" />,
       },
       {

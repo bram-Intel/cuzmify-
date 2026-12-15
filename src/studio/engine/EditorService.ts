@@ -8,6 +8,7 @@ import { HistoryManager, type HistorySnapshot } from './HistoryManager';
 import { BlueprintManager } from './BlueprintManager';
 import { SUPPORTED_CURRENCIES, type BusinessBlueprint, type BlueprintCustomSection, type BlueprintPage, type ServiceItem, type ProductItem, type BusinessProfile, type WhatsAppModuleConfig, type ActionBinding, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { renderTemplateEngine, resolveTemplateEngineId, TEMPLATE_ENGINES, type TemplateEngineId } from '@/core/template-engines';
+import { resolveTemplatePreset, type TemplatePreset } from '@/core/template-presets';
 import { resolveNicheBlueprint } from '@/core/niche-blueprints';
 import type { ThemeName } from '@/core/project-schema';
 import type { CuzmifyComponentTraits } from '@/core/types';
@@ -618,26 +619,35 @@ export class EditorService {
   }
 
   /**
-   * Losslessly switches the site's visual Template Engine while preserving 100% of
-   * owner content (photos, services, prices, WhatsApp, custom headlines).
+   * Losslessly switches the site's visual Template Preset or base Engine while preserving
+   * 100% of owner content (photos, services, prices, WhatsApp, custom headlines).
    */
-  switchTemplate(templateIdInput: string, siteId?: string): void {
+  switchTemplate(
+    templateOrPresetInput: string,
+    siteId?: string,
+    options?: { keepBrandColors?: boolean }
+  ): TemplatePreset {
     this.syncBlueprintFromCanvas();
-    const tplId = resolveTemplateEngineId(templateIdInput);
     this.isSyncingFromCanvas = true;
+    let appliedPreset: TemplatePreset;
     try {
-      this.blueprintManager.setTemplateId(tplId);
+      appliedPreset = this.blueprintManager.applyTemplatePreset(templateOrPresetInput, options);
       if (!this.adapter.isHeadless) {
-        const rendered = renderTemplateEngine(tplId, this.blueprintManager.getBlueprint(), { siteId });
+        const rendered = renderTemplateEngine(
+          appliedPreset.baseTemplateId,
+          this.blueprintManager.getBlueprint(),
+          { siteId }
+        );
         this.adapter.setHtmlContent(rendered.fullHtml);
         this.adapter.sanitizeCanvas();
       }
-      this.recordSnapshot(`Switched Template: ${TEMPLATE_ENGINES[tplId].name}`, 'manual_edit');
+      this.recordSnapshot(`Switched Template: ${appliedPreset.name}`, 'manual_edit');
     } finally {
       this.isSyncingFromCanvas = false;
     }
     this.blueprintListeners.forEach((fn) => fn(this.blueprintManager.getBlueprint()));
     this.notifyChange();
+    return appliedPreset;
   }
 
   /**

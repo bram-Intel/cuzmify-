@@ -25,7 +25,14 @@ import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { SUPPORTED_CURRENCIES, type CurrencyCode, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { NICHE_LIST, resolveNicheBlueprint, type NicheId } from '@/core/niche-blueprints';
-import { TEMPLATE_ENGINE_LIST, resolveTemplateEngineId, type TemplateEngineId } from '@/core/template-engines';
+import {
+  TEMPLATE_PRESETS,
+  TEMPLATE_PRESET_CATEGORIES,
+  getNicheRecommendedPresets,
+  resolveTemplatePreset,
+  type TemplatePresetCategory,
+} from '@/core/template-presets';
+import { TemplateMiniPreview } from '@/components/templates/TemplateMiniPreview';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { loadOnboardingDraftMedia, saveOnboardingDraftMedia } from '@/lib/onboarding-media-draft';
 import { UploadCloud, X, Star } from 'lucide-react';
@@ -50,7 +57,8 @@ function WizardContent() {
   const [businessName, setBusinessName] = useState('');
   const [nicheId, setNicheId] = useState<NicheId>('beauty_makeup');
   const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode>('NGN');
-  const [templateId, setTemplateId] = useState<TemplateEngineId>('editorial-atelier');
+  const [templateId, setTemplateId] = useState<string>('editorial-atelier');
+  const [templateCategory, setTemplateCategory] = useState<TemplatePresetCategory>('all');
   const [city, setCity] = useState('');
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [instagramHandle, setInstagramHandle] = useState('');
@@ -92,10 +100,13 @@ function WizardContent() {
     if (categoryFromUrl) {
       const resolved = resolveNicheBlueprint(categoryFromUrl);
       setNicheId(resolved.id);
-      if (!templateFromUrl) setTemplateId(resolved.recommendedTemplate);
+      if (!templateFromUrl) {
+        const recPreset = getNicheRecommendedPresets(resolved.id, 1)[0];
+        setTemplateId(recPreset?.id || resolved.recommendedTemplate);
+      }
     }
     if (templateFromUrl) {
-      setTemplateId(resolveTemplateEngineId(templateFromUrl));
+      setTemplateId(resolveTemplatePreset(templateFromUrl).id);
     }
     if (nameFromUrl) setBusinessName(nameFromUrl);
     if (currencyFromUrl && CURRENCY_OPTIONS.includes(currencyFromUrl)) {
@@ -177,13 +188,18 @@ function WizardContent() {
 
   const handleSelectNiche = (id: NicheId) => {
     setNicheId(id);
-    const found = NICHE_LIST.find((n) => n.id === id);
-    if (found) setTemplateId(found.recommendedTemplate);
+    const recPreset = getNicheRecommendedPresets(id, 1)[0];
+    if (recPreset) setTemplateId(recPreset.id);
+    else {
+      const found = NICHE_LIST.find((n) => n.id === id);
+      if (found) setTemplateId(found.recommendedTemplate);
+    }
   };
 
   const handleLaunchSignedIn = async () => {
     setIsCreatingSite(true);
     const finalName = businessName.trim() || (instagramHandle ? instagramHandle : 'My Studio');
+    const selectedPreset = resolveTemplatePreset(templateId);
     try {
       const res = await fetch('/api/sites', {
         method: 'POST',
@@ -192,8 +208,8 @@ function WizardContent() {
           name: finalName,
           category: activeNiche.label,
           nicheId: activeNiche.id,
-          templateId,
-          template: TEMPLATE_ENGINE_LIST.find((t) => t.id === templateId)?.name || 'Editorial Atelier',
+          templateId: selectedPreset.id,
+          template: selectedPreset.name,
           currency: selectedCurrency,
           whatsappPhone,
           instagramHandle: instagramHandle || undefined,
@@ -290,7 +306,7 @@ function WizardContent() {
         </div>
       </div>
 
-      <main className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 py-2 flex flex-col relative z-10 pb-28">
+      <main className={`flex-1 w-full mx-auto px-4 sm:px-6 py-2 flex flex-col relative z-10 pb-28 ${step === 3 ? 'max-w-3xl' : 'max-w-xl'}`}>
         {step === 4 ? (
           <AuthGate
             wizardSummary={{
@@ -585,73 +601,92 @@ function WizardContent() {
               </div>
             )}
 
-            {/* ── STEP 3: Choose From the 3 Real Lossless Template Engines ── */}
-            {step === 3 && (
-              <div className="w-full space-y-4 animate-in fade-in duration-200">
-                <div className="space-y-1">
-                  <h1 className="text-2xl font-extrabold font-display text-[#1A202C]">
-                    Pick Your Website Look
-                  </h1>
-                  <p className="text-xs text-[#64748B]">
-                    Every look is mobile-first. You can switch between all 3 anytime in 1 tap without losing your photos or services.
-                  </p>
-                </div>
+            {/* ── STEP 3: Choose From 12 Curated Lossless Website Templates ── */}
+            {step === 3 && (() => {
+              const sorted = getNicheRecommendedPresets(nicheId, 12);
+              const visiblePresets =
+                templateCategory === 'all'
+                  ? sorted
+                  : sorted.filter((p) => p.category === templateCategory);
+              return (
+                <div className="w-full space-y-4 animate-in fade-in duration-200">
+                  <div className="space-y-1">
+                    <h1 className="text-2xl font-extrabold font-display text-[#1A202C]">
+                      Pick Your Starting Template
+                    </h1>
+                    <p className="text-xs text-[#64748B]">
+                      12 designer templates tuned for mobile. Switch between any of them later in 1 tap without losing your photos or services.
+                    </p>
+                  </div>
 
-                <div className="space-y-3">
-                  {TEMPLATE_ENGINE_LIST.map((tpl) => {
-                    const isSelected = templateId === tpl.id;
-                    const isRec = activeNiche.recommendedTemplate === tpl.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => setTemplateId(tpl.id)}
-                        className={`w-full p-4 rounded-2xl cursor-pointer text-left flex items-center justify-between gap-4 transition-all relative ${
-                          isSelected
-                            ? 'bg-[#FFFFFF] border-2 border-[#0D5771] shadow-md'
-                            : 'bg-[#F8FAFC] border border-[#E2E8F0] hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          {/* Color Palette Preview Tile */}
-                          <div
-                            className="w-14 h-14 rounded-xl border border-black/10 flex flex-col justify-between p-2 shrink-0 shadow-2xs"
-                            style={{ backgroundColor: tpl.swatches[0] }}
-                          >
-                            <div className="flex items-center gap-1">
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tpl.swatches[1] }} />
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tpl.swatches[2] }} />
-                            </div>
-                            <div className="h-1.5 w-8 rounded-full opacity-80" style={{ backgroundColor: tpl.swatches[1] }} />
-                          </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    {TEMPLATE_PRESET_CATEGORIES.map((cat) => {
+                      const activeCat = templateCategory === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setTemplateCategory(cat.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer transition-all shrink-0 ${
+                            activeCat
+                              ? 'bg-[#0D5771] text-white border-[#0D5771]'
+                              : 'bg-white text-slate-600 border-[#E2E8F0] hover:border-slate-300'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                          <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-bold text-sm text-[#1A202C] font-display">{tpl.name}</h3>
-                              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700">
-                                {tpl.vibe}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {visiblePresets.map((preset) => {
+                      const isSelected = templateId === preset.id;
+                      const isRec = preset.recommendedNiches.includes(activeNiche.id);
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setTemplateId(preset.id)}
+                          className={`rounded-2xl cursor-pointer text-left overflow-hidden flex flex-col justify-between transition-all ${
+                            isSelected
+                              ? 'bg-[#FFFFFF] border-2 border-[#0D5771] ring-2 ring-[#0D5771]/20 shadow-md'
+                              : 'bg-[#FFFFFF] border border-[#E2E8F0] hover:border-slate-300 shadow-2xs'
+                          }`}
+                        >
+                          <div className="relative border-b border-slate-100">
+                            <TemplateMiniPreview preset={preset} heightClass="h-28" />
+                            {isRec && (
+                              <span className="absolute top-2 right-2 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300/60 shadow-2xs">
+                                ★ Best for {activeNiche.shortLabel}
                               </span>
-                              {isRec && (
-                                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                  ★ Best for {activeNiche.shortLabel}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-[#64748B] leading-snug">{tpl.tagline}</p>
+                            )}
                           </div>
-                        </div>
 
-                        {isSelected ? (
-                          <CheckCircle2 className="w-5 h-5 text-[#0D5771] shrink-0" />
-                        ) : (
-                          <div className="w-5 h-5 rounded-full border border-slate-300 shrink-0" />
-                        )}
-                      </button>
-                    );
-                  })}
+                          <div className="p-3.5 flex items-start justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="font-bold text-sm text-[#1A202C] font-display">{preset.name}</h3>
+                                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                  {preset.vibe}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#64748B] leading-snug line-clamp-2">{preset.tagline}</p>
+                            </div>
+
+                            {isSelected ? (
+                              <CheckCircle2 className="w-5 h-5 text-[#0D5771] shrink-0 mt-0.5" />
+                            ) : (
+                              <div className="w-5 h-5 rounded-full border border-slate-300 shrink-0 mt-0.5" />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </>
         )}
       </main>

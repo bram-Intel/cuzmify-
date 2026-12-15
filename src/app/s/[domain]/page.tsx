@@ -1,7 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
-import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
+import {
+  resolveTemplateEngineId,
+  resolveTemplateGoogleFontsUrl,
+} from '@/core/template-engines';
 import { PublicEnquiryRuntime } from '@/components/public-site/PublicEnquiryRuntime';
 import { CuzmifyWatermarkBadge } from '@/components/public-site/CuzmifyWatermarkBadge';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
@@ -94,7 +97,7 @@ export default async function SubdomainSitePage({ params }: SubdomainPageProps) 
     );
   }
 
-  const fontUrl = TEMPLATE_ENGINES[resolvedTplId]?.googleFontsUrl || TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
+  const fontUrl = resolveTemplateGoogleFontsUrl(resolvedTplId, parsedBlueprint);
   const isProSite = (site as any).plan === 'pro';
   const jsonLd = buildPublicSiteJsonLd(site as any);
   const faqJsonLd = buildPublicSiteFaqJsonLd(site as any);

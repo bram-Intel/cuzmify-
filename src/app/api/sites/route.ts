@@ -5,6 +5,7 @@ import { auth } from '@/auth';
 import { InstagramImporter } from '@/services/importer/instagram-importer';
 import { createDefaultBlueprint, type CurrencyCode, type MediaVaultAsset } from '@/core/blueprint-schema';
 import { renderTemplateEngine } from '@/core/template-engines';
+import { applyTemplatePresetToBlueprint, resolveTemplatePreset } from '@/core/template-presets';
 import { resolveUniqueSubdomain } from '@/lib/subdomain';
 import { hasUnpublishedDraftChanges } from '@/lib/publish-state';
 import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
@@ -148,8 +149,9 @@ export async function POST(req: Request) {
     const siteName = (body.name || 'My New Studio').trim();
     const category = body.category || 'Service Business';
     const nicheId = body.nicheId || 'beauty_makeup';
-    const templateId = body.templateId || 'editorial-atelier';
-    const template = body.template || 'Editorial Atelier';
+    const requestedPreset = resolveTemplatePreset(body.templateId || body.template);
+    const templateId = requestedPreset.baseTemplateId;
+    const template = body.template || requestedPreset.name;
     const currency: CurrencyCode = body.currency || 'NGN';
     const whatsappPhone = (body.whatsappPhone || body.whatsapp || '').replace(/[^\d]/g, '');
     const rawIg = body.instagramHandle ? InstagramImporter.cleanHandle(body.instagramHandle) : undefined;
@@ -196,16 +198,18 @@ export async function POST(req: Request) {
       }
     } catch {}
 
-    const initialBp = createDefaultBlueprint({
+    const baseBp = createDefaultBlueprint({
       name: siteName,
       category,
       nicheId,
       templateId,
+      templatePresetId: requestedPreset.id,
       currency,
       whatsapp: whatsappPhone,
       instagramHandle: rawIg,
       mediaVault: hydratedMedia,
     });
+    const { blueprint: initialBp } = applyTemplatePresetToBlueprint(baseBp, requestedPreset.id);
 
     const [uniqueSubdomain, ownerRecord] = await Promise.all([
       resolveUniqueSubdomain(siteName),
@@ -224,7 +228,7 @@ export async function POST(req: Request) {
         templateId,
         template,
         plan: inheritedPlan,
-        theme: body.theme || 'bram-light',
+        theme: body.theme || (requestedPreset.previewMeta.dark ? 'dark-obsidian' : 'bram-light'),
         currency,
         whatsappPhone: whatsappPhone || undefined,
         subdomain: uniqueSubdomain,

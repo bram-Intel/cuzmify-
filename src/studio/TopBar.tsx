@@ -21,15 +21,22 @@ import {
   ExternalLink,
   ChevronLeft,
   Compass,
+  ChevronDown,
+  LayoutGrid,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useEditor } from './engine/EditorContext';
 import { triggerGuidedTourNow } from '@/lib/tour-preferences';
 import type { Breakpoint } from './engine/EditorContext';
-import { TEMPLATE_ENGINE_LIST } from '@/core/template-engines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { CuzmifyLogo } from '@/components/ui/CuzmifyLogo';
+
+const TemplateGalleryModal = dynamic(
+  () => import('./TemplateGalleryModal').then((m) => ({ default: m.TemplateGalleryModal })),
+  { ssr: false }
+);
 
 interface TopBarProps {
   onPublish: () => void;
@@ -124,8 +131,7 @@ export function TopBar({
     isLeftPanelOpen,
     setIsLeftPanelOpen,
     setActiveModuleModal,
-    templateId,
-    handleTemplateSwitch,
+    activePreset,
   } = useEditor();
 
   const router = useRouter();
@@ -134,6 +140,7 @@ export function TopBar({
   const [justSaved, setJustSaved] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [isGoingDashboard, setIsGoingDashboard] = useState(false);
+  const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const handleDashboardNavigate = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -263,34 +270,31 @@ export function TopBar({
           </button>
         </div>
 
-        {/* 1-Tap Lossless Style Switcher */}
-        <div
+        {/* 1-Tap Lossless Template Gallery Trigger */}
+        <button
+          type="button"
           data-tour="style-switcher"
-          className="flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80"
+          onClick={() => setIsTemplateGalleryOpen(true)}
+          title="Browse 12 curated website templates — switches instantly without losing your content"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/75 border border-slate-200/80 text-xs font-bold text-[#0F172A] transition-all cursor-pointer"
         >
-          {TEMPLATE_ENGINE_LIST.map((tpl) => {
-            const isSelected = templateId === tpl.id;
-            const shortName =
-              tpl.id === 'editorial-atelier' ? 'Editorial' : tpl.id === 'noir-showcase' ? 'Noir' : 'Modern';
-            return (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => handleTemplateSwitch(tpl.id)}
-                title={`Switch to ${tpl.name} — keeps all your photos & services intact`}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  isSelected ? 'bg-white text-[#0D5771] shadow-2xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full border border-black/15 shrink-0"
-                  style={{ backgroundColor: tpl.swatches[0] === '#09090B' ? '#09090B' : tpl.swatches[2] }}
-                />
-                <span>{shortName}</span>
-              </button>
-            );
-          })}
-        </div>
+          <span className="flex items-center -space-x-1 shrink-0" aria-hidden="true">
+            <span
+              className="w-3 h-3 rounded-full border border-black/15"
+              style={{ backgroundColor: activePreset.swatches[0] }}
+            />
+            <span
+              className="w-3 h-3 rounded-full border border-white"
+              style={{ backgroundColor: activePreset.swatches[3] }}
+            />
+          </span>
+          <span className="max-w-[130px] truncate">{activePreset.shortName}</span>
+          <span className="px-1.5 py-0.5 rounded-md bg-white text-[#0D5771] text-[10px] font-mono font-bold border border-slate-200/70 inline-flex items-center gap-1">
+            <LayoutGrid className="w-2.5 h-2.5" />
+            <span>Templates</span>
+          </span>
+          <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        </button>
 
         {/* Compact Icon Viewport Switcher */}
         <div className="flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
@@ -477,6 +481,12 @@ export function TopBar({
           )}
         </div>
       </div>
+      {isTemplateGalleryOpen && (
+        <TemplateGalleryModal
+          isOpen={isTemplateGalleryOpen}
+          onClose={() => setIsTemplateGalleryOpen(false)}
+        />
+      )}
     </header>
   );
 }

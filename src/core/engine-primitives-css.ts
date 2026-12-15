@@ -1106,15 +1106,86 @@ export const ENGINE_PRIMITIVES_CSS = `
     text-align: center;
   }
 
+  @keyframes czHeroKenBurns {
+    0% { transform: scale(1.01); }
+    100% { transform: scale(1.075); }
+  }
+  .cz-hero-slideshow {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .cz-hero-slideshow--bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  .cz-hero-slideshow-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity;
+  }
+  .cz-hero-slideshow-layer.is-active {
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+  }
+  .cz-hero-slideshow-layer img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform-origin: center center;
+  }
+  .cz-hero-slideshow-layer.is-active img {
+    animation: czHeroKenBurns 7.5s ease-out forwards;
+  }
+  .cz-hero-slideshow-dots {
+    position: absolute;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: 999px;
+    background: rgba(9, 11, 16, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .cz-hero-slideshow-dot {
+    appearance: none;
+    border: none;
+    padding: 0;
+    height: 5px;
+    width: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.48);
+    cursor: pointer;
+    transition: width 0.25s ease, background-color 0.25s ease;
+  }
+  .cz-hero-slideshow-dot.is-active {
+    width: 18px;
+    background: #FFFFFF;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .cz-process-step,
     .cz-floating-wa,
     .cz-gallery-tile,
     .cz-gallery-tile img,
     .cz-gallery-tile video,
-    .cz-hero-cinema-media {
+    .cz-hero-cinema-media,
+    .cz-hero-slideshow-layer {
       transition: none !important;
     }
+    .cz-hero-slideshow-layer.is-active img,
     .cz-ambient-orb--a,
     .cz-ambient-orb--b {
       animation: none !important;

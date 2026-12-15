@@ -3,7 +3,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { RESPONSIVE_CORE_CSS } from '@/core/responsive-core';
-import { resolveTemplateEngineId, TEMPLATE_ENGINES } from '@/core/template-engines';
+import {
+  resolveTemplateEngineId,
+  resolveTemplateGoogleFontsUrl,
+} from '@/core/template-engines';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
 import { CuzmifyWatermarkBadge } from '@/components/public-site/CuzmifyWatermarkBadge';
 import {
@@ -110,9 +113,7 @@ export default async function SubdomainSubPage({ params }: SubPageProps) {
     );
   }
 
-  const fontUrl =
-    TEMPLATE_ENGINES[resolvedTplId]?.googleFontsUrl ||
-    TEMPLATE_ENGINES['editorial-atelier'].googleFontsUrl;
+  const fontUrl = resolveTemplateGoogleFontsUrl(resolvedTplId, parsedBlueprint);
   const unavailableDates = matchedPage.includeBookingForm
     ? await getSiteUnavailableDateKeys(site.id)
     : [];

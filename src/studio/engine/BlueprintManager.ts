@@ -12,6 +12,10 @@ import {
   createDefaultBlueprint,
 } from '@/core/blueprint-schema';
 import { resolveAssetMediaKind } from '@/core/media-utils';
+import {
+  applyTemplatePresetToBlueprint,
+  type TemplatePreset,
+} from '@/core/template-presets';
 
 export type BlueprintChangeListener = (blueprint: BusinessBlueprint) => void;
 
@@ -53,6 +57,32 @@ export class BlueprintManager {
 
   public getTemplateId(): string {
     return this.blueprint.templateId || 'editorial-atelier';
+  }
+
+  public getTemplatePresetId(): string | undefined {
+    return this.blueprint.templatePresetId;
+  }
+
+  public replaceBlueprint(nextBlueprint: BusinessBlueprint): void {
+    this.blueprint = {
+      ...nextBlueprint,
+      updatedAt: new Date().toISOString(),
+    };
+    this.notify();
+  }
+
+  public applyTemplatePreset(
+    presetInput: string,
+    options?: { keepBrandColors?: boolean }
+  ): TemplatePreset {
+    const { blueprint: updated, preset } = applyTemplatePresetToBlueprint(
+      this.blueprint,
+      presetInput,
+      options
+    );
+    this.blueprint = updated;
+    this.notify();
+    return preset;
   }
 
   public setTemplateId(templateId: string): void {

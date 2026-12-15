@@ -154,3 +154,53 @@ export function resolveHeroAndGalleryAssets(mediaVault?: MediaVaultAsset[] | nul
 
   return { vault, heroAsset, galleryAssets };
 }
+
+/**
+ * Resolves up to `maxSlides` image assets for the auto-playing Hero Slideshow.
+ * Always keeps `heroAsset` first (when it is an image) so initial SSR/LCP matches the main cover.
+ */
+export function resolveHeroSlideshowAssets(
+  mediaVault?: MediaVaultAsset[] | null,
+  heroAsset?: MediaVaultAsset | null,
+  preferredIds?: string[] | null,
+  maxSlides = 5
+): MediaVaultAsset[] {
+  const { vault, heroAsset: resolvedHero, galleryAssets } = resolveHeroAndGalleryAssets(mediaVault);
+  const primary = heroAsset ?? resolvedHero;
+
+  const isEligibleImage = (m: MediaVaultAsset | null | undefined): m is MediaVaultAsset => {
+    if (!m) return false;
+    const src = getAssetRenderSource(m);
+    if (!src) return false;
+    return resolveAssetMediaKind(m) === 'image';
+  };
+
+  if (Array.isArray(preferredIds) && preferredIds.length > 0) {
+    const byId = new Map(vault.map((a) => [a.id, a]));
+    const picked: MediaVaultAsset[] = [];
+    for (const id of preferredIds) {
+      const found = byId.get(id);
+      if (isEligibleImage(found) && !picked.some((p) => p.id === found.id)) {
+        picked.push(found);
+      }
+      if (picked.length >= maxSlides) break;
+    }
+    if (picked.length > 0) return picked;
+  }
+
+  const ordered: MediaVaultAsset[] = [];
+  if (isEligibleImage(primary)) {
+    ordered.push(primary);
+  }
+  for (const item of [...galleryAssets, ...vault]) {
+    if (ordered.length >= maxSlides) break;
+    if (
+      isEligibleImage(item) &&
+      !NON_GALLERY_ASSET_TYPES.has(item.type) &&
+      !ordered.some((existing) => existing.id === item.id)
+    ) {
+      ordered.push(item);
+    }
+  }
+  return ordered;
+}

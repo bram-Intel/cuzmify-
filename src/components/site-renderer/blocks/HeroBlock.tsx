@@ -1,8 +1,14 @@
 import React from 'react';
-import { getAssetPosterUrl, getAssetRenderSource, resolveAssetMediaKind } from '@/core/media-utils';
+import {
+  getAssetPosterUrl,
+  getAssetRenderSource,
+  resolveAssetMediaKind,
+  resolveHeroSlideshowAssets,
+} from '@/core/media-utils';
 import type { MediaVaultAsset } from '@/core/blueprint-schema';
 import { formatArrowCta, type ResolvedSiteRenderContext } from '../theme-tokens';
 import { BespokeSectionContent } from './BespokeSectionContent';
+import { HeroSlideshowIsland } from '../islands/HeroSlideshowIsland';
 
 function HeroMediaElement({
   asset,
@@ -84,6 +90,18 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   const heroCtaAfterHtml = getSlotHtml('hero_cta_after', 3000);
   const hideHeroImage = Boolean(overrides?.hideHeroImage);
   const requestedLayout = overrides?.heroLayout;
+  const slideshowAssets = resolveHeroSlideshowAssets(
+    vault,
+    heroAsset,
+    overrides?.heroSlideshowAssetIds,
+    5
+  );
+  const heroIsVideo = Boolean(heroAsset && resolveAssetMediaKind(heroAsset) === 'video');
+  const useSlideshow =
+    Boolean(overrides?.heroSlideshow) &&
+    slideshowAssets.length > 1 &&
+    (!heroIsVideo || (overrides?.heroSlideshowAssetIds?.length || 0) > 1);
+  const slideshowIntervalSec = overrides?.heroSlideshowIntervalSec || 4;
 
   const ctaRadius =
     overrides?.buttonRadius === 'pill'
@@ -173,11 +191,19 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
       >
         {hasBgMedia && heroAsset ? (
           <>
-            <HeroMediaElement
-              asset={heroAsset}
-              role="hero"
-              className="cz-hero-cinema-media"
-            />
+            {useSlideshow ? (
+              <HeroSlideshowIsland
+                slides={slideshowAssets}
+                intervalSec={slideshowIntervalSec}
+                variant="background"
+              />
+            ) : (
+              <HeroMediaElement
+                asset={heroAsset}
+                role="hero"
+                className="cz-hero-cinema-media"
+              />
+            )}
             <div className="cz-hero-cinema-scrim" style={{ background: scrimBg }} />
           </>
         ) : null}
@@ -431,11 +457,19 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                 background: tokens.isDark ? '#141418' : '#ECE6DC',
               }}
             >
-              <HeroMediaElement
-                asset={heroAsset}
-                role="hero"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-              />
+              {useSlideshow ? (
+                <HeroSlideshowIsland
+                  slides={slideshowAssets}
+                  intervalSec={slideshowIntervalSec}
+                  variant="frame"
+                />
+              ) : (
+                <HeroMediaElement
+                  asset={heroAsset}
+                  role="hero"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              )}
             </div>
           ) : null}
         </div>
@@ -545,6 +579,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               <div
                 className="cz-hero-media"
                 style={{
+                  position: 'relative',
                   borderRadius: frameRadius,
                   overflow: 'hidden',
                   aspectRatio: '4/5',
@@ -554,11 +589,19 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   background: tokens.isDark ? '#141418' : '#ECE6DC',
                 }}
               >
-                <HeroMediaElement
-                  asset={heroAsset}
-                  role="hero"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
+                {useSlideshow ? (
+                  <HeroSlideshowIsland
+                    slides={slideshowAssets}
+                    intervalSec={slideshowIntervalSec}
+                    variant="frame"
+                  />
+                ) : (
+                  <HeroMediaElement
+                    asset={heroAsset}
+                    role="hero"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                )}
               </div>
               {locationLine ? (
                 <span
@@ -690,6 +733,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               <div
                 className="cz-hero-media"
                 style={{
+                  position: 'relative',
                   borderRadius: frameRadius,
                   overflow: 'hidden',
                   aspectRatio: '4/5',
@@ -698,11 +742,19 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   background: '#18181B',
                 }}
               >
-                <HeroMediaElement
-                  asset={heroAsset}
-                  role="hero"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
+                {useSlideshow ? (
+                  <HeroSlideshowIsland
+                    slides={slideshowAssets}
+                    intervalSec={slideshowIntervalSec}
+                    variant="frame"
+                  />
+                ) : (
+                  <HeroMediaElement
+                    asset={heroAsset}
+                    role="hero"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                )}
               </div>
             ) : null}
           </div>
@@ -808,7 +860,27 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               ) : null}
             </div>
 
-            {stripAssets.length > 0 && !hideHeroImage && (
+            {!hideHeroImage && useSlideshow ? (
+              <div
+                className="cz-hero-media"
+                style={{
+                  position: 'relative',
+                  borderRadius: resolveHeroImageBorderRadius(overrides?.heroImageShape, 18),
+                  overflow: 'hidden',
+                  aspectRatio: '16/9',
+                  maxHeight: overrides?.heroImageMaxHeight || 460,
+                  marginTop: 28,
+                  border: `1px solid ${tokens.borderVar}`,
+                  background: tokens.isDark ? '#141418' : '#E2E8F0',
+                }}
+              >
+                <HeroSlideshowIsland
+                  slides={slideshowAssets}
+                  intervalSec={slideshowIntervalSec}
+                  variant="frame"
+                />
+              </div>
+            ) : stripAssets.length > 0 && !hideHeroImage ? (
               <div
                 style={{
                   display: 'grid',
@@ -836,7 +908,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       </section>
@@ -936,6 +1008,7 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           <div
             className="cz-hero-media"
             style={{
+              position: 'relative',
               borderRadius: frameRadius,
               overflow: 'hidden',
               aspectRatio: '4/5',
@@ -944,11 +1017,19 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
               background: '#ECE6DC',
             }}
           >
-            <HeroMediaElement
-              asset={heroAsset}
-              role="hero"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
+            {useSlideshow ? (
+              <HeroSlideshowIsland
+                slides={slideshowAssets}
+                intervalSec={slideshowIntervalSec}
+                variant="frame"
+              />
+            ) : (
+              <HeroMediaElement
+                asset={heroAsset}
+                role="hero"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            )}
           </div>
         ) : null}
       </div>
