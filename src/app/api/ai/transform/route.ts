@@ -1,5 +1,12 @@
 ﻿import { NextResponse } from 'next/server';
-import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
+import {
+  getGeminiClient,
+  getOrderedGeminiModels,
+  generateContentWithTimeout,
+  isTransientGeminiError,
+  markGeminiModelDegraded,
+  markGeminiModelHealthy,
+} from '@/lib/gemini';
 import { AIEngine, type AITransformationPlan } from '@/studio/ai/AIEngine';
 
 const SYSTEM_PROMPT = `
@@ -57,7 +64,7 @@ export async function POST(req: Request) {
     // 1. If Gemini API key is configured, call live LLM
     const genAI = getGeminiClient();
     if (genAI) {
-      const candidateModels = ['gemini-3.6-flash'];
+      const candidateModels = getOrderedGeminiModels();
       for (const modelName of candidateModels) {
         try {
           const model = genAI.getGenerativeModel({
@@ -69,9 +76,13 @@ export async function POST(req: Request) {
             systemInstruction: SYSTEM_PROMPT,
           });
 
-          const result = await model.generateContent(
-            `Transform the website for the following user request:\n\n"${prompt}"`
+          const result = await generateContentWithTimeout(
+            model,
+            `Transform the website for the following user request:\n\n"${prompt}"`,
+            14_000,
+            modelName
           );
+          markGeminiModelHealthy(modelName);
 
           const responseText = result.response.text();
           let cleanJson = responseText.trim();
@@ -88,6 +99,7 @@ export async function POST(req: Request) {
             plan: parsedPlan,
           });
         } catch (geminiErr: any) {
+          if (isTransientGeminiError(geminiErr)) markGeminiModelDegraded(modelName);
           console.warn(`[Gemini Transform API] Model ${modelName} call failed:`, geminiErr?.message || geminiErr);
         }
       }

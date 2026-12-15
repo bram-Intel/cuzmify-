@@ -43,6 +43,7 @@ export interface ChatMessage {
   snapshotHtml?: string;
   snapshotBlueprint?: any;
   resultHtml?: string;
+  retryPrompt?: string;
   targetInfo?: {
     id?: string;
     tagName?: string;
@@ -303,20 +304,47 @@ export function AIPanel({
           content: m.content.trim().slice(0, 500),
         }));
 
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          siteId: projectId,
-          prompt: cleanPrompt,
-          targetElement: activeTarget,
-          history: recentHistory,
-          currentHtml,
-          theme,
-          plan: (session?.user as any)?.plan === 'pro' ? 'pro' : 'free',
-          blueprint: service?.getBlueprint(),
-        }),
+      const requestPayload = JSON.stringify({
+        siteId: projectId,
+        prompt: cleanPrompt,
+        targetElement: activeTarget,
+        history: recentHistory,
+        theme,
+        plan: (session?.user as any)?.plan === 'pro' ? 'pro' : 'free',
+        blueprint: service?.getBlueprint(),
       });
+
+      const fetchWithTimeout = async (timeoutMs: number): Promise<Response> => {
+        const controller = new AbortController();
+        const timerId = window.setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          return await fetch('/api/ai/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: requestPayload,
+          });
+        } finally {
+          window.clearTimeout(timerId);
+        }
+      };
+
+      let res: Response;
+      try {
+        res = await fetchWithTimeout(58_000);
+      } catch (networkErr: any) {
+        const msg = String(networkErr?.message || '').toLowerCase();
+        const isTransientNetworkDrop =
+          networkErr?.name === 'TypeError' ||
+          msg.includes('failed to fetch') ||
+          msg.includes('load failed') ||
+          msg.includes('network');
+        if (!isTransientNetworkDrop) throw networkErr;
+        // One silent recovery retry for momentary mobile network drops or edge cold starts
+        setBuildPhase('Reconnecting to Cuzmify AI…');
+        await new Promise((r) => window.setTimeout(r, 1000));
+        res = await fetchWithTimeout(58_000);
+      }
 
       const rawText = await res.text();
       let data: any = {};
@@ -475,10 +503,21 @@ export function AIPanel({
       }
     } catch (err: any) {
       console.error('[AIPanel] Generation error:', err);
+      const rawErrMsg = String(err?.message || '');
+      const lowerErr = rawErrMsg.toLowerCase();
+      const friendlyContent =
+        err?.name === 'AbortError' || lowerErr.includes('abort') || lowerErr.includes('timeout')
+          ? 'Cuzmify AI took longer than usual to respond. Tap Retry below and I’ll run your request right away.'
+          : lowerErr.includes('failed to fetch') ||
+              lowerErr.includes('load failed') ||
+              lowerErr.includes('network')
+            ? 'Connection dropped while reaching Cuzmify AI. Check your internet and tap Retry below.'
+            : rawErrMsg || 'Something went wrong while updating your site. Tap Retry below.';
       const errorMsg: ChatMessage = {
         id: `error-${Date.now()}`,
         role: 'assistant',
-        content: err?.message || 'Something went wrong while updating your site. Please try again.',
+        content: friendlyContent,
+        retryPrompt: cleanPrompt,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       saveMessages([...updatedWithUser, errorMsg]);
@@ -787,10 +826,26 @@ export function AIPanel({
                       </div>
                     )}
 
-                    {/* Action Bar: View Site (Mobile) / Undo / Technical Details */}
-                    {(canRollback || hasDetails || (isMobileVariant && hasChanges && onRequestClose)) && (
+                    {/* Action Bar: Retry / View Site (Mobile) / Undo / Technical Details */}
+                    {(m.retryPrompt ||
+                      canRollback ||
+                      hasDetails ||
+                      (isMobileVariant && hasChanges && onRequestClose)) && (
                       <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
+                          {m.retryPrompt && (
+                            <button
+                              type="button"
+                              disabled={isBuilding}
+                              onClick={() => handleSend(m.retryPrompt)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0D5771] hover:bg-[#094156] disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer active:scale-95 transition-all"
+                              title="Retry this prompt"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Retry</span>
+                            </button>
+                          )}
+
                           {isMobileVariant && hasChanges && onRequestClose && (
                             <button
                               type="button"

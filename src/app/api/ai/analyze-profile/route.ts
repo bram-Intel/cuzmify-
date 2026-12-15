@@ -1,5 +1,12 @@
 import { NextResponse } from 'next/server';
-import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
+import {
+  getGeminiClient,
+  getOrderedGeminiModels,
+  generateContentWithTimeout,
+  isTransientGeminiError,
+  markGeminiModelDegraded,
+  markGeminiModelHealthy,
+} from '@/lib/gemini';
 import type { CurrencyCode, ServiceItem } from '@/core/blueprint-schema';
 
 export const maxDuration = 60;
@@ -42,8 +49,6 @@ export async function POST(req: Request) {
       return NextResponse.json(getDefaultAnalysis(handle, businessName, category, currency));
     }
 
-    const model = gemini.getGenerativeModel({ model: GEMINI_MODEL });
-
     const prompt = `You are Cuzmify's elite AI Creative Director & Business Strategist.
 Analyze the following Instagram profile and post captions to determine the creator's exact commercial micro-niche, optimal website template, luxury tagline, service menu, and WhatsApp conversion greeting.
 
@@ -84,12 +89,22 @@ Return a STRICT JSON object (no markdown, no backticks, only valid JSON) matchin
   "whatsappHook": string (e.g. "Hi ${businessName}! I saw your work on Instagram and would love to check your availability for...")
 }`;
 
-    const result = await model.generateContent(prompt);
-    const text = result.response.text().trim();
-    const cleanJson = text.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
+    for (const modelName of getOrderedGeminiModels()) {
+      try {
+        const model = gemini.getGenerativeModel({ model: modelName });
+        const result = await generateContentWithTimeout(model, prompt, 12_000, modelName);
+        markGeminiModelHealthy(modelName);
+        const text = result.response.text().trim();
+        const cleanJson = text.replace(/^```json\s*/i, '').replace(/\s*```$/i, '').trim();
 
-    const parsed: AnalyzeProfileResult = JSON.parse(cleanJson);
-    return NextResponse.json(parsed);
+        const parsed: AnalyzeProfileResult = JSON.parse(cleanJson);
+        return NextResponse.json(parsed);
+      } catch (modelErr) {
+        if (isTransientGeminiError(modelErr)) markGeminiModelDegraded(modelName);
+        console.warn(`[AI Analyze Profile] Model ${modelName} failed:`, modelErr);
+      }
+    }
+    return NextResponse.json(getDefaultAnalysis(handle, businessName, category, currency));
   } catch (error) {
     console.error('[AI Analyze Profile Error]:', error);
     return NextResponse.json(getDefaultAnalysis(handle, businessName, category, currency));

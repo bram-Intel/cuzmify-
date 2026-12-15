@@ -2,7 +2,14 @@ import { NextResponse } from 'next/server';
 import { FunctionCallingMode, type Content, type Part } from '@google/generative-ai';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
-import { getGeminiClient } from '@/lib/gemini';
+import {
+  getGeminiClient,
+  getOrderedGeminiModels,
+  generateContentWithTimeout,
+  isTransientGeminiError,
+  markGeminiModelDegraded,
+  markGeminiModelHealthy,
+} from '@/lib/gemini';
 import type { ThemeName } from '@/core/project-schema';
 import { createDefaultBlueprint, type BusinessBlueprint } from '@/core/blueprint-schema';
 import {
@@ -251,11 +258,22 @@ ${
 
 VENDOR REQUEST: "${message}"`;
 
-    const candidateModels = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+    const candidateModels = getOrderedGeminiModels();
+    const requestStartedAt = Date.now();
+    const TOTAL_REQUEST_BUDGET_MS = 48_000;
     let mcpLastError: any = null;
 
-    for (const modelName of candidateModels) {
-      for (let attempt = 0; attempt < 2; attempt++) {
+    for (let modelIdx = 0; modelIdx < candidateModels.length; modelIdx++) {
+      const modelName = candidateModels[modelIdx];
+      const isLastCandidate = modelIdx === candidateModels.length - 1;
+      const maxAttempts = isLastCandidate ? 2 : 1;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const remainingBudgetBeforeModel = TOTAL_REQUEST_BUDGET_MS - (Date.now() - requestStartedAt);
+        if (remainingBudgetBeforeModel < 5000) {
+          break;
+        }
+
         try {
           const mcpModel = genAI.getGenerativeModel({
             model: modelName,
@@ -293,16 +311,25 @@ VENDOR REQUEST: "${message}"`;
               message
             );
 
+          const perRoundCapMs = modelName.includes('lite') ? 16_000 : 14_000;
           const maxRounds = copilotMode === 'full-redesign-mcp' ? 5 : 4;
           for (let round = 0; round < maxRounds; round++) {
-            const timeoutPromise = new Promise((_, reject) =>
-              setTimeout(() => reject(new Error(`Timeout: ${modelName} took over 45s`)), 45000)
-            );
+            const remainingBudgetMs = TOTAL_REQUEST_BUDGET_MS - (Date.now() - requestStartedAt);
+            if (remainingBudgetMs < 4500) {
+              if (toolCalls.length > 0) {
+                // Already applied edits in earlier rounds — return cleanly instead of timing out!
+                break;
+              }
+              throw new Error(`Timeout: request budget exhausted before ${modelName} could respond`);
+            }
 
-            const result: any = await Promise.race([
-              mcpModel.generateContent({ contents }),
-              timeoutPromise,
-            ]);
+            const roundTimeoutMs = Math.min(perRoundCapMs, remainingBudgetMs);
+            const result: any = await generateContentWithTimeout(
+              mcpModel,
+              { contents },
+              roundTimeoutMs,
+              modelName
+            );
 
             const firstCandidate = result?.response?.candidates?.[0];
             const finishReason = firstCandidate?.finishReason;
@@ -597,6 +624,7 @@ VENDOR REQUEST: "${message}"`;
                 : `Your ${finalTplName} site is ready. Ask me to change copy, colors, sections, services, photos, or publish live.`;
           }
 
+          markGeminiModelHealthy(modelName);
           return NextResponse.json({
             success: true,
             source: 'gemini-mcp',
@@ -620,20 +648,21 @@ VENDOR REQUEST: "${message}"`;
           });
         } catch (candidateErr: any) {
           mcpLastError = candidateErr;
-          const isTransient =
-            candidateErr?.message?.includes('503') ||
-            candidateErr?.message?.includes('429') ||
-            candidateErr?.message?.includes('high demand') ||
-            candidateErr?.message?.includes('fetch failed');
-
-          if (isTransient && attempt === 0) {
-            await new Promise((r) => setTimeout(r, 1200));
-            continue;
+          const isTransient = isTransientGeminiError(candidateErr);
+          if (isTransient) {
+            markGeminiModelDegraded(modelName);
           }
+
           console.warn(
-            `[AI Chat MCP] Model ${modelName} (attempt ${attempt + 1}) failed:`,
+            `[AI Chat MCP] Model ${modelName} (attempt ${attempt + 1}/${maxAttempts}) failed:`,
             candidateErr?.message
           );
+
+          const remainingAfterErr = TOTAL_REQUEST_BUDGET_MS - (Date.now() - requestStartedAt);
+          if (isLastCandidate && isTransient && attempt === 0 && remainingAfterErr > 10_000) {
+            await new Promise((r) => setTimeout(r, 900));
+            continue;
+          }
           break;
         }
       }
@@ -641,7 +670,9 @@ VENDOR REQUEST: "${message}"`;
 
     return NextResponse.json(
       {
-        error: `Gemini MCP Copilot failed: ${mcpLastError?.message || 'Google AI is temporarily busy.'}`,
+        error:
+          'Cuzmify AI is experiencing a brief surge in traffic right now. Please tap Retry in a few seconds.',
+        details: mcpLastError?.message || 'All AI models temporarily unavailable.',
       },
       { status: 503 }
     );

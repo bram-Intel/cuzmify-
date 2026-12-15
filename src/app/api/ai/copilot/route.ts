@@ -1,5 +1,12 @@
 import { NextResponse } from 'next/server';
-import { getGeminiClient, GEMINI_MODEL } from '@/lib/gemini';
+import {
+  getGeminiClient,
+  getOrderedGeminiModels,
+  generateContentWithTimeout,
+  isTransientGeminiError,
+  markGeminiModelDegraded,
+  markGeminiModelHealthy,
+} from '@/lib/gemini';
 import { AIEngine, type InlineRewriteResult } from '@/studio/ai/AIEngine';
 
 export async function POST(req: Request) {
@@ -13,7 +20,7 @@ export async function POST(req: Request) {
     // 1. If Gemini API key is configured, call live LLM
     const genAI = getGeminiClient();
     if (genAI) {
-      const candidateModels = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite'];
+      const candidateModels = getOrderedGeminiModels();
       for (const modelName of candidateModels) {
         try {
           const model = genAI.getGenerativeModel({
@@ -39,7 +46,8 @@ export async function POST(req: Request) {
             userPrompt = `Apply this instruction to the text: "${customInstruction}".\nText: "${text}"`;
           }
 
-          const result = await model.generateContent(userPrompt);
+          const result = await generateContentWithTimeout(model, userPrompt, 12_000, modelName);
+          markGeminiModelHealthy(modelName);
           const responseText = result.response.text().trim();
 
           if (action === 'variations') {
@@ -73,6 +81,7 @@ export async function POST(req: Request) {
             },
           });
         } catch (geminiErr) {
+          if (isTransientGeminiError(geminiErr)) markGeminiModelDegraded(modelName);
           console.warn(`[Gemini Copilot API] Model ${modelName} call failed, trying next candidate:`, geminiErr);
         }
       }
