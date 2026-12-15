@@ -223,6 +223,7 @@ STRICT AUTONOMY & SAFETY RULES:
 - SEO Audit: ${JSON.stringify(siteInspection.seoAudit)}
 - Active Injection Slots: ${JSON.stringify(siteInspection.activeInjections)} (available: ${siteInspection.availableSlots.join(', ')})
 - Brand Logo: ${resolveBlueprintLogoUrl(workingBlueprint) || 'Not uploaded yet'}
+- Brand Signature Color: ${workingBlueprint.profile?.brandColor || 'Auto (template default)'}
 - Configured Social Links: ${JSON.stringify(resolveBlueprintSocialMap(workingBlueprint))}
 ${Object.keys(activeSlotMap).length > 0 ? `- Current Active Slot HTML: ${JSON.stringify(activeSlotMap).slice(0, 2400)}` : ''}
 ${activeCustomCss ? `- Active Custom CSS: ${activeCustomCss}` : ''}

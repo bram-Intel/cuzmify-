@@ -217,6 +217,7 @@ const CUSTOM_LAYOUT_REGISTRY: Record<string, LayoutRenderer> = {
             afterImageUrl={afterUrl}
             beforeLabel={beforeLbl}
             afterLabel={afterLbl}
+            initialPos={sec.beforeAfterInitialPos ?? 50}
             borderColor={tokens.borderVar}
             studioEditable={studioEditable}
           />

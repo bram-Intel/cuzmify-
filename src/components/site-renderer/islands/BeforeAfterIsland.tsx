@@ -9,6 +9,7 @@ export function BeforeAfterIsland({
   afterImageUrl,
   beforeLabel = 'Before',
   afterLabel = 'After',
+  initialPos = 50,
   borderColor,
   studioEditable = false,
 }: {
@@ -17,13 +18,19 @@ export function BeforeAfterIsland({
   afterImageUrl: string;
   beforeLabel?: string;
   afterLabel?: string;
+  initialPos?: number;
   borderColor: string;
   studioEditable?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const activePointerIdRef = useRef<number | null>(null);
-  const [pos, setPos] = useState(50);
+  const clampedInit = Math.max(5, Math.min(95, Number.isFinite(initialPos) ? initialPos : 50));
+  const [pos, setPos] = useState(clampedInit);
   const [isDragging, setIsDragging] = useState(false);
+
+  React.useEffect(() => {
+    setPos(clampedInit);
+  }, [clampedInit]);
 
   const updatePositionFromClientX = useCallback((clientX: number) => {
     const el = containerRef.current;

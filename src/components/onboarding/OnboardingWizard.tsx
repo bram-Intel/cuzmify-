@@ -33,6 +33,7 @@ import {
   type TemplatePresetCategory,
 } from '@/core/template-presets';
 import { TemplateMiniPreview } from '@/components/templates/TemplateMiniPreview';
+import { BrandColorPicker } from '@/components/ui/BrandColorPicker';
 import { uploadMediaFile } from '@/lib/media-upload';
 import { loadOnboardingDraftMedia, saveOnboardingDraftMedia } from '@/lib/onboarding-media-draft';
 import { UploadCloud, X, Star } from 'lucide-react';
@@ -60,6 +61,7 @@ function WizardContent() {
   const [templateId, setTemplateId] = useState<string>('editorial-atelier');
   const [templateCategory, setTemplateCategory] = useState<TemplatePresetCategory>('all');
   const [city, setCity] = useState('');
+  const [brandColor, setBrandColor] = useState('');
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [instagramHandle, setInstagramHandle] = useState('');
   const [mediaCount, setMediaCount] = useState<number>(0);
@@ -211,6 +213,8 @@ function WizardContent() {
           templateId: selectedPreset.id,
           template: selectedPreset.name,
           currency: selectedCurrency,
+          city: city.trim() || undefined,
+          brandColor: brandColor || undefined,
           whatsappPhone,
           instagramHandle: instagramHandle || undefined,
           ...(uploadedAssets.length > 0 ? { mediaVault: uploadedAssets } : {}),
@@ -224,6 +228,7 @@ function WizardContent() {
           nicheId: activeNiche.id,
           templateId,
           currency: selectedCurrency,
+          ...(brandColor ? { brandColor } : {}),
           ...(whatsappPhone ? { whatsapp: whatsappPhone } : {}),
           ...(instagramHandle ? { instagram: instagramHandle } : {}),
         });
@@ -314,6 +319,7 @@ function WizardContent() {
               category: activeNiche.label,
               currency: selectedCurrency,
               template: templateId,
+              brandColor: brandColor || undefined,
               whatsapp: whatsappPhone,
               instagramHandle: instagramHandle || undefined,
             }}
@@ -387,6 +393,14 @@ function WizardContent() {
                         );
                       })}
                     </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100">
+                    <BrandColorPicker
+                      value={brandColor}
+                      onChange={setBrandColor}
+                      compact
+                    />
                   </div>
                 </div>
 
@@ -655,7 +669,14 @@ function WizardContent() {
                           }`}
                         >
                           <div className="relative border-b border-slate-100">
-                            <TemplateMiniPreview preset={preset} heightClass="h-28" />
+                            <TemplateMiniPreview
+                              preset={preset}
+                              heightClass="h-28"
+                              overrideAccent={brandColor || undefined}
+                            />
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-slate-950/75 text-white text-[9px] font-bold">
+                              {preset.previewMeta.archetypeBadge}
+                            </span>
                             {isRec && (
                               <span className="absolute top-2 right-2 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300/60 shadow-2xs">
                                 ★ Best for {activeNiche.shortLabel}

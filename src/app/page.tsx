@@ -219,11 +219,11 @@ export default function HomePage() {
             {TEMPLATE_PRESETS.filter((p) =>
               [
                 'editorial-atelier',
-                'obsidian-cinema',
                 'blush-velvet',
-                'emerald-luxe',
-                'sunset-bistro',
-                'crisp-storefront',
+                'midnight-pulse',
+                'artistic-studio',
+                'obsidian-cinema',
+                'executive-slate',
               ].includes(p.id)
             ).map((preset) => {
               return (

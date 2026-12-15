@@ -153,6 +153,11 @@ export async function POST(req: Request) {
     const templateId = requestedPreset.baseTemplateId;
     const template = body.template || requestedPreset.name;
     const currency: CurrencyCode = body.currency || 'NGN';
+    const safeBrandColor =
+      typeof body.brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(body.brandColor.trim())
+        ? body.brandColor.trim().toUpperCase()
+        : undefined;
+    const city = typeof body.city === 'string' ? body.city.trim().slice(0, 80) : undefined;
     const whatsappPhone = (body.whatsappPhone || body.whatsapp || '').replace(/[^\d]/g, '');
     const rawIg = body.instagramHandle ? InstagramImporter.cleanHandle(body.instagramHandle) : undefined;
 
@@ -205,11 +210,15 @@ export async function POST(req: Request) {
       templateId,
       templatePresetId: requestedPreset.id,
       currency,
+      city,
+      brandColor: safeBrandColor,
       whatsapp: whatsappPhone,
       instagramHandle: rawIg,
       mediaVault: hydratedMedia,
     });
-    const { blueprint: initialBp } = applyTemplatePresetToBlueprint(baseBp, requestedPreset.id);
+    const { blueprint: initialBp } = applyTemplatePresetToBlueprint(baseBp, requestedPreset.id, {
+      keepBrandColors: Boolean(safeBrandColor),
+    });
 
     const [uniqueSubdomain, ownerRecord] = await Promise.all([
       resolveUniqueSubdomain(siteName),

@@ -37,6 +37,7 @@ export default function StudioContent({
   const currencyParam = searchParams.get('currency');
   const whatsappParam = searchParams.get('whatsapp');
   const instagramParam = searchParams.get('instagram');
+  const brandColorParam = searchParams.get('brandColor');
   const projectId = searchParams.get('projectId') ?? 'proj_default';
 
   // Seed shared client-side studio site cache immediately so EditorShell & EditorService make 0 duplicate API calls
@@ -104,6 +105,7 @@ export default function StudioContent({
         initialNicheId={resolvedNiche.id}
         initialWhatsapp={whatsappParam || undefined}
         initialInstagram={instagramParam || undefined}
+        initialBrandColor={brandColorParam || undefined}
         initialTemplate={urlPreset ? urlPreset.id : resolvedTemplate}
         initialBlueprint={ssrBlueprint}
       >

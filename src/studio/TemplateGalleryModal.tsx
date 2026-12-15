@@ -23,6 +23,8 @@ function getHeroShapeTag(preset: TemplatePreset): string {
   if (layout === 'full_bleed') return 'Full Cover';
   if (layout === 'centered') return 'Magazine Cover';
   if (layout === 'asymmetric') return 'Editorial Offset';
+  if (layout === 'poster') return 'Poster Art';
+  if (layout === 'minimal_card') return 'Zen Minimal';
   return 'Side by Side';
 }
 
@@ -32,9 +34,10 @@ function getHeroShapeTag(preset: TemplatePreset): string {
  * - Supports Category Filtering, Niche Badges, and Optional "Keep My Brand Colors" mode.
  */
 export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalProps) {
-  const { activePreset, nicheId, handleTemplateSwitch } = useEditor();
+  const { blueprint, activePreset, nicheId, handleTemplateSwitch } = useEditor();
+  const savedBrandColor = blueprint?.profile?.brandColor;
   const [selectedCategory, setSelectedCategory] = useState<TemplatePresetCategory>('all');
-  const [keepBrandColors, setKeepBrandColors] = useState(false);
+  const [keepBrandColors, setKeepBrandColors] = useState<boolean>(Boolean(savedBrandColor));
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -139,11 +142,18 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
             }`}
-            title="Switch layout, fonts, and hero style while keeping your current accent color"
+            title="Switch layout, fonts, and hero style while keeping your brand accent color"
           >
             <span className="inline-flex items-center gap-1.5">
-              <Palette className="w-3.5 h-3.5" />
-              <span>Keep my brand colors</span>
+              {savedBrandColor ? (
+                <span
+                  className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                  style={{ backgroundColor: savedBrandColor }}
+                />
+              ) : (
+                <Palette className="w-3.5 h-3.5" />
+              )}
+              <span>{savedBrandColor ? 'Keep my brand color' : 'Keep my brand colors'}</span>
             </span>
             <span
               className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
@@ -174,7 +184,16 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                 >
                   <div>
                     <div className="relative border-b border-slate-100">
-                      <TemplateMiniPreview preset={preset} heightClass="h-32 sm:h-36" />
+                      <TemplateMiniPreview
+                        preset={preset}
+                        heightClass="h-32 sm:h-36"
+                        overrideAccent={keepBrandColors ? savedBrandColor : undefined}
+                      />
+
+                      {/* Archetype Personality Pill (Top Left) */}
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-slate-950/75 backdrop-blur-xs text-white text-[9.5px] font-bold tracking-wide">
+                        {preset.previewMeta.archetypeBadge}
+                      </span>
 
                       {/* Top Status Badge */}
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">

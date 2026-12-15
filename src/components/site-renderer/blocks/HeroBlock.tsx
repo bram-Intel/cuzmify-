@@ -135,6 +135,9 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         : `${niche.label}${locationLine ? ` • ${locationLine}` : ''}`);
 
   const heroBadge = copy.heroBadge || `${niche.shortLabel}${locationLine ? ` • ${locationLine}` : ''}`;
+  const isTechMood = overrides?.fontMood === 'tech_mono';
+  const isSoftLuxe = overrides?.fontMood === 'soft_luxe';
+  const formattedHeroBadge = isSoftLuxe ? `✦  ${heroBadge}  ✦` : heroBadge;
 
   const primaryCtaBg = templateId === 'editorial-atelier' ? tokens.inkVar : tokens.accentVar;
   const primaryCtaColor =
@@ -359,7 +362,9 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             <span
               data-cuzmify-field="hero-badge"
               style={{
-                display: 'inline-block',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
                 padding: '6px 14px',
                 borderRadius: 999,
                 background: tokens.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
@@ -372,7 +377,8 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                 marginBottom: 16,
               }}
             >
-              {heroBadge}
+              {isTechMood && <span className="cz-tech-status-dot" style={{ backgroundColor: tokens.accentVar }} />}
+              {formattedHeroBadge}
             </span>
             <h1
               data-cuzmify-field="headline"
@@ -615,6 +621,282 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   {locationLine}
                 </span>
               ) : null}
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  // ── 3b. ARTISTIC / FREEDOM POSTER HERO (honors heroLayout="poster") ──────
+  if (requestedLayout === 'poster') {
+    const frameRadius = resolveHeroImageBorderRadius(overrides?.heroImageShape, 4);
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-hero-layout="poster"
+        className="cz-hero-poster"
+      >
+        <div className={tokens.containerClass}>
+          <div style={{ borderBottom: `1.5px solid ${tokens.borderVar}`, paddingBottom: 22 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+              <span
+                data-cuzmify-field="hero-badge"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '5px 12px',
+                  borderRadius: ctaRadius,
+                  background: tokens.isDark ? 'rgba(255,255,255,0.08)' : tokens.surfaceVar,
+                  border: `1.5px solid ${tokens.borderVar}`,
+                  color: tokens.accentVar,
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: '0.16em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {isTechMood && <span className="cz-tech-status-dot" style={{ backgroundColor: tokens.accentVar }} />}
+                {formattedHeroBadge}
+              </span>
+              {locationLine ? (
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: tokens.mutedVar }}>
+                  {locationLine}
+                </span>
+              ) : null}
+            </div>
+
+            <h1
+              data-cuzmify-field="headline"
+              className={`${tokens.headingClass} cz-hero-title`}
+              style={{
+                fontSize: 'clamp(2.65rem, 7.6cqw, 5.6rem)',
+                fontWeight: 800,
+                lineHeight: 0.96,
+                margin: 0,
+                color: tokens.inkVar,
+                letterSpacing: '-0.035em',
+                maxWidth: 980,
+              }}
+            >
+              {headline}
+            </h1>
+          </div>
+
+          <div className="cz-hero-poster-grid">
+            <div className="cz-hero-text" style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+              <p
+                data-cuzmify-field="subheadline"
+                style={{
+                  fontSize: 16,
+                  color: tokens.mutedVar,
+                  lineHeight: 1.7,
+                  margin: 0,
+                  maxWidth: 460,
+                }}
+              >
+                {subheadline}
+              </p>
+              <div className="cz-hero-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                <a
+                  data-cuzmify-field="primary-cta"
+                  href="#booking"
+                  style={{
+                    padding: '15px 28px',
+                    borderRadius: ctaRadius,
+                    backgroundColor: tokens.accentVar,
+                    color: tokens.isDark ? '#09090B' : '#FFFFFF',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    textDecoration: 'none',
+                    letterSpacing: '0.02em',
+                  }}
+                >
+                  {formatArrowCta(primaryCta)}
+                </a>
+                {igHandle ? (
+                  <a
+                    href={`https://instagram.com/${igHandle}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      padding: '15px 20px',
+                      borderRadius: ctaRadius,
+                      border: `1.5px solid ${tokens.borderVar}`,
+                      color: tokens.inkVar,
+                      fontWeight: 700,
+                      fontSize: 13,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    @{igHandle}
+                  </a>
+                ) : null}
+                {heroCtaAfterHtml ? (
+                  <span
+                    data-cuzmify-slot="hero_cta_after"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                    dangerouslySetInnerHTML={{ __html: heroCtaAfterHtml }}
+                  />
+                ) : null}
+              </div>
+            </div>
+
+            {heroAsset && !hideHeroImage ? (
+              <div
+                className="cz-hero-media"
+                style={{
+                  position: 'relative',
+                  borderRadius: frameRadius,
+                  overflow: 'hidden',
+                  aspectRatio: '16/10',
+                  maxHeight: overrides?.heroImageMaxHeight || 480,
+                  border: `1px solid ${tokens.borderVar}`,
+                  background: tokens.isDark ? '#141418' : '#ECE6DC',
+                }}
+              >
+                {useSlideshow ? (
+                  <HeroSlideshowIsland
+                    slides={slideshowAssets}
+                    intervalSec={slideshowIntervalSec}
+                    variant="frame"
+                  />
+                ) : (
+                  <HeroMediaElement
+                    asset={heroAsset}
+                    role="hero"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                )}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ── 3c. ZEN MINIMAL / SIMPLISTIC HERO (honors heroLayout="minimal_card") ─
+  if (requestedLayout === 'minimal_card') {
+    const frameRadius = resolveHeroImageBorderRadius(overrides?.heroImageShape, 14);
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-hero-layout="minimal_card"
+        className="cz-hero-minimal"
+      >
+        <div className={tokens.containerClass}>
+          <div className="cz-hero-minimal-top cz-hero-text" style={{ maxWidth: 740 }}>
+            <span
+              data-cuzmify-field="hero-badge"
+              style={{
+                fontSize: 11,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                color: tokens.mutedVar,
+                fontWeight: 600,
+              }}
+            >
+              {formattedHeroBadge}
+            </span>
+            <h1
+              data-cuzmify-field="headline"
+              className={`${tokens.headingClass} cz-hero-title`}
+              style={{
+                fontSize: 'clamp(2.1rem, 4.6cqw, 3.5rem)',
+                fontWeight: 500,
+                lineHeight: 1.12,
+                margin: 0,
+                color: tokens.inkVar,
+                letterSpacing: '-0.025em',
+              }}
+            >
+              {headline}
+            </h1>
+            <p
+              data-cuzmify-field="subheadline"
+              style={{
+                fontSize: 15,
+                color: tokens.mutedVar,
+                lineHeight: 1.75,
+                margin: 0,
+                maxWidth: 560,
+              }}
+            >
+              {subheadline}
+            </p>
+            <div className="cz-hero-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', paddingTop: 6 }}>
+              <a
+                data-cuzmify-field="primary-cta"
+                href="#booking"
+                style={{
+                  padding: '12px 24px',
+                  borderRadius: ctaRadius,
+                  backgroundColor: tokens.accentVar,
+                  color: tokens.isDark ? '#09090B' : '#FFFFFF',
+                  fontWeight: 600,
+                  fontSize: 13,
+                  textDecoration: 'none',
+                }}
+              >
+                {formatArrowCta(primaryCta)}
+              </a>
+              {igHandle ? (
+                <a
+                  href={`https://instagram.com/${igHandle}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    color: tokens.inkVar,
+                    fontWeight: 500,
+                    fontSize: 13,
+                    textDecoration: 'underline',
+                    textUnderlineOffset: '5px',
+                  }}
+                >
+                  @{igHandle}
+                </a>
+              ) : null}
+              {heroCtaAfterHtml ? (
+                <span
+                  data-cuzmify-slot="hero_cta_after"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                  dangerouslySetInnerHTML={{ __html: heroCtaAfterHtml }}
+                />
+              ) : null}
+            </div>
+          </div>
+
+          {heroAsset && !hideHeroImage ? (
+            <div
+              className="cz-hero-media"
+              style={{
+                position: 'relative',
+                marginTop: 40,
+                borderRadius: frameRadius,
+                overflow: 'hidden',
+                aspectRatio: '16/9',
+                maxHeight: overrides?.heroImageMaxHeight || 520,
+                border: `1px solid ${tokens.borderVar}`,
+                background: tokens.isDark ? '#141418' : '#EFECE6',
+              }}
+            >
+              {useSlideshow ? (
+                <HeroSlideshowIsland
+                  slides={slideshowAssets}
+                  intervalSec={slideshowIntervalSec}
+                  variant="frame"
+                />
+              ) : (
+                <HeroMediaElement
+                  asset={heroAsset}
+                  role="hero"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              )}
             </div>
           ) : null}
         </div>

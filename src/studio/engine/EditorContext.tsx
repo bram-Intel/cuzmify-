@@ -126,6 +126,7 @@ export function EditorProvider({
   initialNicheId,
   initialWhatsapp,
   initialInstagram,
+  initialBrandColor,
   initialTemplate,
   initialBlueprint = null,
 }: {
@@ -138,6 +139,7 @@ export function EditorProvider({
   initialNicheId?: string;
   initialWhatsapp?: string;
   initialInstagram?: string;
+  initialBrandColor?: string;
   initialTemplate?: string;
   initialBlueprint?: BusinessBlueprint | null;
 }) {
@@ -214,6 +216,13 @@ export function EditorProvider({
     if (initialCurrency && !currentProf?.currency) profilePatch.currency = initialCurrency;
     if (initialWhatsapp && !currentProf?.whatsapp) profilePatch.whatsapp = initialWhatsapp;
     if (initialCategory && !currentProf?.category) profilePatch.category = initialCategory;
+    if (
+      initialBrandColor &&
+      /^#[0-9a-f]{6}$/i.test(initialBrandColor.trim()) &&
+      !currentProf?.brandColor
+    ) {
+      profilePatch.brandColor = initialBrandColor.trim().toUpperCase();
+    }
     if (Object.keys(profilePatch).length > 0) {
       service.updateProfile(profilePatch);
     }

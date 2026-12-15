@@ -3,32 +3,96 @@ import type { TemplatePreset } from '@/core/template-presets';
 
 /**
  * Pure zero-image miniature architectural wireframe reflecting a preset's real palette,
- * nav shape, hero composition, cover image geometry, slideshow badge, and typography mood.
+ * canvas texture (tech_grid / dot_matrix / silk_mesh / editorial_lines), nav shape,
+ * hero architecture (split / centered / full_bleed / asymmetric / minimal_card / poster),
+ * card style (brutalist / soft_pill / framed / corporate / glass), and typography voice.
  */
 export function TemplateMiniPreview({
   preset,
   heightClass = 'h-32',
+  overrideAccent,
 }: {
   preset: TemplatePreset;
   heightClass?: string;
+  overrideAccent?: string;
 }) {
-  const [bg, surface, text, accent] = preset.swatches;
-  const { heroStyle, imageShape, galleryStyle, navStyle, slideshow, dark, serif } = preset.previewMeta;
+  const [bg, surface, text, presetAccent] = preset.swatches;
+  const accent = overrideAccent && /^#[0-9a-f]{6}$/i.test(overrideAccent) ? overrideAccent : presetAccent;
+  const {
+    heroStyle,
+    imageShape,
+    galleryStyle,
+    navStyle,
+    cardVisual,
+    pattern,
+    slideshow,
+    dark,
+    serif,
+    mono,
+  } = preset.previewMeta;
+
   const mutedBg = dark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)';
-  const cardBorder = dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)';
-  const mediaTint = `linear-gradient(135deg, ${accent}55 0%, ${dark ? '#1E293B' : '#CBD5E1'}66 100%)`;
+  const cardBorder =
+    cardVisual === 'brutalist'
+      ? dark
+        ? accent
+        : text
+      : dark
+        ? 'rgba(255,255,255,0.13)'
+        : 'rgba(15,23,42,0.09)';
+  const mediaTint = `linear-gradient(135deg, ${accent}52 0%, ${dark ? '#1E293B' : '#CBD5E1'}66 100%)`;
 
   const imgRadiusClass =
-    imageShape === 'arch'
-      ? 'rounded-t-full rounded-b-md'
-      : imageShape === 'rounded'
-        ? 'rounded-xl'
-        : 'rounded-sm';
+    cardVisual === 'brutalist'
+      ? 'rounded-none'
+      : cardVisual === 'soft_pill'
+        ? 'rounded-2xl'
+        : imageShape === 'arch'
+          ? 'rounded-t-full rounded-b-md'
+          : imageShape === 'rounded'
+            ? 'rounded-xl'
+            : 'rounded-sm';
+
+  const patternStyle: React.CSSProperties =
+    pattern === 'tech_grid'
+      ? {
+          backgroundImage:
+            'linear-gradient(to right, rgba(56,189,248,0.11) 1px, transparent 1px), linear-gradient(to bottom, rgba(56,189,248,0.11) 1px, transparent 1px)',
+          backgroundSize: '14px 14px',
+        }
+      : pattern === 'dot_matrix'
+        ? {
+            backgroundImage: `radial-gradient(${dark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.18)'} 1px, transparent 1px)`,
+            backgroundSize: '10px 10px',
+          }
+        : pattern === 'silk_mesh'
+          ? {
+              backgroundImage: `radial-gradient(circle at 18% 15%, ${accent}33, transparent 58%), radial-gradient(circle at 86% 78%, ${accent}24, transparent 58%)`,
+            }
+          : pattern === 'editorial_lines'
+            ? {
+                backgroundImage:
+                  'linear-gradient(to right, transparent 33%, rgba(127,127,127,0.09) 33.4%, transparent 33.8%, transparent 66%, rgba(127,127,127,0.09) 66.4%, transparent 66.8%)',
+              }
+            : {};
+
+  const cardExtras: React.CSSProperties =
+    cardVisual === 'brutalist'
+      ? { border: `1.5px solid ${cardBorder}`, boxShadow: `2px 2px 0 ${cardBorder}`, borderRadius: 1 }
+      : cardVisual === 'corporate'
+        ? { border: `1px solid ${cardBorder}`, borderLeft: `2.5px solid ${accent}`, borderRadius: 4 }
+        : cardVisual === 'soft_pill'
+          ? { border: `1px solid ${accent}44`, borderRadius: 999 }
+          : cardVisual === 'framed'
+            ? { border: `1px solid ${accent}55`, outline: `1px solid ${accent}33`, outlineOffset: -2, borderRadius: 2 }
+            : { border: `1px solid ${cardBorder}`, borderRadius: 3 };
+
+  const titleFont = serif ? 'Georgia, serif' : mono ? 'ui-monospace, monospace' : 'sans-serif';
 
   return (
     <div
       className={`relative w-full ${heightClass} overflow-hidden select-none p-2.5 flex flex-col justify-between transition-colors`}
-      style={{ backgroundColor: bg, color: text }}
+      style={{ backgroundColor: bg, color: text, ...patternStyle }}
       aria-hidden="true"
     >
       {/* Mini Navbar Silhouette */}
@@ -59,16 +123,66 @@ export function TemplateMiniPreview({
         </div>
       ) : (
         <div className="flex items-center justify-between px-1 shrink-0">
-          <span className="w-6 h-1.5 rounded-full" style={{ backgroundColor: text }} />
+          <span className="w-6 h-1.5 rounded-xs" style={{ backgroundColor: text }} />
           <div className="flex items-center gap-1">
             <span className="w-3 h-1 rounded-full opacity-40" style={{ backgroundColor: text }} />
-            <span className="w-4 h-1.5 rounded-sm" style={{ backgroundColor: accent }} />
+            <span className="w-4 h-1.5 rounded-xs" style={{ backgroundColor: accent }} />
           </div>
         </div>
       )}
 
       {/* Mini Hero Layout Silhouette */}
-      {heroStyle === 'full_bleed' ? (
+      {heroStyle === 'poster' ? (
+        <div className="flex-1 mt-1.5 flex flex-col justify-between gap-1 px-0.5">
+          <div className="pb-1" style={{ borderBottom: `1px solid ${cardBorder}` }}>
+            <div
+              className="text-[12px] font-black leading-[0.95] tracking-tight uppercase"
+              style={{ fontFamily: titleFont }}
+            >
+              BOLD CRAFT
+            </div>
+          </div>
+          <div className="flex-1 grid grid-cols-12 gap-1.5 items-end">
+            <div className="col-span-5 space-y-1 pb-0.5">
+              <div className="w-10 h-1 rounded-full" style={{ backgroundColor: mutedBg }} />
+              <div
+                className="inline-block px-1.5 py-0.5 text-[6px] font-extrabold uppercase"
+                style={{
+                  backgroundColor: accent,
+                  color: dark ? '#09090B' : '#FFFFFF',
+                  boxShadow: cardVisual === 'brutalist' ? `2px 2px 0 ${dark ? '#FFFFFF' : '#09090B'}` : undefined,
+                }}
+              >
+                Book →
+              </div>
+            </div>
+            <div
+              className={`col-span-7 h-full max-h-[42px] ${imgRadiusClass}`}
+              style={{
+                background: mediaTint,
+                border: `1.5px solid ${cardBorder}`,
+                boxShadow: cardVisual === 'brutalist' ? `2px 2px 0 ${cardBorder}` : undefined,
+              }}
+            />
+          </div>
+        </div>
+      ) : heroStyle === 'minimal_card' ? (
+        <div className="flex-1 mt-1.5 flex flex-col justify-between px-1">
+          <div className="pt-1 space-y-1" style={{ borderTop: `1px solid ${cardBorder}` }}>
+            <div className="text-[9px] font-medium leading-none" style={{ fontFamily: titleFont }}>
+              Calm &amp; Structured
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-7 h-1.5 rounded-xs" style={{ backgroundColor: accent }} />
+              <span className="w-9 h-0.5 rounded-full" style={{ backgroundColor: mutedBg }} />
+            </div>
+          </div>
+          <div
+            className="w-full h-9 rounded-sm border overflow-hidden mt-1"
+            style={{ background: mediaTint, borderColor: cardBorder }}
+          />
+        </div>
+      ) : heroStyle === 'full_bleed' ? (
         <div
           className="relative flex-1 mt-1.5 rounded-lg overflow-hidden p-2 flex flex-col justify-end border"
           style={{ background: mediaTint, borderColor: cardBorder }}
@@ -83,11 +197,14 @@ export function TemplateMiniPreview({
           />
           <div className="relative z-10 flex items-end justify-between gap-2">
             <div className="space-y-1">
-              <div className="text-[9px] font-bold leading-none text-white" style={{ fontFamily: serif ? 'Georgia, serif' : 'sans-serif' }}>
+              <div className="text-[9.5px] font-bold leading-none text-white" style={{ fontFamily: titleFont }}>
                 Signature Work
               </div>
               <div className="w-16 h-1 rounded-full bg-white/55" />
-              <div className="inline-block px-1.5 py-0.5 rounded-full text-[6px] font-bold" style={{ backgroundColor: accent, color: dark ? '#09090B' : '#FFFFFF' }}>
+              <div
+                className="inline-block px-1.5 py-0.5 rounded-full text-[6px] font-bold"
+                style={{ backgroundColor: accent, color: dark ? '#09090B' : '#FFFFFF' }}
+              >
                 Book Now
               </div>
             </div>
@@ -103,8 +220,17 @@ export function TemplateMiniPreview({
       ) : heroStyle === 'centered' ? (
         <div className="flex-1 mt-1.5 flex flex-col items-center justify-between gap-1.5">
           <div className="text-center space-y-0.5 pt-0.5">
-            <div className="text-[9px] font-bold leading-none" style={{ fontFamily: serif ? 'Georgia, serif' : 'sans-serif' }}>
-              Bespoke Craft
+            {mono && (
+              <div className="inline-flex items-center gap-1 text-[5.5px] font-mono uppercase tracking-widest opacity-85" style={{ color: accent }}>
+                <span className="w-1 h-1 rounded-full" style={{ backgroundColor: accent }} />
+                ONLINE
+              </div>
+            )}
+            <div
+              className={`text-[9.5px] font-bold leading-none ${cardVisual === 'soft_pill' ? 'italic' : ''}`}
+              style={{ fontFamily: titleFont }}
+            >
+              {cardVisual === 'soft_pill' ? '✦ Soft Glow ✦' : 'Bespoke Craft'}
             </div>
             <div className="w-16 h-1 mx-auto rounded-full" style={{ backgroundColor: mutedBg }} />
           </div>
@@ -126,15 +252,12 @@ export function TemplateMiniPreview({
             <span className="inline-block w-6 h-1 rounded-full" style={{ backgroundColor: accent }} />
             <div
               className="text-[9.5px] font-bold leading-[1.08]"
-              style={{ fontFamily: serif ? 'Georgia, serif' : 'sans-serif' }}
+              style={{ fontFamily: titleFont }}
             >
               Curated Studio
             </div>
             <div className="w-14 h-1 rounded-full" style={{ backgroundColor: mutedBg }} />
-            <div
-              className="inline-block w-9 h-2.5 rounded-full mt-0.5"
-              style={{ backgroundColor: accent }}
-            />
+            <div className="inline-block w-9 h-2.5 rounded-full mt-0.5" style={{ backgroundColor: accent }} />
           </div>
           <div
             className={`${heroStyle === 'asymmetric' ? 'col-span-5' : 'col-span-6'} h-full max-h-[68px] ${imgRadiusClass} border relative overflow-hidden`}
@@ -150,25 +273,25 @@ export function TemplateMiniPreview({
         </div>
       )}
 
-      {/* Bottom Mini Gallery / Card Rhythm Strip */}
-      <div className="mt-1.5 pt-1 flex items-center gap-1 shrink-0" style={{ borderTop: `1px solid ${cardBorder}` }}>
+      {/* Bottom Mini Card / Rhythm Strip */}
+      <div className="mt-1.5 pt-1 flex items-center gap-1.5 shrink-0" style={{ borderTop: `1px solid ${cardBorder}` }}>
         {galleryStyle === 'bento' ? (
           <>
-            <span className="flex-[2] h-2.5 rounded-xs" style={{ backgroundColor: surface, border: `1px solid ${cardBorder}` }} />
-            <span className="flex-1 h-2.5 rounded-xs" style={{ backgroundColor: mutedBg }} />
-            <span className="flex-1 h-2.5 rounded-xs" style={{ backgroundColor: mutedBg }} />
+            <span className="flex-[2] h-3" style={{ backgroundColor: surface, ...cardExtras }} />
+            <span className="flex-1 h-3" style={{ backgroundColor: surface, ...cardExtras }} />
+            <span className="flex-1 h-3" style={{ backgroundColor: surface, ...cardExtras }} />
           </>
         ) : galleryStyle === 'staggered' ? (
           <>
-            <span className="flex-1 h-2.5 rounded-xs" style={{ backgroundColor: surface, border: `1px solid ${cardBorder}` }} />
-            <span className="flex-1 h-2 rounded-xs translate-y-0.5" style={{ backgroundColor: mutedBg }} />
-            <span className="flex-1 h-2.5 rounded-xs" style={{ backgroundColor: surface, border: `1px solid ${cardBorder}` }} />
+            <span className="flex-1 h-3" style={{ backgroundColor: surface, ...cardExtras }} />
+            <span className="flex-1 h-2.5 translate-y-0.5" style={{ backgroundColor: surface, ...cardExtras }} />
+            <span className="flex-1 h-3" style={{ backgroundColor: surface, ...cardExtras }} />
           </>
         ) : (
           <>
-            <span className="flex-1 h-2 rounded-xs" style={{ backgroundColor: surface, border: `1px solid ${cardBorder}` }} />
-            <span className="flex-1 h-2 rounded-xs" style={{ backgroundColor: surface, border: `1px solid ${cardBorder}` }} />
-            <span className="flex-1 h-2 rounded-xs" style={{ backgroundColor: surface, border: `1px solid ${cardBorder}` }} />
+            <span className="flex-1 h-2.5" style={{ backgroundColor: surface, ...cardExtras }} />
+            <span className="flex-1 h-2.5" style={{ backgroundColor: surface, ...cardExtras }} />
+            <span className="flex-1 h-2.5" style={{ backgroundColor: surface, ...cardExtras }} />
           </>
         )}
       </div>

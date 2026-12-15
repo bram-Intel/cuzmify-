@@ -111,9 +111,17 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                   <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flex: '1 1 260px' }}>
                     <span
                       className={tokens.headingClass}
-                      style={{ fontSize: '1.2rem', color: tokens.accentVar, fontStyle: 'italic', minWidth: 28 }}
+                      style={{
+                        fontSize: overrides?.fontMood === 'tech_mono' ? '0.95rem' : '1.2rem',
+                        color: tokens.accentVar,
+                        fontStyle: overrides?.fontMood === 'tech_mono' ? 'normal' : 'italic',
+                        fontFamily: overrides?.fontMood === 'tech_mono' ? "'JetBrains Mono', monospace" : undefined,
+                        minWidth: 32,
+                      }}
                     >
-                      {String(idx + 1).padStart(2, '0')}
+                      {overrides?.fontMood === 'tech_mono'
+                        ? `[${String(idx + 1).padStart(2, '0')}]`
+                        : String(idx + 1).padStart(2, '0')}
                     </span>
                     {!hideServiceImages ? (
                       <ServiceMediaThumb
@@ -202,7 +210,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                         style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
                       />
                     ) : null}
-                    <div style={{ minWidth: 0 }}>
+                    <div style={{ minWidth: 0, flex: '1 1 auto' }}>
                       <strong data-cuzmify-field="service-name" style={{ fontSize: 14, display: 'block' }}>
                         {srv.name}
                       </strong>
@@ -216,6 +224,7 @@ export function ServicesBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
                       ) : null}
                     </div>
                   </div>
+                  <span className="cz-menu-dotted-line" aria-hidden="true" />
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span
                       data-cuzmify-field="service-price"

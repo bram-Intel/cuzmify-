@@ -12,6 +12,10 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     typeof overrides?.productsColumns === 'number' && overrides.productsColumns >= 1 && overrides.productsColumns <= 4
       ? Math.round(overrides.productsColumns)
       : 0;
+  const productsMobileColumns =
+    overrides?.productsMobileColumns === 1 || overrides?.productsMobileColumns === 2
+      ? overrides.productsMobileColumns
+      : undefined;
   const items = (blueprint.modules?.products?.items || []).filter((p) => Boolean(p?.name?.trim()));
   if (items.length === 0) return null;
 
@@ -54,6 +58,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
         <div
           className="cz-products-grid"
           data-cuzmify-products-layout={productsLayout}
+          data-cz-mobile-cols={productsLayout === 'grid' && productsMobileColumns ? String(productsMobileColumns) : undefined}
           style={
             productsLayout === 'list'
               ? { display: 'flex', flexDirection: 'column', gap: 14 }
@@ -76,6 +81,7 @@ export function ProductsBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
             return (
               <div
                 key={p.id}
+                className="cz-product-card"
                 data-cuzmify-target-id={p.id}
                 style={{
                   border: `1px solid ${tokens.borderVar}`,

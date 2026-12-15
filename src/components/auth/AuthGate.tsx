@@ -14,6 +14,7 @@ export interface WizardSummaryData {
   whatsapp?: string;
   instagramHandle?: string;
   template?: string;
+  brandColor?: string;
 }
 
 interface AuthGateProps {
@@ -33,6 +34,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
   const template = wizardSummary?.template || 'Editorial Atelier';
   const whatsapp = wizardSummary?.whatsapp || '';
   const instagram = wizardSummary?.instagramHandle || '';
+  const brandColor = wizardSummary?.brandColor || '';
 
   const queryParams = new URLSearchParams({
     name: businessName,
@@ -40,6 +42,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ wizardSummary }) => {
     currency,
     template,
     tour: '1',
+    ...(brandColor ? { brandColor } : {}),
     ...(whatsapp ? { whatsapp } : {}),
     ...(instagram ? { instagram } : {}),
   });

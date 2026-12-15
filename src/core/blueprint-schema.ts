@@ -46,6 +46,8 @@ export interface BusinessProfile {
   city: string;
   country: string;
   currency: CurrencyCode;
+  /** Optional owner brand accent hex color (e.g. "#C95B7A") applied when "Keep my brand colors" is active */
+  brandColor?: string;
   logoUrl?: string;
   instagramHandle?: string;
   instagram?: string;
@@ -187,7 +189,7 @@ export interface AppointmentRemindersModuleConfig {
 export interface DeviceDesignOverrides {
   pagePaddingX?: 'compact' | 'normal' | 'spacious';
   sectionSpacing?: 'compact' | 'normal' | 'airy';
-  heroLayout?: 'split' | 'centered' | 'full_bleed' | 'asymmetric' | 'minimal_card';
+  heroLayout?: 'split' | 'centered' | 'full_bleed' | 'asymmetric' | 'minimal_card' | 'poster';
   heroImageAspect?: 'auto' | 'square' | 'landscape' | 'portrait' | 'wide';
   heroImageMaxHeight?: number;
   heroImageShape?: 'arch' | 'rounded' | 'card' | 'circle';
@@ -208,7 +210,15 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   surfaceColor?: string;
   textColor?: string;
   buttonRadius?: 'pill' | 'rounded' | 'sharp';
-  fontMood?: 'editorial_serif' | 'modern_sans' | 'bold_display';
+  fontMood?:
+    | 'editorial_serif'
+    | 'modern_sans'
+    | 'bold_display'
+    | 'tech_mono'
+    | 'soft_luxe'
+    | 'artistic_grotesk'
+    | 'corporate_serif';
+  backgroundPattern?: 'none' | 'tech_grid' | 'dot_matrix' | 'silk_mesh' | 'editorial_lines';
   servicesLayout?: 'editorial_list' | 'card_grid' | 'compact_menu';
   testimonialsLayout?: 'grid' | 'carousel' | 'marquee';
   sectionOrder?: string[];
@@ -230,13 +240,14 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
   productsLayout?: 'grid' | 'list';
   productsLimit?: number;
   productsColumns?: number;
+  productsMobileColumns?: number;
   productsSize?: 'compact' | 'normal' | 'large';
   testimonialsLimit?: number;
   testimonialsSize?: 'compact' | 'normal' | 'large';
   faqLimit?: number;
   faqSize?: 'compact' | 'normal' | 'large';
   bookingSize?: 'compact' | 'normal' | 'large';
-  cardStyle?: 'solid' | 'glass' | 'elevated' | 'editorial';
+  cardStyle?: 'solid' | 'glass' | 'elevated' | 'editorial' | 'brutalist' | 'soft_pill' | 'framed' | 'corporate';
   motionPreset?: 'none' | 'subtle' | 'editorial' | 'cinematic';
   customCss?: string;
   responsive?: {
@@ -292,6 +303,7 @@ export interface BlueprintCustomSection {
   afterImageUrl?: string;
   beforeLabel?: string;
   afterLabel?: string;
+  beforeAfterInitialPos?: number;
   countdownTargetIso?: string;
   countdownExpiredText?: string;
   html?: string;
@@ -484,6 +496,7 @@ export interface BlueprintInitOptions {
   city?: string;
   country?: string;
   currency?: CurrencyCode;
+  brandColor?: string;
   instagramHandle?: string;
   services?: ServiceItem[];
   products?: ProductItem[];
@@ -518,6 +531,7 @@ export function createDefaultBlueprint(optionsOrName?: string | BlueprintInitOpt
       city: options.city || '',
       country: options.country || '',
       currency,
+      ...(options.brandColor ? { brandColor: options.brandColor } : {}),
       instagramHandle,
       instagram: instagramHandle,
     },

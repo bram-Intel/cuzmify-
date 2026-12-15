@@ -156,6 +156,8 @@ export function BlueprintSiteRenderer({
         data-cz-flow={sectionTransition}
         data-cz-card-style={cardStyle}
         data-cz-motion={motionPreset}
+        data-cz-pattern={overrides?.backgroundPattern || 'none'}
+        data-cz-font-mood={overrides?.fontMood || ''}
         style={{
           backgroundColor: tokens.bgVar,
           color: tokens.inkVar,

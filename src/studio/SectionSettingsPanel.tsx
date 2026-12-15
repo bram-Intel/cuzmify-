@@ -2,22 +2,25 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowLeft,
-  Calendar,
+  ArrowUp,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ExternalLink,
   Image as ImageIcon,
-  Layers,
   Plus,
   RotateCcw,
   Settings,
   Sliders,
-  Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import type {
   BlueprintCustomSection,
   BlueprintCustomSectionLayout,
@@ -87,27 +90,68 @@ function findCustomSectionMutable(
 function SettingGroup({
   title,
   badge,
+  collapsible = false,
+  defaultOpen = true,
   children,
 }: {
   title: string;
   badge?: string;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
+
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs space-y-3">
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono">
-          {title}
-        </span>
-        {badge ? (
-          <span className="text-[9px] font-bold font-mono uppercase px-2 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771]">
-            {badge}
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className={`w-full flex items-center justify-between gap-2 text-left cursor-pointer ${
+            open ? 'pb-2 border-b border-slate-100' : ''
+          }`}
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono">
+            {title}
           </span>
-        ) : null}
-      </div>
-      {children}
+          <span className="inline-flex items-center gap-1.5 shrink-0">
+            {badge ? (
+              <span className="text-[9px] font-bold font-mono uppercase px-2 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771]">
+                {badge}
+              </span>
+            ) : null}
+            {open ? (
+              <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            )}
+          </span>
+        </button>
+      ) : (
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono">
+            {title}
+          </span>
+          {badge ? (
+            <span className="text-[9px] font-bold font-mono uppercase px-2 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771]">
+              {badge}
+            </span>
+          ) : null}
+        </div>
+      )}
+      {(!collapsible || open) ? children : null}
     </div>
   );
+}
+
+function moveArrayItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
+  const target = index + delta;
+  if (target < 0 || target >= list.length) return list;
+  const copy = [...list];
+  const [moved] = copy.splice(index, 1);
+  copy.splice(target, 0, moved);
+  return copy;
 }
 
 function SegmentedChoice<T extends string | number>({
@@ -487,6 +531,7 @@ export function SectionSettingsPanel({
   const [newFaq, setNewFaq] = useState({ question: '', answer: '' });
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldType, setNewFieldType] = useState<'text' | 'textarea' | 'date'>('text');
+  const [expandedCardIdx, setExpandedCardIdx] = useState<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -601,13 +646,15 @@ export function SectionSettingsPanel({
             <SettingGroup title="Hero Look & Title">
               <SegmentedChoice
                 label="Hero Style"
-                columns={2}
+                columns={3}
                 value={heroLayout}
                 options={[
-                  { value: 'split', label: 'Side by Side' },
+                  { value: 'split', label: 'Split' },
                   { value: 'centered', label: 'Centered' },
                   { value: 'full_bleed', label: 'Full Photo' },
-                  { value: 'asymmetric', label: 'Highlight' },
+                  { value: 'asymmetric', label: 'Offset' },
+                  { value: 'minimal_card', label: 'Minimal' },
+                  { value: 'poster', label: 'Poster Art' },
                 ]}
                 onChange={(val) => patchDesign({ heroLayout: val })}
               />
@@ -641,6 +688,59 @@ export function SectionSettingsPanel({
                   { value: 'gradient', label: 'Color Glow' },
                 ]}
                 onChange={(val) => patchDesign({ headlineStyle: val })}
+              />
+            </SettingGroup>
+
+            <SettingGroup title="Typography, Button & Texture" collapsible defaultOpen={false}>
+              <SegmentedChoice
+                label="Font Personality"
+                columns={3}
+                value={overrides.fontMood || 'editorial_serif'}
+                options={[
+                  { value: 'editorial_serif', label: 'Editorial' },
+                  { value: 'soft_luxe', label: 'Soft Luxe' },
+                  { value: 'modern_sans', label: 'Modern' },
+                  { value: 'tech_mono', label: 'Tech Mono' },
+                  { value: 'artistic_grotesk', label: 'Artistic' },
+                  { value: 'corporate_serif', label: 'Corporate' },
+                ]}
+                onChange={(val) => patchDesign({ fontMood: val })}
+              />
+              <SegmentedChoice
+                label="Canvas Texture"
+                columns={3}
+                value={overrides.backgroundPattern || 'none'}
+                options={[
+                  { value: 'none', label: 'Clean' },
+                  { value: 'silk_mesh', label: 'Silk Glow' },
+                  { value: 'tech_grid', label: 'Tech Grid' },
+                  { value: 'dot_matrix', label: 'Dot Grid' },
+                  { value: 'editorial_lines', label: 'Columns' },
+                ]}
+                onChange={(val) => patchDesign({ backgroundPattern: val })}
+              />
+              <SegmentedChoice
+                label="Button Shape"
+                columns={3}
+                value={overrides.buttonRadius || 'pill'}
+                options={[
+                  { value: 'pill', label: 'Pill' },
+                  { value: 'rounded', label: 'Rounded' },
+                  { value: 'sharp', label: 'Sharp' },
+                ]}
+                onChange={(val) => patchDesign({ buttonRadius: val })}
+              />
+              <TextField
+                label="Main Button Text"
+                value={blueprint.customCopy?.primaryCta || ''}
+                placeholder="e.g. Book a Session"
+                onChange={(val) => patchCopy('primaryCta', val)}
+              />
+              <TextField
+                label="Small Top Badge"
+                value={blueprint.customCopy?.heroBadge || ''}
+                placeholder="e.g. Lagos • Bridal Artistry"
+                onChange={(val) => patchCopy('heroBadge', val)}
               />
             </SettingGroup>
 
@@ -902,6 +1002,21 @@ export function SectionSettingsPanel({
           />
         </SettingGroup>
 
+        <SettingGroup title="Section Title" collapsible defaultOpen={false}>
+          <TextField
+            label="Small Top Label"
+            value={blueprint.customCopy?.portfolioEyebrow || ''}
+            placeholder="e.g. SELECTED WORK"
+            onChange={(val) => patchCopy('portfolioEyebrow', val)}
+          />
+          <TextField
+            label="Section Heading"
+            value={blueprint.customCopy?.portfolioHeading || ''}
+            placeholder="e.g. Recent Projects"
+            onChange={(val) => patchCopy('portfolioHeading', val)}
+          />
+        </SettingGroup>
+
         <SettingGroup title="Your Photos & Videos">
           <button
             type="button"
@@ -1001,15 +1116,40 @@ export function SectionSettingsPanel({
 
           <SegmentedChoice
             label="Card Style"
-            columns={2}
+            columns={4}
             value={overrides.cardStyle || 'solid'}
             options={[
               { value: 'solid', label: 'Clean' },
               { value: 'glass', label: 'Glass' },
               { value: 'elevated', label: 'Shadow' },
               { value: 'editorial', label: 'Minimal' },
+              { value: 'soft_pill', label: 'Soft Pill' },
+              { value: 'framed', label: 'Framed' },
+              { value: 'brutalist', label: 'Brutalist' },
+              { value: 'corporate', label: 'Corporate' },
             ]}
             onChange={(val) => patchDesign({ cardStyle: val })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Section Title & Button" collapsible defaultOpen={false}>
+          <TextField
+            label="Small Top Label"
+            value={blueprint.customCopy?.servicesEyebrow || ''}
+            placeholder="e.g. PACKAGES & RATES"
+            onChange={(val) => patchCopy('servicesEyebrow', val)}
+          />
+          <TextField
+            label="Section Heading"
+            value={blueprint.customCopy?.servicesHeading || ''}
+            placeholder="e.g. Services & Pricing"
+            onChange={(val) => patchCopy('servicesHeading', val)}
+          />
+          <TextField
+            label="Button Label on Cards"
+            value={blueprint.customCopy?.serviceItemCta || ''}
+            placeholder="e.g. Book Session"
+            onChange={(val) => patchCopy('serviceItemCta', val)}
           />
         </SettingGroup>
 
@@ -1060,18 +1200,30 @@ export function SectionSettingsPanel({
           />
 
           {currentLayout === 'grid' ? (
-            <SegmentedChoice
-              label="Items Per Row (Desktop)"
-              columns={4}
-              value={currentCols}
-              options={[
-                { value: 1, label: '1' },
-                { value: 2, label: '2' },
-                { value: 3, label: '3' },
-                { value: 4, label: '4' },
-              ]}
-              onChange={(val) => patchDesign({ productsColumns: val })}
-            />
+            <>
+              <SegmentedChoice
+                label="Items Per Row (Desktop)"
+                columns={4}
+                value={currentCols}
+                options={[
+                  { value: 1, label: '1' },
+                  { value: 2, label: '2' },
+                  { value: 3, label: '3' },
+                  { value: 4, label: '4' },
+                ]}
+                onChange={(val) => patchDesign({ productsColumns: val })}
+              />
+              <SegmentedChoice
+                label="Items Per Row (Phone)"
+                columns={2}
+                value={overrides.productsMobileColumns || 1}
+                options={[
+                  { value: 1, label: '1 per row' },
+                  { value: 2, label: '2 per row' },
+                ]}
+                onChange={(val) => patchDesign({ productsMobileColumns: val })}
+              />
+            </>
           ) : null}
 
           <NumberStepper
@@ -1086,6 +1238,21 @@ export function SectionSettingsPanel({
               { label: 'All', value: 24 },
             ]}
             onChange={(val) => patchDesign({ productsLimit: val })}
+          />
+        </SettingGroup>
+
+        <SettingGroup title="Section Title" collapsible defaultOpen={false}>
+          <TextField
+            label="Small Top Label"
+            value={blueprint.customCopy?.productsEyebrow || ''}
+            placeholder="e.g. CURATED STORE"
+            onChange={(val) => patchCopy('productsEyebrow', val)}
+          />
+          <TextField
+            label="Section Heading"
+            value={blueprint.customCopy?.productsHeading || ''}
+            placeholder="e.g. Shop & Products"
+            onChange={(val) => patchCopy('productsHeading', val)}
           />
         </SettingGroup>
 
@@ -1148,11 +1315,20 @@ export function SectionSettingsPanel({
           />
         </SettingGroup>
 
+        <SettingGroup title="Section Title" collapsible defaultOpen={false}>
+          <TextField
+            label="Section Heading"
+            value={blueprint.customCopy?.testimonialsHeading || ''}
+            placeholder="e.g. What Clients Say"
+            onChange={(val) => patchCopy('testimonialsHeading', val)}
+          />
+        </SettingGroup>
+
         <SettingGroup title="Manage Client Reviews">
           <div className="space-y-2">
             {list.map((t, idx) => (
               <div key={t.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   <input
                     type="text"
                     value={t.clientName}
@@ -1164,6 +1340,32 @@ export function SectionSettingsPanel({
                     placeholder="Client name"
                     className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
                   />
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    aria-label="Move review up"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.testimonials = moveArrayItem(draft.testimonials || [], idx, -1);
+                      })
+                    }
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === list.length - 1}
+                    aria-label="Move review down"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.testimonials = moveArrayItem(draft.testimonials || [], idx, 1);
+                      })
+                    }
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     aria-label="Delete review"
@@ -1292,11 +1494,20 @@ export function SectionSettingsPanel({
           />
         </SettingGroup>
 
+        <SettingGroup title="Section Title" collapsible defaultOpen={false}>
+          <TextField
+            label="Section Heading"
+            value={blueprint.customCopy?.faqHeading || ''}
+            placeholder="e.g. Frequently Asked Questions"
+            onChange={(val) => patchCopy('faqHeading', val)}
+          />
+        </SettingGroup>
+
         <SettingGroup title="Questions & Answers">
           <div className="space-y-2">
             {list.map((f, idx) => (
               <div key={f.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <input
                     type="text"
                     value={f.question}
@@ -1308,6 +1519,32 @@ export function SectionSettingsPanel({
                     placeholder="Question"
                     className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
                   />
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    aria-label="Move FAQ up"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.faqs = moveArrayItem(draft.faqs || [], idx, -1);
+                      })
+                    }
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === list.length - 1}
+                    aria-label="Move FAQ down"
+                    onClick={() =>
+                      commitBlueprint((draft) => {
+                        draft.faqs = moveArrayItem(draft.faqs || [], idx, 1);
+                      })
+                    }
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     aria-label="Delete FAQ"
@@ -1413,20 +1650,31 @@ export function SectionSettingsPanel({
               { value: 'auto', label: 'Auto' },
               { value: 'whatsapp', label: 'WhatsApp' },
               { value: 'calendar', label: 'Calendar' },
-              { value: 'sparkles', label: 'Sparkles' },
+              { value: 'sparkles', label: 'Star / Shine' },
               { value: 'none', label: 'No Icon' },
             ]}
             onChange={(val) => patchDesign({ submitButtonIcon: val })}
           />
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-[11px] font-bold text-slate-700">Button Color</label>
-              <input
-                type="color"
-                value={/^#[0-9a-f]{6}$/i.test(currentColor) ? currentColor : '#25D366'}
-                onChange={(e) => patchDesign({ submitButtonColor: e.target.value })}
-                className="w-7 h-6 rounded border border-slate-200 cursor-pointer bg-transparent"
-              />
+              <div className="flex items-center gap-1.5">
+                {overrides.submitButtonColor ? (
+                  <button
+                    type="button"
+                    onClick={() => patchDesign({ submitButtonColor: undefined })}
+                    className="text-[10px] font-bold text-slate-500 hover:text-[#0D5771] cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                ) : null}
+                <input
+                  type="color"
+                  value={/^#[0-9a-f]{6}$/i.test(currentColor) ? currentColor : '#25D366'}
+                  onChange={(e) => patchDesign({ submitButtonColor: e.target.value })}
+                  className="w-7 h-6 rounded border border-slate-200 cursor-pointer bg-transparent"
+                />
+              </div>
             </div>
             <div className="flex items-center gap-1.5">
               {btnSwatches.map((hex) => (
@@ -1447,6 +1695,28 @@ export function SectionSettingsPanel({
           </div>
         </SettingGroup>
 
+        <SettingGroup title="Section Title & Intro" collapsible defaultOpen={false}>
+          <TextField
+            label="Small Top Label"
+            value={blueprint.customCopy?.enquiryEyebrow || ''}
+            placeholder="e.g. CHECK AVAILABILITY"
+            onChange={(val) => patchCopy('enquiryEyebrow', val)}
+          />
+          <TextField
+            label="Section Heading"
+            value={blueprint.customCopy?.enquiryHeading || ''}
+            placeholder="e.g. Reserve Your Date"
+            onChange={(val) => patchCopy('enquiryHeading', val)}
+          />
+          <TextField
+            label="Short Intro"
+            multiline
+            value={blueprint.customCopy?.enquirySubheading || ''}
+            placeholder="Tell clients how quickly you reply..."
+            onChange={(val) => patchCopy('enquirySubheading', val)}
+          />
+        </SettingGroup>
+
         <SettingGroup title="Extra Booking Form Fields" badge={`${customFields.length} custom`}>
           {customFields.length > 0 ? (
             <div className="space-y-1.5">
@@ -1459,17 +1729,46 @@ export function SectionSettingsPanel({
                     <p className="text-[11px] font-bold text-slate-800 truncate">{f.label}</p>
                     <p className="text-[10px] text-slate-400 font-mono uppercase">{f.type}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      commitBlueprint((draft) => {
-                        draft.customEnquiryFields = (draft.customEnquiryFields || []).filter((_, i) => i !== idx);
-                      }, 'Removed form field')
-                    }
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      aria-label="Move field up"
+                      onClick={() =>
+                        commitBlueprint((draft) => {
+                          draft.customEnquiryFields = moveArrayItem(draft.customEnquiryFields || [], idx, -1);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === customFields.length - 1}
+                      aria-label="Move field down"
+                      onClick={() =>
+                        commitBlueprint((draft) => {
+                          draft.customEnquiryFields = moveArrayItem(draft.customEnquiryFields || [], idx, 1);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remove form field"
+                      onClick={() =>
+                        commitBlueprint((draft) => {
+                          draft.customEnquiryFields = (draft.customEnquiryFields || []).filter((_, i) => i !== idx);
+                        }, 'Removed form field')
+                      }
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1573,6 +1872,16 @@ export function SectionSettingsPanel({
 
   const renderFooterSettings = () => (
     <SettingGroup title="Footer Contact & Brand Info">
+      <TextField
+        label="Short Brand Tagline"
+        value={blueprint.profile?.tagline || ''}
+        placeholder="e.g. Bespoke photography & visual storytelling"
+        onChange={(val) =>
+          commitBlueprint((draft) => {
+            draft.profile.tagline = val;
+          })
+        }
+      />
       <TextField
         label="Public Email"
         value={blueprint.profile?.email || ''}
@@ -1781,6 +2090,19 @@ export function SectionSettingsPanel({
     // 1. Countdown Timer Banner
     if (layout === 'countdown_banner') {
       const localVal = toDatetimeLocalValue(sec.countdownTargetIso);
+      const formattedDeadline = sec.countdownTargetIso
+        ? (() => {
+            const dt = new Date(sec.countdownTargetIso);
+            if (Number.isNaN(dt.getTime())) return '';
+            return dt.toLocaleString(undefined, {
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            });
+          })()
+        : '';
       return (
         <>
           <SettingGroup title="Countdown Timer Schedule" badge="Live Timer">
@@ -1802,6 +2124,12 @@ export function SectionSettingsPanel({
                 }}
                 className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#0D5771] focus:bg-white"
               />
+              {formattedDeadline ? (
+                <p className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Counting down until {formattedDeadline}</span>
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -1956,6 +2284,25 @@ export function SectionSettingsPanel({
                 )
               }
             />
+
+            <NumberStepper
+              label="Starting Divider Position"
+              value={sec.beforeAfterInitialPos ?? 50}
+              min={15}
+              max={85}
+              step={5}
+              unit="%"
+              presets={[
+                { label: 'More After (25%)', value: 25 },
+                { label: 'Center (50%)', value: 50 },
+                { label: 'More Before (75%)', value: 75 },
+              ]}
+              onChange={(val) =>
+                patchCustomSection(sec.id, (s) => {
+                  s.beforeAfterInitialPos = val;
+                })
+              }
+            />
           </SettingGroup>
 
           <SettingGroup title="Section Copy">
@@ -2066,6 +2413,101 @@ export function SectionSettingsPanel({
               }
             />
           </SettingGroup>
+
+          <SettingGroup
+            title="Highlight Bullet Points"
+            badge={`${(sec.items || []).length}`}
+            collapsible
+            defaultOpen={(sec.items || []).length > 0}
+          >
+            <div className="space-y-2">
+              {(sec.items || []).map((it, idx, arr) => (
+                <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={it.label}
+                      onChange={(e) =>
+                        patchCustomSection(sec.id, (s) => {
+                          if (s.items?.[idx]) s.items[idx].label = e.target.value;
+                        })
+                      }
+                      placeholder="Highlight title (e.g. 5+ Years Experience)"
+                      className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
+                    />
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      aria-label="Move highlight up"
+                      onClick={() =>
+                        patchCustomSection(sec.id, (s) => {
+                          s.items = moveArrayItem(s.items || [], idx, -1);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === arr.length - 1}
+                      aria-label="Move highlight down"
+                      onClick={() =>
+                        patchCustomSection(sec.id, (s) => {
+                          s.items = moveArrayItem(s.items || [], idx, 1);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remove highlight"
+                      onClick={() =>
+                        patchCustomSection(sec.id, (s) => {
+                          s.items = (s.items || []).filter((_, i) => i !== idx);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={it.detail || ''}
+                    onChange={(e) =>
+                      patchCustomSection(sec.id, (s) => {
+                        if (s.items?.[idx]) s.items[idx].detail = e.target.value;
+                      })
+                    }
+                    placeholder="Short optional note..."
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771]"
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                patchCustomSection(
+                  sec.id,
+                  (s) => {
+                    s.items = [
+                      ...(s.items || []),
+                      { label: 'Signature Quality', detail: 'Tailored to every client.' },
+                    ];
+                  },
+                  '✓ Added bullet highlight'
+                )
+              }
+              className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#0D5771]" />
+              <span>Add Highlight Bullet</span>
+            </button>
+          </SettingGroup>
         </>
       );
     }
@@ -2078,18 +2520,27 @@ export function SectionSettingsPanel({
           <TextField
             label="Paste Video or Map Link"
             value={sec.embedUrl || ''}
-            placeholder="YouTube, Vimeo, Google Maps, or Spotify link"
+            placeholder="https://youtube.com/watch?v=... or Google Maps embed URL"
             onChange={(val) =>
               patchCustomSection(sec.id, (s) => {
                 s.embedUrl = val;
               })
             }
           />
-          {sec.embedUrl && !validEmbed ? (
-            <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-              Paste a full https:// link from YouTube, Vimeo, Google Maps Embed, or Spotify Embed.
+          {validEmbed ? (
+            <p className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Valid embed detected — rendering live on your site.</span>
             </p>
-          ) : null}
+          ) : sec.embedUrl ? (
+            <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug">
+              Paste a full https:// link from YouTube, Vimeo, Spotify Embed, or Google Maps (Share → Embed a map → copy the https:// link).
+            </p>
+          ) : (
+            <p className="text-[10px] text-slate-500 leading-snug">
+              Supports YouTube videos/Shorts, Vimeo reels, Spotify embeds, and Google Maps embeds.
+            </p>
+          )}
           <SegmentedChoice
             label="Frame Shape"
             columns={4}
@@ -2133,8 +2584,9 @@ export function SectionSettingsPanel({
       return (
         <SettingGroup title="Promo Banner CTA">
           <TextField
-            label="Eyebrow"
+            label="Small Top Label"
             value={sec.eyebrow || ''}
+            placeholder="e.g. LIMITED OFFER"
             onChange={(val) =>
               patchCustomSection(sec.id, (s) => {
                 s.eyebrow = val;
@@ -2244,7 +2696,7 @@ export function SectionSettingsPanel({
               onClick={onOpenAiForSection}
               className="w-full py-2.5 px-3 rounded-xl bg-[#0D5771] hover:bg-[#083D50] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <CuzmifyAiIcon className="w-3.5 h-3.5 text-sky-300" />
               <span>Refine Bespoke Design with AI</span>
             </button>
           ) : null}
@@ -2254,6 +2706,19 @@ export function SectionSettingsPanel({
 
     // 8. Item-driven sections: cards, checklist, process_steps, tabs, stats_strip, hours_info, ticker_strip
     const items = sec.items || [];
+    const itemPlaceholders: Record<string, { label: string; detail: string; addText: string }> = {
+      stats_strip: { label: 'Metric (e.g. 500+)', detail: 'Caption (e.g. Happy Clients)', addText: 'Add Stat' },
+      hours_info: { label: 'Days (e.g. Mon – Fri)', detail: 'Hours (e.g. 9:00 AM – 6:00 PM)', addText: 'Add Hours Row' },
+      process_steps: { label: 'Step Title (e.g. Enquire)', detail: 'What happens in this step...', addText: 'Add Step' },
+      tabs: { label: 'Tab Title', detail: 'Content shown when visitors tap this tab...', addText: 'Add Tab' },
+      ticker_strip: { label: 'Short highlight (e.g. Bridal · Editorial)', detail: '', addText: 'Add Ticker Word' },
+      checklist: { label: 'Highlight or Benefit', detail: 'Optional short explanation', addText: 'Add Bullet' },
+      cards: { label: 'Card Title', detail: 'Card description', addText: 'Add Card' },
+    };
+    const ph = itemPlaceholders[layout] || itemPlaceholders.cards;
+    const isTicker = layout === 'ticker_strip';
+    const isCards = layout === 'cards';
+
     return (
       <>
         <SettingGroup title="Section Style & Heading" badge={layout.replace(/_/g, ' ')}>
@@ -2268,68 +2733,173 @@ export function SectionSettingsPanel({
               })
             }
           />
-          <TextField
-            label="Headline"
-            value={sec.title || ''}
-            onChange={(val) =>
-              patchCustomSection(sec.id, (s) => {
-                s.title = val;
-              })
-            }
-          />
-          <TextField
-            label="Subtitle"
-            value={sec.subtitle || ''}
-            onChange={(val) =>
-              patchCustomSection(sec.id, (s) => {
-                s.subtitle = val;
-              })
-            }
-          />
+          {!isTicker ? (
+            <>
+              <TextField
+                label="Headline"
+                value={sec.title || ''}
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.title = val;
+                  })
+                }
+              />
+              <TextField
+                label="Subtitle"
+                value={sec.subtitle || ''}
+                onChange={(val) =>
+                  patchCustomSection(sec.id, (s) => {
+                    s.subtitle = val;
+                  })
+                }
+              />
+            </>
+          ) : null}
         </SettingGroup>
 
-        <SettingGroup title="Section Items" badge={`${items.length}`}>
+        <SettingGroup title={isTicker ? 'Ticker Highlights' : 'Section Items'} badge={`${items.length}`}>
           <div className="space-y-2">
-            {items.map((it, idx) => (
-              <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={it.label}
-                    onChange={(e) =>
-                      patchCustomSection(sec.id, (s) => {
-                        if (s.items?.[idx]) s.items[idx].label = e.target.value;
-                      })
-                    }
-                    placeholder={layout === 'stats_strip' ? 'Value (e.g. 500+)' : 'Item title'}
-                    className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove item"
-                    onClick={() =>
-                      patchCustomSection(sec.id, (s) => {
-                        s.items = (s.items || []).filter((_, i) => i !== idx);
-                      })
-                    }
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+            {items.map((it, idx) => {
+              const cardExtrasOpen = isCards && expandedCardIdx === idx;
+              return (
+                <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={it.label}
+                      onChange={(e) =>
+                        patchCustomSection(sec.id, (s) => {
+                          if (s.items?.[idx]) s.items[idx].label = e.target.value;
+                        })
+                      }
+                      placeholder={ph.label}
+                      className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#0D5771]"
+                    />
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      aria-label="Move item up"
+                      onClick={() =>
+                        patchCustomSection(sec.id, (s) => {
+                          s.items = moveArrayItem(s.items || [], idx, -1);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === items.length - 1}
+                      aria-label="Move item down"
+                      onClick={() =>
+                        patchCustomSection(sec.id, (s) => {
+                          s.items = moveArrayItem(s.items || [], idx, 1);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Remove item"
+                      onClick={() =>
+                        patchCustomSection(sec.id, (s) => {
+                          s.items = (s.items || []).filter((_, i) => i !== idx);
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {!isTicker ? (
+                    <textarea
+                      rows={2}
+                      value={it.detail}
+                      onChange={(e) =>
+                        patchCustomSection(sec.id, (s) => {
+                          if (s.items?.[idx]) s.items[idx].detail = e.target.value;
+                        })
+                      }
+                      placeholder={ph.detail}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771] resize-none"
+                    />
+                  ) : null}
+
+                  {isCards ? (
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedCardIdx(cardExtrasOpen ? null : idx)}
+                        className="text-[10px] font-bold text-[#0D5771] hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>
+                          {cardExtrasOpen
+                            ? 'Hide Photo, Tag & Link'
+                            : it.imageUrl || it.tag || it.price || it.url
+                              ? 'Edit Photo, Tag, Price or Link'
+                              : '+ Add Photo, Tag, Price or Link'}
+                        </span>
+                        {cardExtrasOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      </button>
+
+                      {cardExtrasOpen ? (
+                        <div className="mt-2 pt-2 border-t border-slate-200/80 space-y-2">
+                          <VaultImagePicker
+                            label="Card Photo (Optional)"
+                            value={it.imageUrl}
+                            blueprint={blueprint}
+                            onSelect={(url) =>
+                              patchCustomSection(sec.id, (s) => {
+                                if (s.items?.[idx]) s.items[idx].imageUrl = url;
+                              })
+                            }
+                          />
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={it.tag || ''}
+                              onChange={(e) =>
+                                patchCustomSection(sec.id, (s) => {
+                                  if (s.items?.[idx]) s.items[idx].tag = e.target.value;
+                                })
+                              }
+                              placeholder="Badge (e.g. Popular)"
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] text-slate-700 focus:outline-none focus:border-[#0D5771]"
+                            />
+                            <input
+                              type="text"
+                              value={it.price || ''}
+                              onChange={(e) =>
+                                patchCustomSection(sec.id, (s) => {
+                                  if (s.items?.[idx]) s.items[idx].price = e.target.value;
+                                })
+                              }
+                              placeholder="Price/Stat (e.g. ₦25k)"
+                              className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] text-slate-700 focus:outline-none focus:border-[#0D5771]"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={it.url || ''}
+                            onChange={(e) =>
+                              patchCustomSection(sec.id, (s) => {
+                                if (s.items?.[idx]) s.items[idx].url = e.target.value;
+                              })
+                            }
+                            placeholder="Optional link (e.g. #booking or https://...)"
+                            className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] text-slate-700 focus:outline-none focus:border-[#0D5771]"
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-                <textarea
-                  rows={2}
-                  value={it.detail}
-                  onChange={(e) =>
-                    patchCustomSection(sec.id, (s) => {
-                      if (s.items?.[idx]) s.items[idx].detail = e.target.value;
-                    })
-                  }
-                  placeholder={layout === 'stats_strip' ? 'Label (e.g. Happy Clients)' : 'Description or detail'}
-                  className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-700 focus:outline-none focus:border-[#0D5771] resize-none"
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <button
@@ -2341,8 +2911,22 @@ export function SectionSettingsPanel({
                   s.items = [
                     ...(s.items || []),
                     {
-                      label: layout === 'stats_strip' ? '100%' : `Item ${(s.items?.length || 0) + 1}`,
-                      detail: layout === 'stats_strip' ? 'Client Satisfaction' : 'Describe this item here.',
+                      label:
+                        layout === 'stats_strip'
+                          ? '100%'
+                          : layout === 'hours_info'
+                            ? 'Saturday'
+                            : layout === 'ticker_strip'
+                              ? 'New Highlight'
+                              : `Item ${(s.items?.length || 0) + 1}`,
+                      detail:
+                        layout === 'stats_strip'
+                          ? 'Client Satisfaction'
+                          : layout === 'hours_info'
+                            ? '10:00 AM – 4:00 PM'
+                            : isTicker
+                              ? ''
+                              : 'Describe this item here.',
                     },
                   ];
                 },
@@ -2352,7 +2936,7 @@ export function SectionSettingsPanel({
             className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-[#0D5771]" />
-            <span>Add Item</span>
+            <span>{ph.addText}</span>
           </button>
         </SettingGroup>
       </>
@@ -2371,7 +2955,7 @@ export function SectionSettingsPanel({
           onClick={onOpenAiForSection}
           className="w-full py-2 px-3 rounded-xl bg-[#0D5771] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
         >
-          <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+          <CuzmifyAiIcon className="w-3.5 h-3.5 text-sky-300" />
           <span>Edit Strip with AI</span>
         </button>
       ) : null}

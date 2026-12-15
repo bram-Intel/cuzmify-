@@ -111,6 +111,18 @@ export function resolveTemplateGoogleFontsUrl(
   const mood = ov?.fontMood;
   if (!mood) return baseUrl;
 
+  if (mood === 'tech_mono') {
+    return 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap';
+  }
+  if (mood === 'soft_luxe') {
+    return 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:wght@400;500;700&display=swap';
+  }
+  if (mood === 'artistic_grotesk') {
+    return 'https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap';
+  }
+  if (mood === 'corporate_serif') {
+    return 'https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap';
+  }
   if (mood === 'editorial_serif') {
     if (tplId === 'noir-showcase') {
       return 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;700&display=swap';
@@ -354,11 +366,19 @@ export function buildDesignOverrideCss(
   const fontOverrideCss =
     ov.fontMood === 'editorial_serif'
       ? `.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Cormorant Garamond',Georgia,serif !important;letter-spacing:-0.01em;}`
-      : ov.fontMood === 'modern_sans'
-        ? `.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Inter','Plus Jakarta Sans',system-ui,sans-serif !important;letter-spacing:-0.025em;}`
-        : ov.fontMood === 'bold_display'
-          ? `.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Outfit',system-ui,sans-serif !important;font-weight:800 !important;letter-spacing:-0.03em;}`
-          : '';
+      : ov.fontMood === 'soft_luxe'
+        ? `.cz-ea-root,.cz-nr-root,.cz-ms-root{font-family:'DM Sans',system-ui,sans-serif !important;}.cz-ea-root h1,.cz-ea-root h2,.cz-ea-root h3,.cz-nr-root h1,.cz-nr-root h2,.cz-nr-root h3,.cz-ms-root h1,.cz-ms-root h2,.cz-ms-root h3{font-family:'Playfair Display',Georgia,serif !important;font-weight:600 !important;letter-spacing:-0.015em;}`
+        : ov.fontMood === 'tech_mono'
+          ? `.cz-ea-root,.cz-nr-root,.cz-ms-root{font-family:'Space Grotesk',system-ui,sans-serif !important;}.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Space Grotesk',system-ui,sans-serif !important;font-weight:700 !important;letter-spacing:-0.035em;}[data-cuzmify-field="hero-badge"],[data-cuzmify-field="services-eyebrow"],[data-cuzmify-field="portfolio-eyebrow"],[data-cuzmify-field="products-eyebrow"],[data-cuzmify-field="enquiry-eyebrow"],[data-cuzmify-field="service-price"],.cz-process-num{font-family:'JetBrains Mono',ui-monospace,monospace !important;}`
+          : ov.fontMood === 'artistic_grotesk'
+            ? `.cz-ea-root,.cz-nr-root,.cz-ms-root{font-family:'Inter',system-ui,sans-serif !important;}.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Syne',system-ui,sans-serif !important;font-weight:800 !important;letter-spacing:-0.04em;line-height:0.98 !important;}`
+            : ov.fontMood === 'corporate_serif'
+              ? `.cz-ea-root,.cz-nr-root,.cz-ms-root{font-family:'Inter',system-ui,sans-serif !important;}.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'DM Serif Display',Georgia,serif !important;font-weight:400 !important;letter-spacing:-0.01em;}`
+              : ov.fontMood === 'modern_sans'
+                ? `.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Inter','Plus Jakarta Sans',system-ui,sans-serif !important;letter-spacing:-0.025em;}`
+                : ov.fontMood === 'bold_display'
+                  ? `.cz-ea-root h1,.cz-ea-root h2,.cz-nr-root h1,.cz-nr-root h2,.cz-ms-root h1,.cz-ms-root h2{font-family:'Outfit',system-ui,sans-serif !important;font-weight:800 !important;letter-spacing:-0.03em;}`
+                  : '';
 
   const radiusCss = radius
     ? `.cz-ea-root a[href="#booking"],.cz-ea-root a[href="#services"],.cz-nr-root a[href="#booking"],.cz-nr-root a[href="#portfolio"],.cz-ms-root a[href="#booking"],.cz-submit-btn{border-radius:${radius} !important;}`

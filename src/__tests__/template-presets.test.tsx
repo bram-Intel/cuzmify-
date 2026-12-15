@@ -96,8 +96,12 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     }
   });
 
-  it('preserves brand accent and matching-polarity palette when keepBrandColors is enabled', () => {
-    const startBp = createDefaultBlueprint({ name: 'Test', templateId: 'editorial-atelier' });
+  it('preserves brand accent, profile.brandColor, and matching-polarity palette when keepBrandColors is enabled', () => {
+    const startBp = createDefaultBlueprint({
+      name: 'Test',
+      templateId: 'editorial-atelier',
+      brandColor: '#7C3AED',
+    });
     startBp.designOverrides = {
       accentColor: '#7C3AED',
       backgroundColor: '#FFFDF7',
@@ -110,22 +114,53 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     expect(lightSwitch.blueprint.designOverrides?.backgroundColor).toBe('#FFFDF7');
     expect(lightSwitch.blueprint.designOverrides?.heroLayout).toBe('centered');
 
-    // Light -> Dark keeps accent only so dark text is never left on dark bg or vice versa
+    // Light -> Dark keeps brand accent only so dark text is never left on dark bg or vice versa
     const darkSwitch = applyTemplatePresetToBlueprint(startBp, 'obsidian-cinema', { keepBrandColors: true });
     expect(darkSwitch.blueprint.designOverrides?.accentColor).toBe('#7C3AED');
     expect(darkSwitch.blueprint.designOverrides?.backgroundColor).toBe('#07070A');
+
+    // Fresh blueprint with only profile.brandColor set carries it over cleanly
+    const freshWithBrand = createDefaultBlueprint({ name: 'Fresh', brandColor: '#059669' });
+    const applied = applyTemplatePresetToBlueprint(freshWithBrand, 'midnight-pulse', { keepBrandColors: true });
+    expect(applied.blueprint.designOverrides?.accentColor).toBe('#059669');
   });
 
-  it('ranks niche-recommended presets first and resolves cross-engine fonts cleanly within <= 2 families', () => {
+  it('ranks niche-recommended presets first, resolves legacy aliases, and renders distinct archetypes & fonts', () => {
     const photoRanked = getNicheRecommendedPresets('photography_media', 3);
     expect(photoRanked[0].recommendedNiches).toContain('photography_media');
     expect(resolveTemplatePreset('royal-couture').baseTemplateId).toBe('noir-showcase');
+    expect(resolveTemplatePreset('monochrome-swiss').id).toBe('artistic-studio');
+    expect(resolveTemplatePreset('coastal-clay').id).toBe('zen-minimal');
+    expect(resolveTemplatePreset('crisp-storefront').id).toBe('freedom-street');
 
-    const bpSerifNoir = createDefaultBlueprint({ name: 'Noir Serif', templateId: 'noir-showcase' });
-    bpSerifNoir.designOverrides = { fontMood: 'editorial_serif' };
-    const fontUrl = resolveTemplateGoogleFontsUrl('noir-showcase', bpSerifNoir);
-    expect(fontUrl).toContain('Cormorant+Garamond');
-    expect((fontUrl.match(/family=/g) || []).length).toBeLessThanOrEqual(2);
+    // Every single one of the 12 presets loads <= 2 Google Font families
+    for (const preset of TEMPLATE_PRESETS) {
+      const bp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Archetype Demo' }), preset.id).blueprint;
+      const fontUrl = resolveTemplateGoogleFontsUrl(bp.templateId, bp);
+      expect((fontUrl.match(/family=/g) || []).length).toBeLessThanOrEqual(2);
+    }
+
+    // Techy archetype -> Space Grotesk + JetBrains Mono + tech_grid
+    const techBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Pulse Tech' }), 'midnight-pulse').blueprint;
+    expect(resolveTemplateGoogleFontsUrl(techBp.templateId, techBp)).toContain('Space+Grotesk');
+    const techHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={techBp} templateId={techBp.templateId} />);
+    expect(techHtml).toContain('data-cz-pattern="tech_grid"');
+    expect(techHtml).toContain('data-cz-font-mood="tech_mono"');
+
+    // Artistic archetype -> poster hero + brutalist cards + dot_matrix + Syne font
+    const artBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Studio Art' }), 'artistic-studio').blueprint;
+    expect(resolveTemplateGoogleFontsUrl(artBp.templateId, artBp)).toContain('Syne');
+    const artHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={artBp} templateId={artBp.templateId} />);
+    expect(artHtml).toContain('data-cuzmify-hero-layout="poster"');
+    expect(artHtml).toContain('data-cz-card-style="brutalist"');
+    expect(artHtml).toContain('data-cz-pattern="dot_matrix"');
+
+    // Simplistic / Corporate archetypes -> minimal_card hero + corporate cards
+    const corpBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Exec Advisory' }), 'executive-slate').blueprint;
+    expect(resolveTemplateGoogleFontsUrl(corpBp.templateId, corpBp)).toContain('DM+Serif+Display');
+    const corpHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={corpBp} templateId={corpBp.templateId} />);
+    expect(corpHtml).toContain('data-cuzmify-hero-layout="minimal_card"');
+    expect(corpHtml).toContain('data-cz-card-style="corporate"');
   });
 
   it('resolves hero slideshow slides safely (excluding logos) and renders interactive dots when >= 2 photos exist', () => {

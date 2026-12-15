@@ -1018,6 +1018,185 @@ export const ENGINE_PRIMITIVES_CSS = `
     border-radius: 0 !important;
   }
 
+  /* Neo-Brutalist Artistic Archetype */
+  [data-cz-card-style="brutalist"] .cz-service-card,
+  [data-cz-card-style="brutalist"] .cz-testimonial-card,
+  [data-cz-card-style="brutalist"] .cz-faq-item,
+  [data-cz-card-style="brutalist"] .cz-product-card,
+  [data-cz-card-style="brutalist"] .cz-process-step,
+  [data-cz-card-style="brutalist"] .cz-stat-card,
+  [data-cz-card-style="brutalist"] .cz-custom-card,
+  [data-cz-card-style="brutalist"] .cz-booking-shell,
+  [data-cz-card-style="brutalist"] .cz-hero-media {
+    border-radius: 2px !important;
+    border: 2px solid currentColor !important;
+    box-shadow: 5px 5px 0 currentColor !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  [data-cz-theme-mode="dark"][data-cz-card-style="brutalist"] .cz-service-card,
+  [data-cz-theme-mode="dark"][data-cz-card-style="brutalist"] .cz-product-card,
+  [data-cz-theme-mode="dark"][data-cz-card-style="brutalist"] .cz-custom-card,
+  [data-cz-theme-mode="dark"][data-cz-card-style="brutalist"] .cz-booking-shell,
+  [data-cz-theme-mode="dark"][data-cz-card-style="brutalist"] .cz-hero-media {
+    border-color: var(--cz-noir-accent, #BEF264) !important;
+    box-shadow: 5px 5px 0 var(--cz-noir-accent, #BEF264) !important;
+  }
+  [data-cz-card-style="brutalist"] .cz-service-card:hover,
+  [data-cz-card-style="brutalist"] .cz-product-card:hover,
+  [data-cz-card-style="brutalist"] .cz-custom-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 currentColor !important;
+  }
+  [data-cz-card-style="brutalist"] a[href="#booking"],
+  [data-cz-card-style="brutalist"] .cz-submit-btn {
+    border-radius: 2px !important;
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85);
+  }
+
+  /* Dreamy Soft-Pill / Girly Luxe Archetype */
+  [data-cz-card-style="soft_pill"] .cz-service-card,
+  [data-cz-card-style="soft_pill"] .cz-testimonial-card,
+  [data-cz-card-style="soft_pill"] .cz-faq-item,
+  [data-cz-card-style="soft_pill"] .cz-product-card,
+  [data-cz-card-style="soft_pill"] .cz-process-step,
+  [data-cz-card-style="soft_pill"] .cz-stat-card,
+  [data-cz-card-style="soft_pill"] .cz-custom-card,
+  [data-cz-card-style="soft_pill"] .cz-booking-shell {
+    border-radius: 28px !important;
+    background: color-mix(in srgb, var(--cz-surface, #FFFFFF) 86%, transparent) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid color-mix(in srgb, var(--cz-accent, #C95B7A) 22%, transparent) !important;
+    box-shadow: 0 14px 36px -18px color-mix(in srgb, var(--cz-accent, #C95B7A) 32%, transparent);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  }
+  [data-cz-card-style="soft_pill"] .cz-service-card:hover,
+  [data-cz-card-style="soft_pill"] .cz-product-card:hover,
+  [data-cz-card-style="soft_pill"] .cz-custom-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 22px 44px -18px color-mix(in srgb, var(--cz-accent, #C95B7A) 42%, transparent);
+  }
+
+  /* Luxury Double-Hairline Framed Archetype */
+  [data-cz-card-style="framed"] .cz-service-card,
+  [data-cz-card-style="framed"] .cz-testimonial-card,
+  [data-cz-card-style="framed"] .cz-product-card,
+  [data-cz-card-style="framed"] .cz-process-step,
+  [data-cz-card-style="framed"] .cz-custom-card,
+  [data-cz-card-style="framed"] .cz-booking-shell {
+    border-radius: 6px !important;
+    outline: 1px solid color-mix(in srgb, var(--cz-noir-accent, var(--cz-accent, #D6AF66)) 28%, transparent);
+    outline-offset: -7px;
+  }
+
+  /* Executive Corporate Archetype */
+  [data-cz-card-style="corporate"] .cz-service-card,
+  [data-cz-card-style="corporate"] .cz-testimonial-card,
+  [data-cz-card-style="corporate"] .cz-product-card,
+  [data-cz-card-style="corporate"] .cz-process-step,
+  [data-cz-card-style="corporate"] .cz-stat-card,
+  [data-cz-card-style="corporate"] .cz-custom-card {
+    border-radius: 10px !important;
+    border-left: 3px solid var(--cz-ms-primary, var(--cz-accent, #1E40AF)) !important;
+    box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.08);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+  [data-cz-card-style="corporate"] .cz-service-card:hover,
+  [data-cz-card-style="corporate"] .cz-product-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -8px rgba(15, 23, 42, 0.14);
+  }
+
+  /* ── Distinct Pure-CSS Canvas Textures (0 KB assets) ──────────────────── */
+  [data-cz-pattern="tech_grid"] {
+    background-image:
+      linear-gradient(to right, rgba(56, 189, 248, 0.075) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(56, 189, 248, 0.075) 1px, transparent 1px),
+      radial-gradient(ellipse 75% 45% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 70%);
+    background-size: 36px 36px, 36px 36px, 100% 100%;
+  }
+  [data-cz-pattern="dot_matrix"] {
+    background-image: radial-gradient(rgba(15, 23, 42, 0.13) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  [data-cz-theme-mode="dark"][data-cz-pattern="dot_matrix"] {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  [data-cz-pattern="silk_mesh"] {
+    background-image:
+      radial-gradient(ellipse 68% 44% at 14% 8%, color-mix(in srgb, var(--cz-accent, #C95B7A) 15%, transparent), transparent 65%),
+      radial-gradient(ellipse 56% 40% at 88% 24%, color-mix(in srgb, var(--cz-accent, #C95B7A) 11%, transparent), transparent 68%),
+      radial-gradient(ellipse 60% 38% at 50% 85%, color-mix(in srgb, var(--cz-accent, #C95B7A) 9%, transparent), transparent 70%);
+  }
+  [data-cz-pattern="editorial_lines"] {
+    background-image: linear-gradient(
+      to right,
+      transparent 0%,
+      transparent calc(25% - 0.5px),
+      rgba(127, 127, 127, 0.06) 25%,
+      transparent calc(25% + 0.5px),
+      transparent calc(50% - 0.5px),
+      rgba(127, 127, 127, 0.06) 50%,
+      transparent calc(50% + 0.5px),
+      transparent calc(75% - 0.5px),
+      rgba(127, 127, 127, 0.06) 75%,
+      transparent calc(75% + 0.5px)
+    );
+  }
+
+  /* ── New Hero Architectures (Zen Minimal & Artistic Poster) ───────────── */
+  .cz-hero-minimal {
+    padding: 72px 0 44px;
+  }
+  .cz-hero-minimal-top {
+    border-top: 1px solid currentColor;
+    border-top-color: rgba(127, 127, 127, 0.22);
+    padding-top: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .cz-hero-poster {
+    padding: 52px 0 56px;
+  }
+  .cz-hero-poster-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 28px;
+    align-items: end;
+    margin-top: 26px;
+  }
+  @container cz-site (min-width: 768px) {
+    .cz-hero-poster-grid {
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 44px;
+    }
+  }
+  .cz-tech-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    display: inline-block;
+    box-shadow: 0 0 10px currentColor;
+  }
+  .cz-menu-dotted-line {
+    flex: 1 1 28px;
+    border-bottom: 1.5px dotted rgba(127, 127, 127, 0.35);
+    margin: 0 10px;
+    min-width: 24px;
+    align-self: center;
+  }
+  @container cz-site (max-width: 639px) {
+    .cz-products-grid[data-cz-mobile-cols="1"] {
+      grid-template-columns: 1fr !important;
+    }
+    .cz-products-grid[data-cz-mobile-cols="2"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 10px !important;
+    }
+  }
+
   /* ── Living Cinema Ambient Motion ─────────────────────────────────────── */
   .cz-ambient-stage {
     position: absolute;

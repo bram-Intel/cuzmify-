@@ -38,6 +38,9 @@ import { uploadMediaFile } from '@/lib/media-upload';
 import { DomainAndProPanel, getCachedDomainPlan, primeDomainPanelCache } from './DomainAndProPanel';
 import { ServiceImagePicker } from './ServiceImagePicker';
 import { SocialLinksPanel } from './SocialLinksPanel';
+import { BrandColorPicker } from '@/components/ui/BrandColorPicker';
+import { detectActivePreset } from '@/core/template-presets';
+import { resolveTemplateEngineId } from '@/core/template-engines';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
 import { mergeInstagramMediaIntoVault } from '@/lib/media-vault-merge';
 import {
@@ -1862,6 +1865,40 @@ export function StudioInfrastructureHub({
                       className="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0D5771]"
                     />
                   </div>
+                </div>
+
+                {/* Brand Signature Accent Color */}
+                <div className="pt-4 border-t border-slate-100">
+                  <BrandColorPicker
+                    value={profile.brandColor || ''}
+                    label="Brand Signature Color (Optional)"
+                    helperText="Applies your brand accent across buttons & highlights, and carries over whenever you toggle 'Keep my brand color' in the Template Gallery."
+                    onChange={(nextHex) => {
+                      const clean = /^#[0-9a-f]{6}$/i.test(nextHex) ? nextHex.toUpperCase() : '';
+                      const draft = JSON.parse(JSON.stringify(service.getBlueprint()));
+                      draft.profile = { ...draft.profile, brandColor: clean || undefined };
+                      const activeTpl = resolveTemplateEngineId(draft.templateId);
+                      const fallbackAccent = detectActivePreset(draft).overrides.accentColor;
+                      const prevScoped = draft.templateDesignOverrides?.[activeTpl] || draft.designOverrides || {};
+                      const nextOv = {
+                        ...prevScoped,
+                        accentColor: clean || fallbackAccent,
+                      };
+                      draft.designOverrides = nextOv;
+                      draft.templateDesignOverrides = {
+                        ...(draft.templateDesignOverrides || {}),
+                        [activeTpl]: nextOv,
+                      };
+                      service.applyExternalBlueprint(draft, projectId);
+                      void handleSave(true);
+                      setSaveToast(
+                        clean
+                          ? `✓ Brand color set to ${clean}`
+                          : '✓ Reset accent color to template default'
+                      );
+                      setTimeout(() => setSaveToast(null), 2200);
+                    }}
+                  />
                 </div>
 
                 {/* Quick shortcut to Logo & Social Links module */}
