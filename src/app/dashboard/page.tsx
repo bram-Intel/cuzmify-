@@ -209,8 +209,12 @@ export default async function DashboardPage() {
   const alertEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
   // Run primary dashboard queries in parallel (1 round-trip instead of sequential waterfall)
-  const [rawSites, activeExpiring] = userId
+  const [ownerRecord, rawSites, activeExpiring] = userId
     ? await Promise.all([
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: { plan: true },
+        }),
         prisma.site.findMany({
           where: { userId },
           orderBy: { updatedAt: 'desc' },
@@ -245,9 +249,13 @@ export default async function DashboardPage() {
           })
           .catch(() => []),
       ])
-    : [[], []];
+    : [null, [], []];
 
-  const sites: SiteRecord[] = (rawSites as unknown as SiteRecord[]) || [];
+  const ownerIsPro = ownerRecord?.plan === 'pro';
+  const sites: SiteRecord[] = ((rawSites as unknown as SiteRecord[]) || []).map((s) => ({
+    ...s,
+    plan: s.plan === 'pro' || ownerIsPro ? 'pro' : 'free',
+  }));
   const primarySite = sites[0] ?? null;
 
   const expiringDomains: Array<{

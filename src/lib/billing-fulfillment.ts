@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { sendProUpgradeEmail } from '@/lib/email';
 import { notifyCreatorEvent } from '@/lib/push-server';
 import { calculateReferralCommissionMinor } from '@/lib/promo-utils';
+import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 
 /**
  * Idempotently fulfills a completed Cuzmify Pro upgrade:
@@ -59,6 +60,9 @@ export async function fulfillProPayment(opts: {
       select: { id: true, email: true, name: true, referredByCode: true },
     });
   }
+
+  // Immediately clear cached live-site payloads so Pro perks (watermark removal) take effect right away
+  revalidatePublicSiteCache();
 
   if (isFirstFulfillment) {
     // 1. Increment promo redemption counter

@@ -45,9 +45,14 @@ const PUBLIC_SITE_SELECT = {
   blueprintData: true,
   htmlContent: true,
   grapesData: true,
+  user: {
+    select: {
+      plan: true,
+    },
+  },
 } as const;
 
-type PublicSiteRow = {
+type RawPublicSiteRow = {
   id: string;
   name: string;
   subdomain: string | null;
@@ -69,14 +74,20 @@ type PublicSiteRow = {
   blueprintData: string | null;
   htmlContent: string | null;
   grapesData: string | null;
+  user?: { plan: string } | null;
 };
 
+type PublicSiteRow = Omit<RawPublicSiteRow, 'user'>;
+
 /**
- * Strip redundant draft/legacy blobs before storing in Next.js Data Cache so entries stay tiny
- * (well under the 2MB cache entry limit) and never ship unpublished draft JSON to live visitors.
+ * Resolve effective site plan (a site is Pro if either the site itself OR its owner account is Pro)
+ * and strip redundant draft/legacy blobs + nested user relation before caching.
  */
-function compactPublicSiteForCache(site: PublicSiteRow | null): PublicSiteRow | null {
-  if (!site) return null;
+function compactPublicSiteForCache(rawSite: RawPublicSiteRow | null): PublicSiteRow | null {
+  if (!rawSite) return null;
+  const { user, ...rest } = rawSite;
+  const effectivePlan = rest.plan === 'pro' || user?.plan === 'pro' ? 'pro' : 'free';
+  const site: PublicSiteRow = { ...rest, plan: effectivePlan };
   const hasPublishedBlueprint = Boolean(site.publishedBlueprintData);
   const isLegacyGrapes = Boolean(site.grapesData);
 
@@ -137,14 +148,14 @@ async function queryPublicSiteByNormalizedDomain(normalized: string): Promise<Pu
     },
     select: PUBLIC_SITE_SELECT,
     orderBy: { updatedAt: 'desc' },
-  })) as PublicSiteRow | null;
+  })) as RawPublicSiteRow | null;
 
   if (!site) {
     const allSites = (await prisma.site.findMany({
       select: PUBLIC_SITE_SELECT,
       orderBy: { updatedAt: 'desc' },
       take: 100,
-    })) as PublicSiteRow[];
+    })) as RawPublicSiteRow[];
 
     site =
       allSites.find((s) => {
@@ -169,7 +180,7 @@ export const getPublicSiteByDomain = cache(async (domainSlug: string): Promise<P
 
   const loadCached = unstable_cache(
     async () => queryPublicSiteByNormalizedDomain(normalized),
-    ['public-site-by-domain-v1', normalized],
+    ['public-site-by-domain-v2', normalized],
     {
       revalidate: PUBLIC_SITE_CACHE_TTL_SECONDS,
       tags: [PUBLIC_SITES_ALL_TAG, publicSiteDomainTag(normalized)],
@@ -180,13 +191,19 @@ export const getPublicSiteByDomain = cache(async (domainSlug: string): Promise<P
 });
 
 /** Deduplicated per-request lookup by site ID for `/site/[id]` routes. */
-export const getPublicSiteById = cache(async (siteId: string) => {
+export const getPublicSiteById = cache(async (siteId: string): Promise<PublicSiteRow | null> => {
   const cleanId = siteId.trim();
   if (!cleanId) return null;
-  return prisma.site.findUnique({
+  const raw = (await prisma.site.findUnique({
     where: { id: cleanId },
     select: PUBLIC_SITE_SELECT,
-  });
+  })) as RawPublicSiteRow | null;
+  if (!raw) return null;
+  const { user, ...rest } = raw;
+  return {
+    ...rest,
+    plan: rest.plan === 'pro' || user?.plan === 'pro' ? 'pro' : 'free',
+  };
 });
 
 /** Sync creator's blocked off-days from Dashboard Booking Calendar into live Booking Form (cached + tagged). */

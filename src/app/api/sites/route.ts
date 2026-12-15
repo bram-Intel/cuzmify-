@@ -113,11 +113,22 @@ export async function GET(req: Request) {
       );
     }
 
-    const sites = await prisma.site.findMany({
-      where: { userId },
-      orderBy: { updatedAt: 'desc' },
-      select: DASHBOARD_SITE_SELECT,
-    });
+    const [owner, rawSites] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { plan: true },
+      }),
+      prisma.site.findMany({
+        where: { userId },
+        orderBy: { updatedAt: 'desc' },
+        select: DASHBOARD_SITE_SELECT,
+      }),
+    ]);
+
+    const sites = rawSites.map((s: any) => ({
+      ...s,
+      plan: s.plan === 'pro' || owner?.plan === 'pro' ? 'pro' : 'free',
+    }));
 
     return NextResponse.json({ sites }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (err: any) {
@@ -196,7 +207,11 @@ export async function POST(req: Request) {
       mediaVault: hydratedMedia,
     });
 
-    const uniqueSubdomain = await resolveUniqueSubdomain(siteName);
+    const [uniqueSubdomain, ownerRecord] = await Promise.all([
+      resolveUniqueSubdomain(siteName),
+      prisma.user.findUnique({ where: { id: userId }, select: { plan: true } }),
+    ]);
+    const inheritedPlan = ownerRecord?.plan === 'pro' ? 'pro' : 'free';
 
     const initialRendered = renderTemplateEngine(templateId, initialBp);
 
@@ -208,6 +223,7 @@ export async function POST(req: Request) {
         nicheId,
         templateId,
         template,
+        plan: inheritedPlan,
         theme: body.theme || 'bram-light',
         currency,
         whatsappPhone: whatsappPhone || undefined,
