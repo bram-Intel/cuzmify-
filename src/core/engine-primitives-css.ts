@@ -1144,6 +1144,22 @@ export const ENGINE_PRIMITIVES_CSS = `
       transparent calc(75% + 0.5px)
     );
   }
+  [data-cz-pattern="wave_lines"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='110' viewBox='0 0 220 110'%3E%3Cpath d='M0 55 Q55 10 110 55 T220 55' fill='none' stroke='%2364748b' stroke-opacity='0.09' stroke-width='1.2'/%3E%3C/svg%3E");
+    background-size: 220px 110px;
+  }
+  [data-cz-theme-mode="dark"][data-cz-pattern="wave_lines"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='110' viewBox='0 0 220 110'%3E%3Cpath d='M0 55 Q55 10 110 55 T220 55' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1.2'/%3E%3C/svg%3E");
+    background-size: 220px 110px;
+  }
+  [data-cz-pattern="iso_grid"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='112' viewBox='0 0 96 112'%3E%3Cpath d='M48 0 L96 28 L96 84 L48 112 L0 84 L0 28 Z M48 0 L48 56 M48 56 L96 84 M48 56 L0 84' fill='none' stroke='%2364748b' stroke-opacity='0.08' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 96px 112px;
+  }
+  [data-cz-theme-mode="dark"][data-cz-pattern="iso_grid"] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='112' viewBox='0 0 96 112'%3E%3Cpath d='M48 0 L96 28 L96 84 L48 112 L0 84 L0 28 Z M48 0 L48 56 M48 56 L96 84 M48 56 L0 84' fill='none' stroke='%23ffffff' stroke-opacity='0.075' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 96px 112px;
+  }
 
   /* ── New Hero Architectures (Zen Minimal & Artistic Poster) ───────────── */
   .cz-hero-minimal {
@@ -1172,6 +1188,132 @@ export const ENGINE_PRIMITIVES_CSS = `
       grid-template-columns: 0.92fr 1.08fr;
       gap: 44px;
     }
+  }
+
+  /* ── Full-Viewport Structural Hero Shells (Split Bleed, Avatar Glass, Typo Poster, Editorial Cover) ── */
+  .cz-hero-split-bleed {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: min(88vh, 780px);
+    width: 100%;
+    position: relative;
+  }
+  .cz-hero-split-bleed-media {
+    position: relative;
+    min-height: 44vh;
+    width: 100%;
+    overflow: hidden;
+  }
+  .cz-hero-split-bleed-media img,
+  .cz-hero-split-bleed-media video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    position: absolute;
+    inset: 0;
+  }
+  .cz-hero-split-bleed-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(36px, 6cqw, 88px) clamp(24px, 6cqw, 80px);
+    gap: 20px;
+    position: relative;
+  }
+  @container cz-site (min-width: 768px) {
+    .cz-hero-split-bleed {
+      grid-template-columns: 1fr 1fr;
+      min-height: min(92vh, 840px);
+    }
+    .cz-hero-split-bleed-media {
+      min-height: 100%;
+    }
+  }
+  .cz-hero-circle-social {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    text-decoration: none;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background-color 0.2s ease;
+  }
+  .cz-hero-circle-social:hover {
+    transform: translateY(-2px) scale(1.05);
+  }
+
+  .cz-hero-avatar-glass {
+    position: relative;
+    min-height: min(90vh, 800px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: clamp(56px, 9cqw, 100px) clamp(20px, 5cqw, 48px);
+    text-align: center;
+  }
+  .cz-hero-avatar-glass-bg {
+    position: absolute;
+    inset: -24px;
+    width: calc(100% + 48px);
+    height: calc(100% + 48px);
+    object-fit: cover;
+    filter: blur(18px) saturate(1.1);
+    transform: scale(1.06);
+    z-index: 0;
+  }
+  .cz-avatar-glass-dock {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.13);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.45);
+  }
+  @container cz-site (max-width: 520px) {
+    .cz-avatar-glass-dock {
+      border-radius: 26px;
+      padding: 12px;
+      width: 100%;
+      max-width: 340px;
+    }
+  }
+
+  .cz-hero-typo-poster {
+    position: relative;
+    min-height: min(82vh, 720px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+    padding: clamp(68px, 11cqw, 128px) clamp(20px, 5cqw, 48px);
+  }
+
+  .cz-hero-editorial-cover {
+    position: relative;
+    min-height: min(90vh, 820px);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    padding: clamp(64px, 10cqw, 120px) 0;
+  }
+  .cz-hero-editorial-cover-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+    z-index: 0;
   }
   .cz-tech-status-dot {
     width: 7px;

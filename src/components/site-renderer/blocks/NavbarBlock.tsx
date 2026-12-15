@@ -32,6 +32,50 @@ export function NavbarBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
   const navActionsHtml = getSlotHtml('nav_actions', 3000);
   const navStyleVariant = overrides?.navStyle || 'classic';
 
+  // Optional headerless shell (for immersive split_bleed, avatar_glass, typo_poster, and cover designs).
+  // If the visitor is currently on a sub-page (/about, etc.), still provide a minimal floating Back Home pill.
+  if (navStyleVariant === 'none') {
+    if (!activePageSlug) return null;
+    const backHomeHref = basePath ? basePath : '/';
+    return (
+      <nav
+        data-cuzmify-type="navbar"
+        data-cz-nav-style="none-subpage"
+        style={{
+          position: 'sticky',
+          top: 14,
+          zIndex: 35,
+          padding: '0 18px',
+          pointerEvents: 'none',
+        }}
+      >
+        <div className={tokens.containerClass} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <a
+            href={backHomeHref}
+            style={{
+              pointerEvents: 'auto',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 16px',
+              borderRadius: 999,
+              backgroundColor: tokens.isDark ? 'rgba(15,15,22,0.82)' : 'rgba(255,255,255,0.88)',
+              color: tokens.inkVar,
+              border: `1px solid ${tokens.borderVar}`,
+              backdropFilter: 'blur(12px)',
+              fontSize: 12,
+              fontWeight: 700,
+              textDecoration: 'none',
+              boxShadow: '0 8px 24px -10px rgba(0,0,0,0.22)',
+            }}
+          >
+            ← {profile.name}
+          </a>
+        </div>
+      </nav>
+    );
+  }
+
   const visibleSubPages = (blueprint.pages || []).filter((p) => p && p.slug && p.showInNav !== false);
   const homeHref = basePath ? basePath : '/';
   const activePage = activePageSlug

@@ -189,7 +189,17 @@ export interface AppointmentRemindersModuleConfig {
 export interface DeviceDesignOverrides {
   pagePaddingX?: 'compact' | 'normal' | 'spacious';
   sectionSpacing?: 'compact' | 'normal' | 'airy';
-  heroLayout?: 'split' | 'centered' | 'full_bleed' | 'asymmetric' | 'minimal_card' | 'poster';
+  heroLayout?:
+    | 'split'
+    | 'centered'
+    | 'full_bleed'
+    | 'asymmetric'
+    | 'minimal_card'
+    | 'poster'
+    | 'split_bleed'
+    | 'avatar_glass'
+    | 'typo_poster'
+    | 'editorial_cover';
   heroImageAspect?: 'auto' | 'square' | 'landscape' | 'portrait' | 'wide';
   heroImageMaxHeight?: number;
   heroImageShape?: 'arch' | 'rounded' | 'card' | 'circle';
@@ -218,14 +228,21 @@ export interface TemplateDesignOverrides extends DeviceDesignOverrides {
     | 'soft_luxe'
     | 'artistic_grotesk'
     | 'corporate_serif';
-  backgroundPattern?: 'none' | 'tech_grid' | 'dot_matrix' | 'silk_mesh' | 'editorial_lines';
+  backgroundPattern?:
+    | 'none'
+    | 'tech_grid'
+    | 'dot_matrix'
+    | 'silk_mesh'
+    | 'editorial_lines'
+    | 'wave_lines'
+    | 'iso_grid';
   servicesLayout?: 'editorial_list' | 'card_grid' | 'compact_menu';
   testimonialsLayout?: 'grid' | 'carousel' | 'marquee';
   sectionOrder?: string[];
   submitButtonIcon?: 'auto' | 'whatsapp' | 'sparkles' | 'calendar' | 'none';
   submitButtonColor?: string;
   galleryLimit?: number;
-  navStyle?: 'classic' | 'centered' | 'floating_pill';
+  navStyle?: 'classic' | 'centered' | 'floating_pill' | 'none';
   atmosphere?: 'none' | 'cinematic_glow' | 'film_grain' | 'spotlight';
   headlineStyle?: 'solid' | 'gradient';
   imageHoverZoom?: boolean;

@@ -646,17 +646,33 @@ export function SectionSettingsPanel({
             <SettingGroup title="Hero Look & Title">
               <SegmentedChoice
                 label="Hero Style"
-                columns={3}
+                columns={2}
                 value={heroLayout}
                 options={[
-                  { value: 'split', label: 'Split' },
-                  { value: 'centered', label: 'Centered' },
+                  { value: 'split_bleed', label: '50/50 Bleed' },
+                  { value: 'avatar_glass', label: 'Glass Profile' },
+                  { value: 'typo_poster', label: 'Typo Poster' },
+                  { value: 'editorial_cover', label: 'Moody Cover' },
                   { value: 'full_bleed', label: 'Full Photo' },
+                  { value: 'split', label: 'Side by Side' },
+                  { value: 'centered', label: 'Centered' },
                   { value: 'asymmetric', label: 'Offset' },
                   { value: 'minimal_card', label: 'Minimal' },
                   { value: 'poster', label: 'Poster Art' },
                 ]}
                 onChange={(val) => patchDesign({ heroLayout: val })}
+              />
+              <SegmentedChoice
+                label="Top Navigation Bar"
+                columns={4}
+                value={overrides.navStyle || 'classic'}
+                options={[
+                  { value: 'classic', label: 'Classic' },
+                  { value: 'centered', label: 'Centered' },
+                  { value: 'floating_pill', label: 'Pill' },
+                  { value: 'none', label: 'Hidden' },
+                ]}
+                onChange={(val) => patchDesign({ navStyle: val })}
               />
               <SegmentedChoice
                 label="Text Position"
@@ -712,6 +728,8 @@ export function SectionSettingsPanel({
                 value={overrides.backgroundPattern || 'none'}
                 options={[
                   { value: 'none', label: 'Clean' },
+                  { value: 'wave_lines', label: 'Silk Waves' },
+                  { value: 'iso_grid', label: 'Iso Mesh' },
                   { value: 'silk_mesh', label: 'Silk Glow' },
                   { value: 'tech_grid', label: 'Tech Grid' },
                   { value: 'dot_matrix', label: 'Dot Grid' },
@@ -1844,12 +1862,13 @@ export function SectionSettingsPanel({
     <SettingGroup title="Navigation Bar Style">
       <SegmentedChoice
         label="Header Style"
-        columns={3}
+        columns={2}
         value={overrides.navStyle || 'classic'}
         options={[
           { value: 'classic', label: 'Classic' },
           { value: 'centered', label: 'Centered' },
           { value: 'floating_pill', label: 'Floating Pill' },
+          { value: 'none', label: 'Hidden (Clean)' },
         ]}
         onChange={(val) => patchDesign({ navStyle: val })}
       />

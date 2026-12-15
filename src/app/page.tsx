@@ -218,12 +218,12 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {TEMPLATE_PRESETS.filter((p) =>
               [
-                'editorial-atelier',
                 'blush-velvet',
-                'midnight-pulse',
+                'zen-minimal',
                 'artistic-studio',
-                'obsidian-cinema',
                 'executive-slate',
+                'midnight-pulse',
+                'obsidian-cinema',
               ].includes(p.id)
             ).map((preset) => {
               return (

@@ -5,6 +5,8 @@ import {
   resolveAssetMediaKind,
   resolveHeroSlideshowAssets,
 } from '@/core/media-utils';
+import { getSocialPlatformLabel, renderCzIcon } from '@/core/icon-registry';
+import { resolveProfileSocialLinks } from '@/core/template-engines';
 import type { MediaVaultAsset } from '@/core/blueprint-schema';
 import { formatArrowCta, type ResolvedSiteRenderContext } from '../theme-tokens';
 import { BespokeSectionContent } from './BespokeSectionContent';
@@ -151,6 +153,24 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
     ? `https://wa.me/${waPhone}?text=${encodeURIComponent(`Hello ${profile.name}, I found your website and would like to enquire.`)}`
     : '';
 
+  const heroSocialLinks = (() => {
+    const configured = resolveProfileSocialLinks(blueprint).slice(0, 5);
+    const items: Array<{ platform: string; label: string; href: string }> = configured.map((s) => ({
+      platform: s.platform,
+      label: s.label || getSocialPlatformLabel(s.platform),
+      href: s.href,
+    }));
+    const hasWa = items.some((i) => i.platform === 'whatsapp');
+    if (!hasWa && waDirectHref && items.length < 5) {
+      items.push({ platform: 'whatsapp', label: 'WhatsApp', href: waDirectHref });
+    }
+    const email = (profile.email || '').trim();
+    if (email && items.length < 5) {
+      items.push({ platform: 'mail', label: 'Email', href: `mailto:${email}` });
+    }
+    return items;
+  })();
+
   // ── 0. BESPOKE AI HERO (1-click revertible back to standard Hero from Sections Layer) ──
   const bespokeHero = blueprint.bespokeHero;
   const isBespokeHeroActive =
@@ -171,6 +191,713 @@ export function HeroBlock({ ctx }: { ctx: ResolvedSiteRenderContext }) {
           css={bespokeHero.css}
           ctx={ctx}
         />
+      </section>
+    );
+  }
+
+  // ── 0a. 50/50 EDGE-TO-EDGE SPLIT SCREEN HERO (heroLayout="split_bleed") ────
+  if (requestedLayout === 'split_bleed') {
+    const hasMedia = Boolean(heroAsset && !hideHeroImage);
+    const socialPillBg = tokens.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.06)';
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-hero-layout="split_bleed"
+        className="cz-hero-split-bleed"
+      >
+        {hasMedia && heroAsset ? (
+          <div
+            className="cz-hero-split-bleed-media cz-hero-media"
+            style={{ background: tokens.isDark ? '#111118' : '#E7E5E0' }}
+          >
+            {useSlideshow ? (
+              <HeroSlideshowIsland
+                slides={slideshowAssets}
+                intervalSec={slideshowIntervalSec}
+                variant="background"
+              />
+            ) : (
+              <HeroMediaElement asset={heroAsset} role="hero" />
+            )}
+            {studioEditable ? (
+              <button
+                type="button"
+                data-cuzmify-img-role="hero"
+                data-cuzmify-asset-id={heroAsset.id}
+                style={{
+                  position: 'absolute',
+                  top: 16,
+                  left: 16,
+                  zIndex: 5,
+                  padding: '7px 13px',
+                  borderRadius: 999,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  color: '#FFFFFF',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  backdropFilter: 'blur(10px)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Swap Cover Media
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div
+          className="cz-hero-split-bleed-content cz-hero-text"
+          style={{
+            gridColumn: !hasMedia ? '1 / -1' : undefined,
+            maxWidth: !hasMedia ? 760 : undefined,
+            margin: !hasMedia ? '0 auto' : undefined,
+            alignItems: overrides?.heroTextAlign === 'center' ? 'center' : 'flex-start',
+            textAlign: overrides?.heroTextAlign === 'center' ? 'center' : 'left',
+          }}
+        >
+          {ctx.logoUrl ? (
+            <img
+              src={ctx.logoUrl}
+              alt={`${profile.name} logo`}
+              data-cuzmify-img-role="logo"
+              style={{ height: 34, width: 'auto', maxWidth: 148, objectFit: 'contain', borderRadius: 6 }}
+            />
+          ) : (
+            <span
+              data-cuzmify-field="hero-badge"
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+                color: tokens.accentVar,
+              }}
+            >
+              {formattedHeroBadge}
+            </span>
+          )}
+
+          <h1
+            data-cuzmify-field="headline"
+            className={`${tokens.headingClass} cz-hero-title`}
+            style={{
+              fontSize: 'clamp(2.5rem, 5.2cqw, 4.35rem)',
+              fontWeight: 700,
+              lineHeight: 1.05,
+              margin: 0,
+              color: tokens.inkVar,
+              letterSpacing: '-0.03em',
+            }}
+          >
+            {headline}
+          </h1>
+
+          <p
+            data-cuzmify-field="subheadline"
+            style={{
+              fontSize: 15.5,
+              color: tokens.mutedVar,
+              lineHeight: 1.75,
+              margin: 0,
+              maxWidth: 460,
+            }}
+          >
+            {subheadline}
+          </p>
+
+          {heroSocialLinks.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 4 }}>
+              {heroSocialLinks.map((item, i) => (
+                <a
+                  key={`sb-soc-${item.platform}-${i}`}
+                  href={item.href}
+                  target={item.href.startsWith('http') ? '_blank' : undefined}
+                  rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                  aria-label={item.label}
+                  title={item.label}
+                  className="cz-hero-circle-social"
+                  style={{
+                    backgroundColor: socialPillBg,
+                    color: tokens.accentVar,
+                    border: `1px solid ${tokens.borderVar}`,
+                  }}
+                >
+                  <span
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                    dangerouslySetInnerHTML={{ __html: renderCzIcon(item.platform, { size: 17 }) }}
+                  />
+                </a>
+              ))}
+            </div>
+          ) : null}
+
+          <div
+            className="cz-hero-actions"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', paddingTop: 6 }}
+          >
+            <a
+              data-cuzmify-field="primary-cta"
+              href="#booking"
+              style={{
+                padding: '15px 30px',
+                borderRadius: ctaRadius,
+                backgroundColor: tokens.accentVar,
+                color: tokens.isDark ? '#09090B' : '#FFFFFF',
+                fontWeight: 700,
+                fontSize: 14,
+                textDecoration: 'none',
+                boxShadow: `0 14px 32px -12px color-mix(in srgb, ${tokens.accentVar} 55%, transparent)`,
+              }}
+            >
+              {formatArrowCta(primaryCta)}
+            </a>
+            {heroCtaAfterHtml ? (
+              <span
+                data-cuzmify-slot="hero_cta_after"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                dangerouslySetInnerHTML={{ __html: heroCtaAfterHtml }}
+              />
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ── 0b. BLURRED ATMOSPHERIC PROFILE + FROSTED GLASS DOCK (heroLayout="avatar_glass") ──
+  if (requestedLayout === 'avatar_glass') {
+    const hasBgMedia = Boolean(heroAsset && !hideHeroImage);
+    const avatarSrc = ctx.logoUrl || (heroAsset ? getAssetRenderSource(heroAsset) : '');
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-hero-layout="avatar_glass"
+        className="cz-hero-avatar-glass"
+        style={{
+          background: !hasBgMedia
+            ? `radial-gradient(circle at 25% 20%, color-mix(in srgb, ${tokens.accentVar} 34%, ${tokens.bgVar}), ${tokens.bgVar} 74%)`
+            : '#0B0F17',
+          color: hasBgMedia ? '#FFFFFF' : tokens.inkVar,
+        }}
+      >
+        {hasBgMedia && heroAsset ? (
+          <>
+            <img
+              src={getAssetRenderSource(heroAsset)}
+              alt=""
+              aria-hidden="true"
+              className="cz-hero-avatar-glass-bg"
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 1,
+                background:
+                  'radial-gradient(circle at 50% 32%, rgba(12,16,24,0.34) 0%, rgba(8,10,16,0.72) 100%)',
+              }}
+            />
+          </>
+        ) : null}
+
+        {studioEditable && hasBgMedia && heroAsset ? (
+          <button
+            type="button"
+            data-cuzmify-img-role="hero"
+            data-cuzmify-asset-id={heroAsset.id}
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 18,
+              zIndex: 5,
+              padding: '7px 13px',
+              borderRadius: 999,
+              background: 'rgba(15, 23, 42, 0.72)',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.22)',
+              backdropFilter: 'blur(10px)',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Swap Backdrop
+          </button>
+        ) : null}
+
+        <div
+          className="cz-hero-text"
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            maxWidth: 680,
+            margin: '0 auto',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 20,
+          }}
+        >
+          {avatarSrc ? (
+            <div
+              className="cz-hero-media"
+              style={{
+                width: 108,
+                height: 108,
+                borderRadius: '9999px',
+                padding: 4,
+                background: 'rgba(255,255,255,0.22)',
+                border: '1px solid rgba(255,255,255,0.42)',
+                boxShadow: '0 18px 42px -12px rgba(0,0,0,0.48)',
+                overflow: 'hidden',
+              }}
+            >
+              <img
+                src={avatarSrc}
+                alt={profile.name}
+                data-cuzmify-img-role={ctx.logoUrl ? 'logo' : 'hero'}
+                data-cuzmify-asset-id={!ctx.logoUrl && heroAsset ? heroAsset.id : undefined}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  borderRadius: '9999px',
+                  display: 'block',
+                }}
+              />
+            </div>
+          ) : null}
+
+          <span
+            data-cuzmify-field="hero-badge"
+            style={{
+              fontSize: 11,
+              letterSpacing: '0.22em',
+              textTransform: 'uppercase',
+              color: hasBgMedia ? 'rgba(255,255,255,0.78)' : tokens.mutedVar,
+              fontWeight: 600,
+            }}
+          >
+            {formattedHeroBadge}
+          </span>
+
+          <h1
+            data-cuzmify-field="headline"
+            className={`${tokens.headingClass} cz-hero-title`}
+            style={{
+              fontSize: 'clamp(2.3rem, 5.4cqw, 4.2rem)',
+              fontWeight: 400,
+              lineHeight: 1.08,
+              margin: 0,
+              color: hasBgMedia ? '#FFFFFF' : tokens.inkVar,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {headline}
+          </h1>
+
+          <p
+            data-cuzmify-field="subheadline"
+            style={{
+              fontSize: 15.5,
+              color: hasBgMedia ? 'rgba(248, 250, 252, 0.84)' : tokens.mutedVar,
+              lineHeight: 1.72,
+              margin: 0,
+              maxWidth: 540,
+            }}
+          >
+            {subheadline}
+          </p>
+
+          <div className="cz-avatar-glass-dock cz-hero-actions" style={{ marginTop: 8 }}>
+            <a
+              data-cuzmify-field="primary-cta"
+              href="#booking"
+              style={{
+                padding: '13px 28px',
+                borderRadius: 999,
+                backgroundColor: '#FFFFFF',
+                color: '#0F172A',
+                fontWeight: 700,
+                fontSize: 13.5,
+                textDecoration: 'none',
+                boxShadow: '0 8px 20px -8px rgba(0,0,0,0.35)',
+              }}
+            >
+              {formatArrowCta(primaryCta)}
+            </a>
+
+            {heroSocialLinks.map((item, i) => (
+              <a
+                key={`ag-soc-${item.platform}-${i}`}
+                href={item.href}
+                target={item.href.startsWith('http') ? '_blank' : undefined}
+                rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                aria-label={item.label}
+                title={item.label}
+                className="cz-hero-circle-social"
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                }}
+              >
+                <span
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                  dangerouslySetInnerHTML={{ __html: renderCzIcon(item.platform, { size: 17 }) }}
+                />
+              </a>
+            ))}
+
+            {heroCtaAfterHtml ? (
+              <span
+                data-cuzmify-slot="hero_cta_after"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                dangerouslySetInnerHTML={{ __html: heroCtaAfterHtml }}
+              />
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ── 0c. PURE KINETIC TYPOGRAPHIC POSTER HERO (heroLayout="typo_poster") ───
+  if (requestedLayout === 'typo_poster') {
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-hero-layout="typo_poster"
+        className="cz-hero-typo-poster"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 1200 600"
+          preserveAspectRatio="xMidYMid slice"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+            opacity: tokens.isDark ? 0.16 : 0.14,
+            color: tokens.inkVar,
+          }}
+        >
+          <g stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
+            <line x1="120" y1="70" x2="155" y2="95" />
+            <line x1="290" y1="30" x2="310" y2="62" />
+            <line x1="612" y1="88" x2="615" y2="128" />
+            <line x1="990" y1="82" x2="1045" y2="56" />
+            <line x1="1080" y1="220" x2="1125" y2="232" />
+            <line x1="95" y1="355" x2="145" y2="364" />
+            <line x1="210" y1="210" x2="225" y2="225" />
+            <line x1="340" y1="535" x2="365" y2="505" />
+            <line x1="940" y1="495" x2="1005" y2="532" />
+            <line x1="1010" y1="395" x2="1075" y2="405" />
+          </g>
+        </svg>
+
+        <div
+          className="cz-hero-text"
+          style={{
+            position: 'relative',
+            zIndex: 1,
+            maxWidth: 820,
+            margin: '0 auto',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 22,
+          }}
+        >
+          <span
+            data-cuzmify-field="hero-badge"
+            style={{
+              fontSize: 11.5,
+              fontWeight: 700,
+              letterSpacing: '0.34em',
+              textTransform: 'uppercase',
+              color: tokens.mutedVar,
+            }}
+          >
+            {formattedHeroBadge}
+          </span>
+
+          <h1
+            data-cuzmify-field="headline"
+            className={`${tokens.headingClass} cz-hero-title`}
+            style={{
+              fontSize: 'clamp(3.1rem, 8.8cqw, 6.4rem)',
+              fontWeight: 900,
+              fontStyle: 'italic',
+              lineHeight: 0.96,
+              margin: 0,
+              color: tokens.inkVar,
+              letterSpacing: '-0.04em',
+            }}
+          >
+            {headline}
+          </h1>
+
+          <p
+            data-cuzmify-field="subheadline"
+            style={{
+              fontSize: 16.5,
+              color: tokens.mutedVar,
+              lineHeight: 1.75,
+              margin: 0,
+              maxWidth: 560,
+            }}
+          >
+            {subheadline}
+          </p>
+
+          <div
+            className="cz-hero-actions"
+            style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingTop: 10 }}
+          >
+            <a
+              data-cuzmify-field="primary-cta"
+              href="#booking"
+              style={{
+                padding: '15px 32px',
+                borderRadius: ctaRadius,
+                backgroundColor: tokens.accentVar,
+                color: tokens.isDark ? '#09090B' : '#FFFFFF',
+                fontWeight: 800,
+                fontSize: 13.5,
+                letterSpacing: '0.03em',
+                textDecoration: 'none',
+              }}
+            >
+              {formatArrowCta(primaryCta)}
+            </a>
+            {heroSocialLinks.slice(0, 4).map((item, i) => (
+              <a
+                key={`tp-soc-${item.platform}-${i}`}
+                href={item.href}
+                target={item.href.startsWith('http') ? '_blank' : undefined}
+                rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                aria-label={item.label}
+                title={item.label}
+                className="cz-hero-circle-social"
+                style={{
+                  border: `1.5px solid ${tokens.borderVar}`,
+                  color: tokens.inkVar,
+                }}
+              >
+                <span
+                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                  dangerouslySetInnerHTML={{ __html: renderCzIcon(item.platform, { size: 16 }) }}
+                />
+              </a>
+            ))}
+            {heroCtaAfterHtml ? (
+              <span
+                data-cuzmify-slot="hero_cta_after"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                dangerouslySetInnerHTML={{ __html: heroCtaAfterHtml }}
+              />
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // ── 0d. MOODY EDITORIAL COVER WITH INLINE SOCIALS (heroLayout="editorial_cover") ──
+  if (requestedLayout === 'editorial_cover') {
+    const hasBgMedia = Boolean(heroAsset && !hideHeroImage);
+    const overMedia = hasBgMedia;
+    return (
+      <section
+        id="hero"
+        data-cuzmify-type="hero"
+        data-cuzmify-hero-layout="editorial_cover"
+        className="cz-hero-editorial-cover"
+        style={{ background: tokens.bgVar }}
+      >
+        {hasBgMedia && heroAsset ? (
+          <>
+            {useSlideshow ? (
+              <HeroSlideshowIsland
+                slides={slideshowAssets}
+                intervalSec={slideshowIntervalSec}
+                variant="background"
+              />
+            ) : (
+              <HeroMediaElement
+                asset={heroAsset}
+                role="hero"
+                className="cz-hero-editorial-cover-media"
+              />
+            )}
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 1,
+                background:
+                  'linear-gradient(90deg, rgba(10,12,16,0.82) 0%, rgba(10,12,16,0.52) 48%, rgba(10,12,16,0.12) 100%), linear-gradient(180deg, rgba(10,12,16,0.18) 0%, rgba(10,12,16,0.45) 100%)',
+              }}
+            />
+          </>
+        ) : null}
+
+        {studioEditable && hasBgMedia && heroAsset ? (
+          <button
+            type="button"
+            data-cuzmify-img-role="hero"
+            data-cuzmify-asset-id={heroAsset.id}
+            style={{
+              position: 'absolute',
+              top: 18,
+              right: 20,
+              zIndex: 5,
+              padding: '7px 13px',
+              borderRadius: 999,
+              background: 'rgba(15, 23, 42, 0.72)',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.22)',
+              backdropFilter: 'blur(10px)',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Swap Cover Media
+          </button>
+        ) : null}
+
+        <div className={tokens.containerClass} style={{ position: 'relative', zIndex: 2, width: '100%' }}>
+          <div
+            className="cz-hero-text"
+            style={{
+              maxWidth: 540,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            <h1
+              data-cuzmify-field="headline"
+              className={`${tokens.headingClass} cz-hero-title`}
+              style={{
+                fontSize: 'clamp(2.4rem, 5.8cqw, 4.4rem)',
+                fontWeight: 800,
+                lineHeight: 1.02,
+                letterSpacing: '0.03em',
+                textTransform: 'uppercase',
+                margin: 0,
+                color: overMedia ? '#FFFFFF' : tokens.inkVar,
+              }}
+            >
+              {headline}
+            </h1>
+
+            <span
+              data-cuzmify-field="hero-badge"
+              style={{
+                fontFamily: 'var(--cz-mono-font, ui-monospace, monospace)',
+                fontSize: 13.5,
+                letterSpacing: '0.08em',
+                color: overMedia ? 'rgba(255,255,255,0.85)' : tokens.accentVar,
+                fontWeight: 500,
+              }}
+            >
+              {formattedHeroBadge}
+            </span>
+
+            <div
+              aria-hidden="true"
+              style={{
+                width: 48,
+                height: 2,
+                backgroundColor: overMedia ? 'rgba(255,255,255,0.52)' : tokens.accentVar,
+                margin: '4px 0',
+              }}
+            />
+
+            <p
+              data-cuzmify-field="subheadline"
+              style={{
+                fontSize: 14.5,
+                color: overMedia ? 'rgba(248, 250, 252, 0.84)' : tokens.mutedVar,
+                lineHeight: 1.75,
+                margin: 0,
+                maxWidth: 460,
+              }}
+            >
+              {subheadline}
+            </p>
+
+            <div
+              className="cz-hero-actions"
+              style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, paddingTop: 8 }}
+            >
+              <a
+                data-cuzmify-field="primary-cta"
+                href="#booking"
+                style={{
+                  padding: '12px 24px',
+                  borderRadius: ctaRadius,
+                  backgroundColor: overMedia ? 'rgba(255,255,255,0.14)' : tokens.accentVar,
+                  border: overMedia ? '1px solid rgba(255,255,255,0.45)' : 'none',
+                  color: overMedia ? '#FFFFFF' : tokens.isDark ? '#09090B' : '#FFFFFF',
+                  backdropFilter: overMedia ? 'blur(10px)' : undefined,
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  textDecoration: 'none',
+                }}
+              >
+                {formatArrowCta(primaryCta)}
+              </a>
+
+              {heroSocialLinks.length > 0 ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
+                  {heroSocialLinks.map((item, i) => (
+                    <a
+                      key={`ec-soc-${item.platform}-${i}`}
+                      href={item.href}
+                      target={item.href.startsWith('http') ? '_blank' : undefined}
+                      rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      aria-label={item.label}
+                      title={item.label}
+                      style={{
+                        color: overMedia ? 'rgba(255,255,255,0.9)' : tokens.inkVar,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'opacity 0.2s ease, transform 0.2s ease',
+                      }}
+                    >
+                      <span
+                        style={{ display: 'inline-flex' }}
+                        dangerouslySetInnerHTML={{ __html: renderCzIcon(item.platform, { size: 18 }) }}
+                      />
+                    </a>
+                  ))}
+                </div>
+              ) : null}
+
+              {heroCtaAfterHtml ? (
+                <span
+                  data-cuzmify-slot="hero_cta_after"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                  dangerouslySetInnerHTML={{ __html: heroCtaAfterHtml }}
+                />
+              ) : null}
+            </div>
+          </div>
+        </div>
       </section>
     );
   }

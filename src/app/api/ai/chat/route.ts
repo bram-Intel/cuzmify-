@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { FunctionCallingMode, type Content, type Part } from '@google/generative-ai';
+import { FunctionCallingMode, SchemaType, type Content, type FunctionDeclaration, type Part } from '@google/generative-ai';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
 import {
@@ -22,6 +22,10 @@ import {
 } from '@/core/template-engines';
 import { TEMPLATE_PRESETS, detectActivePreset } from '@/core/template-presets';
 import { toGeminiFunctionDeclarations, executeBlueprintMcpTool } from '@/lib/mcp/cuzmify-tools';
+import {
+  applyArchitectPlanToBlueprint,
+  type AiArchitecturePlan,
+} from '@/lib/ai-blueprint-architect';
 import { inspectRenderedSite } from '@/lib/mcp/site-inspector';
 import {
   buildBlueprintEntitiesSummary,
@@ -33,6 +37,86 @@ import { revalidatePublicSiteCache } from '@/lib/public-site-loader';
 import { resolveCanonicalSiteUrl } from '@/lib/public-url';
 
 export const maxDuration = 120; // Allow full AI visual synthesis on Vercel/Node
+
+/**
+ * Studio-only architectural layout tool appended exclusively inside Studio AI Chat
+ * (keeps external MCP schema in cuzmify-tools.ts completely frozen during ChatGPT review).
+ */
+const STUDIO_ARCHITECT_TOOL_DECLARATION: FunctionDeclaration = {
+  name: 'architect_site_layout',
+  description:
+    'Design a custom website architecture on Cuzmify’s Composable Engine in one call: switch to headerless navStyle="none", pick full-viewport structural hero layouts ("split_bleed" 50/50 edge-to-edge, "avatar_glass" blurred backdrop + circular portrait + frosted glass social dock, "typo_poster" zero-photo kinetic typography poster, "editorial_cover" moody left-title cover with socials, "poster", "minimal_card", "full_bleed", "split", "centered", "asymmetric"), set fontMood ("tech_mono", "soft_luxe", "artistic_grotesk", "corporate_serif", "editorial_serif", "modern_sans", "bold_display"), cardStyle ("brutalist", "soft_pill", "framed", "corporate", "glass", "elevated", "editorial", "solid"), backgroundPattern ("wave_lines", "iso_grid", "tech_grid", "dot_matrix", "silk_mesh", "editorial_lines", "none"), palette colors, sectionOrder, and non-destructively hide/show sections in sectionVisibility.',
+  parameters: {
+    type: SchemaType.OBJECT,
+    properties: {
+      archetypeName: {
+        type: SchemaType.STRING,
+        description: 'Short name for this custom architecture (e.g. "50/50 Minimal Split").',
+      },
+      baseTemplateId: {
+        type: SchemaType.STRING,
+        description: '"editorial-atelier" (light luxury), "noir-showcase" (dark/glass/cyber), or "modern-studio" (crisp/corporate/brutalist).',
+      },
+      heroLayout: {
+        type: SchemaType.STRING,
+        description: '"split_bleed" | "avatar_glass" | "typo_poster" | "editorial_cover" | "full_bleed" | "poster" | "minimal_card" | "centered" | "asymmetric" | "split"',
+      },
+      navStyle: {
+        type: SchemaType.STRING,
+        description: '"none" (headerless) | "floating_pill" | "centered" | "classic"',
+      },
+      fontMood: {
+        type: SchemaType.STRING,
+        description: '"editorial_serif" | "soft_luxe" | "modern_sans" | "tech_mono" | "artistic_grotesk" | "corporate_serif" | "bold_display"',
+      },
+      cardStyle: {
+        type: SchemaType.STRING,
+        description: '"solid" | "glass" | "elevated" | "editorial" | "brutalist" | "soft_pill" | "framed" | "corporate"',
+      },
+      backgroundPattern: {
+        type: SchemaType.STRING,
+        description: '"none" | "wave_lines" | "iso_grid" | "tech_grid" | "dot_matrix" | "silk_mesh" | "editorial_lines"',
+      },
+      sectionTransition: {
+        type: SchemaType.STRING,
+        description: '"flat" | "curve" | "wave" | "diagonal" | "glow_blend"',
+      },
+      galleryLayout: {
+        type: SchemaType.STRING,
+        description: '"grid" | "list" | "bento" | "staggered" | "filmstrip"',
+      },
+      servicesLayout: {
+        type: SchemaType.STRING,
+        description: '"editorial_list" | "card_grid" | "compact_menu"',
+      },
+      buttonRadius: {
+        type: SchemaType.STRING,
+        description: '"pill" | "rounded" | "sharp"',
+      },
+      backgroundColor: { type: SchemaType.STRING, description: 'Hex background color #RRGGBB' },
+      surfaceColor: { type: SchemaType.STRING, description: 'Hex card surface color #RRGGBB' },
+      textColor: { type: SchemaType.STRING, description: 'Hex text color #RRGGBB' },
+      accentColor: { type: SchemaType.STRING, description: 'Hex accent color #RRGGBB' },
+      heroSlideshow: { type: SchemaType.BOOLEAN, description: 'Auto-play cover slideshow.' },
+      hideHeroImage: { type: SchemaType.BOOLEAN, description: 'Hide hero cover image.' },
+      sectionOrder: {
+        type: SchemaType.ARRAY,
+        items: { type: SchemaType.STRING },
+        description: 'Ordered body section keys: hero, portfolio, services, products, custom, testimonials, faq, booking.',
+      },
+      hideSections: {
+        type: SchemaType.ARRAY,
+        items: { type: SchemaType.STRING },
+        description: 'Section keys to hide non-destructively (e.g. ["faq", "testimonials", "products"]).',
+      },
+      showSections: {
+        type: SchemaType.ARRAY,
+        items: { type: SchemaType.STRING },
+        description: 'Section keys to ensure visible (e.g. ["portfolio", "booking"]).',
+      },
+    },
+  },
+};
 
 export async function POST(req: Request) {
   try {
@@ -172,6 +256,7 @@ ACTIVE TEMPLATE AWARENESS:
   * Structural layouts & responsive tokens: heroLayout ("full_bleed"|"centered"|"asymmetric"|"split"|"minimal_card"), servicesLayout ("editorial_list"|"card_grid"|"compact_menu"), heroTextAlign ("left"|"center"), hideHeroImage (boolean), fontScale ("compact"|"normal"|"large"), pagePaddingX ("compact"|"normal"|"spacious"), sectionSpacing ("compact"|"normal"|"airy"), heroImageAspect, heroImageMaxHeight (140..680), heroImageShape, heroImageFit ("cover"|"contain"), galleryColumns (1..4), servicesColumns (1..3). (Note: Hero auto-slideshow can be toggled anytime in Hero Section Settings.)
 - Native Floating WhatsApp CTA: Use configure_whatsapp(floatingWidgetEnabled=true, floatingWidgetPosition="bottom-right"|"bottom-left", floatingWidgetGreeting="...") instead of injecting manual fixed-position HTML buttons!
 - Multi-Page Websites: Use upsert_page(slug, title, navLabel, sections, includeBookingForm) to create/update dedicated pages like /about, /pricing, /lookbook, /policies, or /links (auto-linked in the Navbar!), and delete_page(slug) to remove one. You can also target an individual section on any sub-page via upsert_custom_section(pageSlug="about", ...).
+- Composable Blueprint Architect (architect_site_layout): Whenever the vendor asks for a specific site architecture — e.g. a 50/50 edge-to-edge split ("split_bleed"), a blurred atmospheric glass profile card with circular portrait & social dock ("avatar_glass"), a zero-photo kinetic typographic poster ("typo_poster"), a moody left-title editorial cover ("editorial_cover"), headerless design (navStyle="none"), advanced fontMoods ("tech_mono", "soft_luxe", "artistic_grotesk", "corporate_serif"), advanced cardStyles ("brutalist", "soft_pill", "framed", "corporate"), canvas textures ("wave_lines", "iso_grid", "tech_grid", "dot_matrix", "silk_mesh", "editorial_lines"), OR selectively hiding unwanted sections (hideSections=["faq","testimonials",...]) — call architect_site_layout directly! Everything stays 100% composable, editable, and toggleable inside the Sections Layer.
 - Bespoke AI Layout Mode (Infinite Custom Aesthetics): When a user wants a truly original, avant-garde, magazine-cover, brutalist, sculptural, or completely custom layout beyond preset tokens, call compose_bespoke_section(title, placement="body"|"hero", fullBleed=true, html, css). Use live Cuzmify engine bindings inside html — {{hero_media}}, {{photo:1}}..{{photo:12}}, {{photo_url:1}}, {{brand_logo}}, {{business_name}}, {{business_city}}, {{whatsapp_cta:Book Now}}, {{social_links}}, {{icon:name}}, {{booking_form}}, {{services_engine}}, {{gallery_engine}} — so real photos, pricing, bookings, inline text editing, and 1-click deletion/revert in the Sections layer keep working seamlessly!
 - Custom Booking Form Fields: Use configure_booking_form(fields=[...]) whenever the vendor wants custom questions on their Booking form (e.g. Budget dropdown, Event Venue, Instagram Handle, Guest Count).
 - Section Ordering & Universal Composable React Blocks: reorder_sections(order) arranges Home sections; upsert_custom_section builds 14 theme-aware structured layouts ("split_feature" for About/Story with photo + bullets + CTA, "media_embed" for YouTube/Vimeo/Google Maps/Video, "cards" with optional photo/tag/price/link for teams/pricing/menus, "process_steps", "ticker_strip", "checklist", "hours_info", "banner_cta", "social_bar", "before_after", "stats_strip", "tabs", "countdown_banner", or "custom_html"). Always compose these universal blocks instead of raw custom_html whenever possible!
@@ -277,7 +362,14 @@ VENDOR REQUEST: "${message}"`;
         try {
           const mcpModel = genAI.getGenerativeModel({
             model: modelName,
-            tools: [{ functionDeclarations: toGeminiFunctionDeclarations(true) }],
+            tools: [
+              {
+                functionDeclarations: [
+                  ...toGeminiFunctionDeclarations(true),
+                  STUDIO_ARCHITECT_TOOL_DECLARATION,
+                ],
+              },
+            ],
             toolConfig: { functionCallingConfig: { mode: FunctionCallingMode.AUTO } },
             generationConfig: {
               temperature: 0.25,
@@ -490,6 +582,63 @@ VENDOR REQUEST: "${message}"`;
                 changesApplied.push(summary);
                 responseParts.push({
                   functionResponse: { name: 'unpublish_site', response: { ok: true, status: 'draft' } },
+                });
+                continue;
+              }
+
+              if (fnCall.name === 'architect_site_layout') {
+                const visMap: Record<string, boolean> = {};
+                if (Array.isArray(args.hideSections)) {
+                  for (const k of args.hideSections) visMap[String(k)] = false;
+                }
+                if (Array.isArray(args.showSections)) {
+                  for (const k of args.showSections) visMap[String(k)] = true;
+                }
+                const planInput: Partial<AiArchitecturePlan> = {
+                  archetypeName:
+                    typeof args.archetypeName === 'string'
+                      ? args.archetypeName
+                      : 'Custom Composable Layout',
+                  baseTemplateId: args.baseTemplateId,
+                  design: {
+                    heroLayout: args.heroLayout,
+                    navStyle: args.navStyle,
+                    fontMood: args.fontMood,
+                    cardStyle: args.cardStyle,
+                    backgroundPattern: args.backgroundPattern,
+                    sectionTransition: args.sectionTransition,
+                    galleryLayout: args.galleryLayout,
+                    servicesLayout: args.servicesLayout,
+                    buttonRadius: args.buttonRadius,
+                    backgroundColor: args.backgroundColor,
+                    surfaceColor: args.surfaceColor,
+                    textColor: args.textColor,
+                    accentColor: args.accentColor,
+                    heroSlideshow: args.heroSlideshow,
+                    hideHeroImage: args.hideHeroImage,
+                  },
+                  sectionOrder: Array.isArray(args.sectionOrder) ? args.sectionOrder : undefined,
+                  sectionVisibility: Object.keys(visMap).length > 0 ? visMap : undefined,
+                };
+                const applied = applyArchitectPlanToBlueprint(bpCursor, planInput);
+                if (applied.blueprint.templateId !== bpCursor.templateId) {
+                  templateSwitched = true;
+                }
+                bpCursor = applied.blueprint;
+                mutatedBlueprint = true;
+                const summary = `Architected "${applied.archetypeName}" (${applied.changesApplied.join('; ')})`;
+                toolCalls.push({ name: 'architect_site_layout', args, ok: true, summary });
+                changesApplied.push(...applied.changesApplied);
+                responseParts.push({
+                  functionResponse: {
+                    name: 'architect_site_layout',
+                    response: {
+                      ok: true,
+                      archetypeName: applied.archetypeName,
+                      changes: applied.changesApplied,
+                      templateId: bpCursor.templateId,
+                    },
+                  },
                 });
                 continue;
               }

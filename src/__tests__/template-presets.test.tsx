@@ -12,6 +12,10 @@ import {
   resolveTemplatePreset,
 } from '@/core/template-presets';
 import { BlueprintSiteRenderer } from '@/components/site-renderer/BlueprintSiteRenderer';
+import {
+  applyArchitectPlanToBlueprint,
+  buildDeterministicArchitectPlan,
+} from '@/lib/ai-blueprint-architect';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -112,7 +116,7 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     const lightSwitch = applyTemplatePresetToBlueprint(startBp, 'blush-velvet', { keepBrandColors: true });
     expect(lightSwitch.blueprint.designOverrides?.accentColor).toBe('#7C3AED');
     expect(lightSwitch.blueprint.designOverrides?.backgroundColor).toBe('#FFFDF7');
-    expect(lightSwitch.blueprint.designOverrides?.heroLayout).toBe('centered');
+    expect(lightSwitch.blueprint.designOverrides?.heroLayout).toBe('split_bleed');
 
     // Light -> Dark keeps brand accent only so dark text is never left on dark bg or vice versa
     const darkSwitch = applyTemplatePresetToBlueprint(startBp, 'obsidian-cinema', { keepBrandColors: true });
@@ -147,20 +151,96 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     expect(techHtml).toContain('data-cz-pattern="tech_grid"');
     expect(techHtml).toContain('data-cz-font-mood="tech_mono"');
 
-    // Artistic archetype -> poster hero + brutalist cards + dot_matrix + Syne font
+    // Artistic archetype -> headerless typo_poster hero + brutalist cards + dot_matrix + Syne font
     const artBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Studio Art' }), 'artistic-studio').blueprint;
     expect(resolveTemplateGoogleFontsUrl(artBp.templateId, artBp)).toContain('Syne');
     const artHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={artBp} templateId={artBp.templateId} />);
-    expect(artHtml).toContain('data-cuzmify-hero-layout="poster"');
+    expect(artHtml).toContain('data-cuzmify-hero-layout="typo_poster"');
     expect(artHtml).toContain('data-cz-card-style="brutalist"');
     expect(artHtml).toContain('data-cz-pattern="dot_matrix"');
+    expect(artHtml).not.toContain('data-cuzmify-type="navbar"');
 
-    // Simplistic / Corporate archetypes -> minimal_card hero + corporate cards
+    // 50/50 Split Bleed archetype -> headerless split_bleed + wave_lines
+    const splitBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Velvet Split' }), 'blush-velvet').blueprint;
+    const splitHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={splitBp} templateId={splitBp.templateId} />);
+    expect(splitHtml).toContain('data-cuzmify-hero-layout="split_bleed"');
+    expect(splitHtml).toContain('data-cz-pattern="wave_lines"');
+    expect(splitHtml).not.toContain('data-cuzmify-type="navbar"');
+
+    // Glass Profile Card archetype -> headerless avatar_glass + iso_grid
+    const glassBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Deckard Studio' }), 'zen-minimal').blueprint;
+    const glassHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={glassBp} templateId={glassBp.templateId} />);
+    expect(glassHtml).toContain('data-cuzmify-hero-layout="avatar_glass"');
+    expect(glassHtml).toContain('data-cz-pattern="iso_grid"');
+    expect(glassHtml).toContain('cz-avatar-glass-dock');
+
+    // Corporate Editorial Cover archetype -> headerless editorial_cover + corporate cards
     const corpBp = applyTemplatePresetToBlueprint(createDefaultBlueprint({ name: 'Exec Advisory' }), 'executive-slate').blueprint;
     expect(resolveTemplateGoogleFontsUrl(corpBp.templateId, corpBp)).toContain('DM+Serif+Display');
     const corpHtml = renderToStaticMarkup(<BlueprintSiteRenderer blueprint={corpBp} templateId={corpBp.templateId} />);
-    expect(corpHtml).toContain('data-cuzmify-hero-layout="minimal_card"');
+    expect(corpHtml).toContain('data-cuzmify-hero-layout="editorial_cover"');
     expect(corpHtml).toContain('data-cz-card-style="corporate"');
+  });
+
+  it('AI Blueprint Architect composes native sections, enforces WCAG contrast, and hides unwanted sections non-destructively', () => {
+    const bp = createDefaultBlueprint({
+      name: 'Kemi Studio',
+      brandColor: '#0D9488',
+      services: [
+        {
+          id: 's1',
+          name: 'Consultation',
+          price: 50000,
+          priceMode: 'fixed',
+          locationType: 'in_studio',
+          description: '1-on-1 spatial curation',
+          enabled: true,
+        },
+      ],
+    });
+    bp.faqs = [{ id: 'f1', question: 'Do you travel?', answer: 'Yes worldwide.' }];
+
+    const detPlan = buildDeterministicArchitectPlan(
+      'Give me a blurred glass profile card with no navbar and hide faq and testimonials',
+      bp
+    );
+    expect(detPlan.design.heroLayout).toBe('avatar_glass');
+    expect(detPlan.design.navStyle).toBe('none');
+    expect(detPlan.sectionVisibility?.faq).toBe(false);
+    expect(detPlan.sectionVisibility?.testimonials).toBe(false);
+
+    // Deliberately pass low-contrast colors to verify WCAG safety normalizer
+    const applied = applyArchitectPlanToBlueprint(
+      bp,
+      {
+        ...detPlan,
+        design: {
+          ...detPlan.design,
+          backgroundColor: '#0A0D14',
+          textColor: '#111827', // Broken contrast on dark bg — must be auto-corrected!
+          accentColor: '#FF0000',
+        },
+        customSections: [
+          {
+            title: 'Studio Highlights',
+            layout: 'stats_strip',
+            items: [{ label: '120+', detail: 'Projects Delivered' }],
+          },
+        ],
+      },
+      { keepBrandColor: true }
+    );
+
+    // Brand color preserved, broken dark-on-dark contrast automatically repaired
+    expect(applied.blueprint.designOverrides?.accentColor).toBe('#0D9488');
+    expect(applied.blueprint.designOverrides?.textColor).toBe('#F8FAFC');
+    expect(applied.blueprint.templateId).toBe('noir-showcase');
+    // FAQ data preserved even though hidden non-destructively!
+    expect(applied.blueprint.sectionVisibility?.faq).toBe(false);
+    expect(applied.blueprint.faqs).toHaveLength(1);
+    expect(applied.blueprint.modules.services.items).toHaveLength(1);
+    // Composable custom block added cleanly
+    expect(applied.blueprint.customSections?.some((s) => s.title === 'Studio Highlights')).toBe(true);
   });
 
   it('resolves hero slideshow slides safely (excluding logos) and renders interactive dots when >= 2 photos exist', () => {
