@@ -268,8 +268,8 @@ export function BlueprintSiteRenderer({
               </div>
             </section>
 
-            {animate ? (
-              <SectionRevealIsland>
+            {animate && motionPreset !== 'none' ? (
+              <SectionRevealIsland preset={motionPreset}>
                 <CustomSectionList sections={matchedSubPage.sections || []} ctx={ctx} />
               </SectionRevealIsland>
             ) : (
@@ -307,7 +307,11 @@ export function BlueprintSiteRenderer({
                   {aboveHtml && slotPair ? (
                     <div data-cuzmify-slot={slotPair[0]} dangerouslySetInnerHTML={{ __html: aboveHtml }} />
                   ) : null}
-                  {shouldReveal ? <SectionRevealIsland>{sectionNode}</SectionRevealIsland> : sectionNode}
+                  {shouldReveal ? (
+                    <SectionRevealIsland preset={motionPreset}>{sectionNode}</SectionRevealIsland>
+                  ) : (
+                    sectionNode
+                  )}
                   {belowHtml && slotPair ? (
                     <div data-cuzmify-slot={slotPair[1]} dangerouslySetInnerHTML={{ __html: belowHtml }} />
                   ) : null}

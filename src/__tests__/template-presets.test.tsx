@@ -6,7 +6,9 @@ import { resolveTemplateGoogleFontsUrl } from '@/core/template-engines';
 import { resolveHeroSlideshowAssets } from '@/core/media-utils';
 import {
   TEMPLATE_PRESETS,
+  applySavedCustomTemplateToBlueprint,
   applyTemplatePresetToBlueprint,
+  deleteSavedCustomTemplateFromBlueprint,
   detectActivePreset,
   getNicheRecommendedPresets,
   resolveTemplatePreset,
@@ -261,6 +263,28 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     const classicPreset = applyTemplatePresetToBlueprint(headerlessPreset, 'editorial-atelier').blueprint;
     expect(buildCanonicalPageSections(classicPreset).some((s) => s.sectionKey === 'navbar')).toBe(true);
     expect(isInsertBlockActive(navInsertDef, classicPreset)).toBe(true);
+
+    // Auto-saved into the user's personal My Custom category & detected as active preset
+    expect(applied.savedCustomTemplateId).toBeTruthy();
+    expect(applied.blueprint.savedCustomTemplates).toHaveLength(1);
+    expect(detectActivePreset(applied.blueprint).id).toBe(applied.savedCustomTemplateId);
+
+    // Switching away to another curated preset and back to their saved custom template is 100% lossless
+    const switchedAway = applyTemplatePresetToBlueprint(applied.blueprint, 'editorial-atelier').blueprint;
+    expect(switchedAway.savedCustomTemplates).toHaveLength(1);
+    expect(switchedAway.designOverrides?.heroLayout).toBe('split');
+
+    const restored = applySavedCustomTemplateToBlueprint(switchedAway, applied.savedCustomTemplateId!);
+    expect(restored).not.toBeNull();
+    expect(restored!.blueprint.designOverrides?.heroLayout).toBe('avatar_glass');
+    expect(restored!.blueprint.sectionVisibility?.navbar).toBe(false);
+    expect(restored!.blueprint.faqs).toHaveLength(1);
+
+    const afterDelete = deleteSavedCustomTemplateFromBlueprint(
+      restored!.blueprint,
+      applied.savedCustomTemplateId!
+    );
+    expect(afterDelete.savedCustomTemplates).toHaveLength(0);
 
     // Full parity: every native AI custom block layout is also 1-tap insertable by the user
     const insertableCustomLayouts = new Set(

@@ -6,6 +6,10 @@ import type {
 } from '@/core/blueprint-schema';
 import { resolveTemplateEngineId, type TemplateEngineId } from '@/core/template-engines';
 import {
+  saveCustomTemplateToBlueprint,
+  snapshotCurrentBlueprintAsCustomTemplate,
+} from '@/core/template-presets';
+import {
   getGeminiClient,
   getOrderedGeminiModels,
   generateContentWithTimeout,
@@ -418,10 +422,11 @@ export function buildDeterministicArchitectPlan(
 export function applyArchitectPlanToBlueprint(
   bp: BusinessBlueprint,
   rawPlan: Partial<AiArchitecturePlan>,
-  options?: { keepBrandColor?: boolean }
+  options?: { keepBrandColor?: boolean; prompt?: string; saveToCustomLibrary?: boolean }
 ): {
   blueprint: BusinessBlueprint;
   archetypeName: string;
+  savedCustomTemplateId?: string;
   changesApplied: string[];
 } {
   const next: BusinessBlueprint = JSON.parse(JSON.stringify(bp));
@@ -670,9 +675,22 @@ export function applyArchitectPlanToBlueprint(
       ? rawPlan.archetypeName.trim().slice(0, 60)
       : 'AI Custom Architecture';
 
+  let finalBlueprint = next;
+  let savedCustomTemplateId: string | undefined;
+  if (options?.saveToCustomLibrary !== false) {
+    const customPreset = snapshotCurrentBlueprintAsCustomTemplate(next, {
+      name: archetypeName,
+      vibe: 'AI Custom',
+      prompt: options?.prompt,
+    });
+    finalBlueprint = saveCustomTemplateToBlueprint(next, customPreset);
+    savedCustomTemplateId = customPreset.id;
+  }
+
   return {
-    blueprint: next,
+    blueprint: finalBlueprint,
     archetypeName,
+    savedCustomTemplateId,
     changesApplied:
       changesApplied.length > 0
         ? changesApplied

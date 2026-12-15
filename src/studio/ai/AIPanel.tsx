@@ -17,7 +17,7 @@ import {
   PenLine,
   Palette,
   Briefcase,
-  Rocket,
+  LayoutTemplate,
 } from 'lucide-react';
 import { CuzmifyAiIcon } from '@/components/ui/CuzmifyLogo';
 import { useEditor } from '../engine/EditorContext';
@@ -92,11 +92,35 @@ const QUICK_ACTIONS = [
     prompt: 'Add a VIP Signature Experience service package priced on quote',
   },
   {
-    title: 'Publish Live',
-    subtitle: 'Go live on .cuzmify.com',
-    icon: Rocket,
+    title: 'Custom Template',
+    subtitle: 'Design your own layout',
+    icon: LayoutTemplate,
     iconBg: 'bg-indigo-50 text-indigo-600',
-    prompt: 'Publish my website live and show me the public link',
+    prompt: '',
+    prepareCustomTemplate: true,
+  },
+];
+
+const CUSTOM_TEMPLATE_STARTERS = [
+  {
+    label: '50/50 Split • No Nav',
+    prompt:
+      'Build a custom template with a headerless 50/50 edge-to-edge photo split, silk wave texture, circular socials, and clean typography',
+  },
+  {
+    label: 'Glass Profile Card',
+    prompt:
+      'Build a custom template as an atmospheric blurred glass profile card with circular portrait, frosted social dock, no navbar, and hide FAQ & testimonials',
+  },
+  {
+    label: 'Bold Typo Poster',
+    prompt:
+      'Build a custom zero-photo kinetic typographic poster template with no navbar, dot-matrix canvas, and crisp brutalist cards',
+  },
+  {
+    label: 'Moody Editorial Cover',
+    prompt:
+      'Build a custom headerless moody editorial cover template with bold left display type, inline socials, and focus on portfolio & booking',
   },
 ];
 
@@ -134,6 +158,7 @@ export function AIPanel({
   const [mcpLoading, setMcpLoading] = useState(false);
   const [mcpCopied, setMcpCopied] = useState<string | null>(null);
   const [justAppliedBanner, setJustAppliedBanner] = useState<string | null>(null);
+  const [customTemplateMode, setCustomTemplateMode] = useState(false);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -242,10 +267,31 @@ export function AIPanel({
     [service, projectId, theme, userId, businessName, setSaveToast, storageKey]
   );
 
+  const handleTriggerQuickAction = (qa: (typeof QUICK_ACTIONS)[number]) => {
+    if ('prepareCustomTemplate' in qa && qa.prepareCustomTemplate) {
+      setTargetElement(null);
+      setCustomTemplateMode(true);
+      setInputPrompt('');
+      window.setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 60);
+      return;
+    }
+    setCustomTemplateMode(false);
+    void handleSend(qa.prompt);
+  };
+
   // ── 5. Send Message & Transform Canvas ────────────────────────────────────
   const handleSend = async (userPromptText: string = inputPrompt) => {
     const cleanPrompt = userPromptText.trim();
     if (!cleanPrompt || !service || isBuilding) return;
+
+    const effectivePrompt =
+      customTemplateMode && !/\b(template|layout|design|redesign|split|poster|cover|glass|profile)\b/i.test(cleanPrompt)
+        ? `Build a custom composable template for my brand: ${cleanPrompt}`
+        : cleanPrompt;
+    const activeCustomTemplateMode = customTemplateMode;
+    if (customTemplateMode) setCustomTemplateMode(false);
 
     // Blur mobile keyboard immediately so user sees the progress & live preview cleanly
     if (isMobileVariant) {
@@ -306,8 +352,8 @@ export function AIPanel({
 
       const requestPayload = JSON.stringify({
         siteId: projectId,
-        prompt: cleanPrompt,
-        targetElement: activeTarget,
+        prompt: effectivePrompt,
+        targetElement: activeCustomTemplateMode ? undefined : activeTarget,
         history: recentHistory,
         theme,
         plan: (session?.user as any)?.plan === 'pro' ? 'pro' : 'free',
@@ -754,7 +800,7 @@ export function AIPanel({
                   <button
                     key={qa.title}
                     type="button"
-                    onClick={() => handleSend(qa.prompt)}
+                    onClick={() => handleTriggerQuickAction(qa)}
                     disabled={isBuilding}
                     className="group p-2.5 rounded-2xl bg-white hover:bg-[#F0F9FF]/70 border border-slate-200/90 hover:border-[#0D5771]/40 text-left transition-all cursor-pointer shadow-2xs active:scale-[0.98] space-y-1.5"
                   >
@@ -958,7 +1004,7 @@ export function AIPanel({
               <button
                 key={qa.title}
                 type="button"
-                onClick={() => handleSend(qa.prompt)}
+                onClick={() => handleTriggerQuickAction(qa)}
                 className="px-2.5 py-1 rounded-full bg-slate-50 hover:bg-[#0D5771]/10 border border-slate-200/90 hover:border-[#0D5771]/35 text-[11px] font-semibold text-slate-600 hover:text-[#0D5771] whitespace-nowrap transition-all cursor-pointer shrink-0"
               >
                 {qa.title}
@@ -970,6 +1016,40 @@ export function AIPanel({
 
       {/* ─── Modern Composer Bar (16px on Mobile to prevent browser zoom) ─── */}
       <div className="p-3 pt-2 shrink-0 bg-white border-t border-slate-200/80">
+        {customTemplateMode && !targetElement && (
+          <div className="mb-2 p-2.5 rounded-xl bg-gradient-to-br from-[#071C26] to-[#0D5771] text-white space-y-2 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <LayoutTemplate className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span className="text-[11px] font-bold truncate">
+                  Custom Template Builder — auto-saves to My Custom
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCustomTemplateMode(false)}
+                className="w-5 h-5 rounded-md hover:bg-white/15 flex items-center justify-center text-sky-200 hover:text-white cursor-pointer shrink-0"
+                title="Exit custom template builder"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {CUSTOM_TEMPLATE_STARTERS.map((st) => (
+                <button
+                  key={st.label}
+                  type="button"
+                  disabled={isBuilding}
+                  onClick={() => void handleSend(st.prompt)}
+                  className="px-2 py-1 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 text-[10px] font-semibold text-sky-50 cursor-pointer transition-colors"
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {targetElement && (
           <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-[#0D5771]/8 border border-[#0D5771]/25 text-[#0D5771] mb-2 animate-in fade-in duration-150">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -1009,9 +1089,11 @@ export function AIPanel({
               }
             }}
             placeholder={
-              targetElement
-                ? `Describe your change for <${targetElement.tagName}>…`
-                : 'Ask AI to change colors, text, services, or publish…'
+              customTemplateMode
+                ? 'Describe your custom template (vibe, hero layout, headerless or nav, sections to keep/hide)…'
+                : targetElement
+                  ? `Describe your change for <${targetElement.tagName}>…`
+                  : 'Ask AI to design a custom template, edit copy, colors, or sections…'
             }
             className="flex-1 bg-transparent text-[16px] lg:text-[13px] text-slate-800 placeholder-slate-400 outline-none font-medium resize-none min-h-[34px] max-h-[110px] py-1 leading-snug no-scrollbar"
             disabled={isBuilding}

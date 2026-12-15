@@ -52,6 +52,10 @@ describe('AI Architecture & Intent Processing', () => {
     expect(classifyAiCopilotMode('add a before and after section')).toBe('add-section-mcp');
     expect(classifyAiCopilotMode('add faq section for bridal deposits')).toBe('add-section-mcp');
     expect(classifyAiCopilotMode('full redesign with a dark luxury vibe')).toBe('full-redesign-mcp');
+    expect(classifyAiCopilotMode('build a custom template with a 50/50 split and no nav')).toBe(
+      'full-redesign-mcp'
+    );
+    expect(classifyAiCopilotMode('give me a blurred glass profile card')).toBe('full-redesign-mcp');
     expect(classifyAiCopilotMode('update my hero headline to feel more editorial')).toBe(
       'standard-mcp'
     );

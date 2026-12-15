@@ -443,6 +443,19 @@ export interface BlueprintFaqItem {
   answer: string;
 }
 
+export interface SavedCustomTemplatePreset {
+  id: string;
+  name: string;
+  vibe: string;
+  prompt?: string;
+  baseTemplateId: 'editorial-atelier' | 'noir-showcase' | 'modern-studio';
+  /** [background, surface, text, accent] */
+  swatches: [string, string, string, string];
+  overrides: TemplateDesignOverrides;
+  sectionVisibility?: Record<string, boolean>;
+  createdAt: string;
+}
+
 // ── 10. Master Business Blueprint ───────────────────────────────────────────
 export interface BusinessBlueprint {
   version: '1.0';
@@ -466,6 +479,7 @@ export interface BusinessBlueprint {
   sectionVisibility?: Record<string, boolean>;
   designOverrides?: TemplateDesignOverrides;
   templateDesignOverrides?: Record<string, TemplateDesignOverrides>;
+  savedCustomTemplates?: SavedCustomTemplatePreset[];
   customSections?: BlueprintCustomSection[];
   bespokeHero?: BlueprintBespokeHero;
   injections?: Partial<Record<BlueprintSlotId, string>>;

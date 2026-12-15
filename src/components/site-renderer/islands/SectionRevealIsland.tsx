@@ -2,18 +2,23 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 
+export type MotionRevealPreset = 'none' | 'subtle' | 'editorial' | 'cinematic';
+
 /**
  * Lightweight, GPU-accelerated scroll-reveal wrapper using native IntersectionObserver.
  * - Zero Framer Motion client bundle overhead on live sites.
+ * - Adapts easing, distance, and subtlety to the site's global `motionPreset`.
  * - Automatically respects `prefers-reduced-motion: reduce`.
  * - SSR-safe: never hides above-the-fold content before hydration.
  */
 export function SectionRevealIsland({
   children,
   delayMs = 0,
+  preset = 'subtle',
 }: {
   children: React.ReactNode;
   delayMs?: number;
+  preset?: MotionRevealPreset;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'idle' | 'hidden' | 'visible'>('idle');
@@ -21,6 +26,11 @@ export function SectionRevealIsland({
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof window === 'undefined') return;
+
+    if (preset === 'none') {
+      setState('visible');
+      return;
+    }
 
     const prefersReduced =
       typeof window.matchMedia === 'function' &&
@@ -53,20 +63,39 @@ export function SectionRevealIsland({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [preset]);
+
+  if (preset === 'none') {
+    return <div>{children}</div>;
+  }
 
   const isHidden = state === 'hidden';
+  const hiddenTransform =
+    preset === 'cinematic'
+      ? 'translate3d(0, 34px, 0) scale(0.975)'
+      : preset === 'editorial'
+        ? 'translate3d(0, 24px, 0) scale(0.988)'
+        : 'translate3d(0, 14px, 0)';
+  const durationSec = preset === 'cinematic' ? 0.82 : preset === 'editorial' ? 0.66 : 0.44;
+  const easing =
+    preset === 'cinematic'
+      ? 'cubic-bezier(0.16, 1, 0.3, 1)'
+      : 'cubic-bezier(0.22, 1, 0.36, 1)';
 
   return (
     <div
       ref={ref}
+      data-cz-motion-preset={preset}
       style={{
         opacity: isHidden ? 0 : 1,
-        transform: isHidden ? 'translate3d(0, 18px, 0)' : 'translate3d(0, 0, 0)',
+        transform: isHidden ? hiddenTransform : 'translate3d(0, 0, 0) scale(1)',
+        filter: preset === 'cinematic' && isHidden ? 'blur(4px)' : 'blur(0px)',
         transition:
           state === 'idle'
             ? undefined
-            : `opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms, transform 0.58s cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`,
+            : `opacity ${durationSec}s ${easing} ${delayMs}ms, transform ${durationSec + 0.06}s ${easing} ${delayMs}ms${
+                preset === 'cinematic' ? `, filter ${durationSec}s ${easing} ${delayMs}ms` : ''
+              }`,
         willChange: isHidden ? 'opacity, transform' : undefined,
       }}
     >

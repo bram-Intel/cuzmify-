@@ -71,8 +71,12 @@ export async function POST(req: Request) {
     const { plan, model, source } = await generateArchitectPlanWithGemini(prompt, workingBlueprint, {
       keepBrandColor,
     });
-    const { blueprint: updatedBlueprint, archetypeName, changesApplied } =
-      applyArchitectPlanToBlueprint(workingBlueprint, plan, { keepBrandColor });
+    const { blueprint: updatedBlueprint, archetypeName, savedCustomTemplateId, changesApplied } =
+      applyArchitectPlanToBlueprint(workingBlueprint, plan, {
+        keepBrandColor,
+        prompt,
+        saveToCustomLibrary: true,
+      });
 
     let savedToAccount = false;
     if (dbSite && accountUserId && dbSite.userId === accountUserId) {
@@ -112,6 +116,7 @@ export async function POST(req: Request) {
       source,
       model,
       archetypeName,
+      savedCustomTemplateId,
       summary: plan.summary || `Designed "${archetypeName}" on your composable Cuzmify sections.`,
       changesApplied,
       savedToAccount,

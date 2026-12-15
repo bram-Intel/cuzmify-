@@ -1215,6 +1215,30 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
     [blueprint, activePageSlug]
   );
 
+  const activeTplId = resolveTemplateEngineId(blueprint?.templateId);
+  const activeDesignOv =
+    blueprint?.templateDesignOverrides?.[activeTplId] || blueprint?.designOverrides || {};
+
+  const patchGlobalDesign = (
+    patch: Partial<NonNullable<typeof blueprint>['designOverrides']>,
+    toastMsg: string
+  ) => {
+    if (!service || !blueprint) return;
+    const draft = JSON.parse(JSON.stringify(blueprint));
+    const tpl = resolveTemplateEngineId(draft.templateId);
+    if (!draft.templateDesignOverrides) draft.templateDesignOverrides = {};
+    const prevOv = draft.templateDesignOverrides[tpl] || draft.designOverrides || {};
+    const nextOv = { ...prevOv, ...patch };
+    draft.designOverrides = nextOv;
+    draft.templateDesignOverrides[tpl] = nextOv;
+    draft.updatedAt = new Date().toISOString();
+    service.applyExternalBlueprint(draft, projectId);
+    service.saveToLocalStorage(projectId, theme);
+    void handleSave(true);
+    setSaveToast(toastMsg);
+    setTimeout(() => setSaveToast(null), 2000);
+  };
+
   const handleBrandColorChange = (nextColor?: string) => {
     if (!service || !blueprint) return;
     const draft = JSON.parse(JSON.stringify(blueprint));
@@ -1323,6 +1347,100 @@ function NoSelectionPanel({ compact = false }: { compact?: boolean }) {
           onChange={handleBrandColorChange}
           compact
         />
+      </div>
+
+      {/* Unified Site Motion & Page Flow */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 font-mono border-b border-slate-100 pb-2">
+          <span className="flex items-center gap-1.5">
+            <Sliders className="w-3.5 h-3.5 text-[#0D5771]" />
+            <span>Motion &amp; Page Flow</span>
+          </span>
+          <span className="text-[9px] text-slate-400">Live Site</span>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-bold text-slate-600">Scroll Animation</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(
+              [
+                { id: 'none', label: 'Off (Instant)' },
+                { id: 'subtle', label: 'Crisp Fade' },
+                { id: 'editorial', label: 'Editorial Glide' },
+                { id: 'cinematic', label: 'Cinematic Flow' },
+              ] as const
+            ).map((opt) => {
+              const active = (activeDesignOv.motionPreset || 'subtle') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => patchGlobalDesign({ motionPreset: opt.id }, `✓ Animation: ${opt.label}`)}
+                  className={`px-2 py-1.5 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer truncate ${
+                    active
+                      ? 'bg-[#0D5771] text-white border-[#0D5771]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0D5771]/40'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-bold text-slate-600">Section Transitions</p>
+          <div className="grid grid-cols-3 gap-1">
+            {(
+              [
+                { id: 'flat', label: 'Clean' },
+                { id: 'curve', label: 'Curve' },
+                { id: 'wave', label: 'Wave' },
+                { id: 'diagonal', label: 'Angle' },
+                { id: 'glow_blend', label: 'Soft Glow' },
+              ] as const
+            ).map((opt) => {
+              const active = (activeDesignOv.sectionTransition || 'flat') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    patchGlobalDesign({ sectionTransition: opt.id }, `✓ Section flow: ${opt.label}`)
+                  }
+                  className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer truncate ${
+                    active
+                      ? 'bg-[#0D5771] text-white border-[#0D5771]'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#0D5771]/40'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            patchGlobalDesign(
+              { imageHoverZoom: !activeDesignOv.imageHoverZoom },
+              activeDesignOv.imageHoverZoom ? '✓ Photo hover zoom off' : '✓ Photo hover zoom on'
+            )
+          }
+          className="w-full flex items-center justify-between gap-2 pt-1 text-left cursor-pointer"
+        >
+          <span className="text-[11px] font-semibold text-slate-700">Photo Hover Zoom</span>
+          <span
+            className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors ${
+              activeDesignOv.imageHoverZoom ? 'bg-[#0D5771] justify-end' : 'bg-slate-300 justify-start'
+            }`}
+          >
+            <span className="w-3.5 h-3.5 rounded-full bg-white block" />
+          </span>
+        </button>
       </div>
 
       {/* Quick Content Shortcuts */}

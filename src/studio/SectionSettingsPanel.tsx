@@ -716,7 +716,38 @@ export function SectionSettingsPanel({
               />
             </SettingGroup>
 
-            <SettingGroup title="Typography, Button & Texture" collapsible defaultOpen={false}>
+            <SettingGroup title="Typography, Motion & Texture" collapsible defaultOpen={false}>
+              <SegmentedChoice
+                label="Site Scroll Animation"
+                columns={2}
+                value={overrides.motionPreset || 'subtle'}
+                options={[
+                  { value: 'none', label: 'Off (Instant)' },
+                  { value: 'subtle', label: 'Crisp Fade' },
+                  { value: 'editorial', label: 'Editorial Glide' },
+                  { value: 'cinematic', label: 'Cinematic Flow' },
+                ]}
+                onChange={(val) => patchDesign({ motionPreset: val })}
+              />
+              <SegmentedChoice
+                label="Section Flow Dividers"
+                columns={3}
+                value={overrides.sectionTransition || 'flat'}
+                options={[
+                  { value: 'flat', label: 'Clean' },
+                  { value: 'curve', label: 'Curve' },
+                  { value: 'wave', label: 'Wave' },
+                  { value: 'diagonal', label: 'Angle' },
+                  { value: 'glow_blend', label: 'Soft Glow' },
+                ]}
+                onChange={(val) => patchDesign({ sectionTransition: val })}
+              />
+              <ToggleRow
+                label="Photo Hover Zoom"
+                hint="Smoothly zoom portfolio photos on hover (live site)"
+                checked={Boolean(overrides.imageHoverZoom)}
+                onChange={(enabled) => patchDesign({ imageHoverZoom: enabled })}
+              />
               <SegmentedChoice
                 label="Font Personality"
                 columns={3}

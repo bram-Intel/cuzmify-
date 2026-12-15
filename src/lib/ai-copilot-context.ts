@@ -40,7 +40,20 @@ export function classifyAiCopilotMode(
     p.includes('redo the whole') ||
     p.includes('completely rebuild') ||
     p.includes('full redesign') ||
-    p.includes('start over')
+    p.includes('start over') ||
+    p.includes('custom template') ||
+    p.includes('build a template') ||
+    p.includes('create a template') ||
+    p.includes('design my own layout') ||
+    p.includes('design a custom') ||
+    p.includes('50/50 split') ||
+    p.includes('split screen') ||
+    p.includes('glass profile') ||
+    p.includes('avatar glass') ||
+    p.includes('typo poster') ||
+    p.includes('typographic poster') ||
+    p.includes('editorial cover') ||
+    p.includes('headerless')
   ) {
     return 'full-redesign-mcp';
   }

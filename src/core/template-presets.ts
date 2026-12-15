@@ -1,6 +1,7 @@
 import type {
   BlueprintSlotId,
   BusinessBlueprint,
+  SavedCustomTemplatePreset,
   TemplateDesignOverrides,
 } from './blueprint-schema';
 import {
@@ -675,9 +676,15 @@ export function resolveTemplatePreset(input?: string | null): TemplatePreset {
   return PRESETS_BY_ID.get(aliased) || TEMPLATE_PRESETS[0];
 }
 
-/** Detects which curated preset currently represents a blueprint. */
+/** Detects which curated preset (or user-saved custom preset) currently represents a blueprint. */
 export function detectActivePreset(bp?: BusinessBlueprint | null): TemplatePreset {
   if (bp?.templatePresetId) {
+    const customMatch = (bp.savedCustomTemplates || []).find(
+      (c) => c.id === bp.templatePresetId
+    );
+    if (customMatch) {
+      return savedCustomToTemplatePreset(customMatch);
+    }
     const exact = findTemplatePreset(bp.templatePresetId);
     if (exact && (!bp.templateId || exact.baseTemplateId === resolveTemplateEngineId(bp.templateId))) {
       return exact;
@@ -802,4 +809,213 @@ export function applyTemplatePresetToBlueprint(
   };
 
   return { blueprint: nextBlueprint, preset };
+}
+
+/** Converts a user's SavedCustomTemplatePreset into a full TemplatePreset so TemplateMiniPreview renders it natively. */
+export function savedCustomToTemplatePreset(saved: SavedCustomTemplatePreset): TemplatePreset {
+  const ov = saved.overrides || {};
+  const isDark = saved.baseTemplateId === 'noir-showcase';
+  const fontMood = ov.fontMood || (saved.baseTemplateId === 'editorial-atelier' ? 'editorial_serif' : 'modern_sans');
+  const cardVisual: TemplatePresetPreviewMeta['cardVisual'] =
+    ov.cardStyle === 'brutalist'
+      ? 'brutalist'
+      : ov.cardStyle === 'soft_pill'
+        ? 'soft_pill'
+        : ov.cardStyle === 'framed'
+          ? 'framed'
+          : ov.cardStyle === 'corporate'
+            ? 'corporate'
+            : ov.cardStyle === 'glass'
+              ? 'glass'
+              : 'clean';
+  const imageShape: TemplatePresetPreviewMeta['imageShape'] =
+    ov.heroImageShape === 'arch' ? 'arch' : ov.heroImageShape === 'card' ? 'card' : 'rounded';
+  const galleryStyle: TemplatePresetPreviewMeta['galleryStyle'] =
+    ov.galleryLayout === 'bento' || ov.galleryLayout === 'staggered' || ov.galleryLayout === 'filmstrip'
+      ? ov.galleryLayout
+      : 'grid';
+  const navStyle: TemplatePresetPreviewMeta['navStyle'] =
+    saved.sectionVisibility?.navbar === false || ov.navStyle === 'none'
+      ? 'none'
+      : ov.navStyle || 'classic';
+
+  return {
+    id: saved.id,
+    baseTemplateId: saved.baseTemplateId,
+    name: saved.name,
+    shortName: saved.name,
+    vibe: saved.vibe || 'Custom AI',
+    tagline:
+      saved.prompt?.trim()
+        ? `Saved from: "${saved.prompt.trim().slice(0, 96)}"`
+        : 'Your personal saved layout on Cuzmify’s composable engine.',
+    category: 'elegance',
+    recommendedNiches: [],
+    swatches: saved.swatches,
+    previewMeta: {
+      heroStyle: ov.heroLayout || (saved.baseTemplateId === 'noir-showcase' ? 'full_bleed' : 'split'),
+      imageShape,
+      galleryStyle,
+      navStyle,
+      cardVisual,
+      pattern: ov.backgroundPattern || 'none',
+      archetypeBadge: 'My Custom',
+      slideshow: Boolean(ov.heroSlideshow),
+      dark: isDark,
+      serif:
+        fontMood === 'editorial_serif' ||
+        fontMood === 'soft_luxe' ||
+        fontMood === 'corporate_serif',
+      mono: fontMood === 'tech_mono',
+    },
+    overrides: ov,
+  };
+}
+
+/** Captures the active blueprint's visual & structural setup as a reusable personal custom template. */
+export function snapshotCurrentBlueprintAsCustomTemplate(
+  bp: BusinessBlueprint,
+  meta?: { name?: string; vibe?: string; prompt?: string; id?: string }
+): SavedCustomTemplatePreset {
+  const baseTemplateId = resolveTemplateEngineId(bp.templateId);
+  const activeOv: TemplateDesignOverrides = JSON.parse(
+    JSON.stringify(bp.templateDesignOverrides?.[baseTemplateId] || bp.designOverrides || {})
+  );
+  const isDark = baseTemplateId === 'noir-showcase';
+  const defaultSwatches: [string, string, string, string] = isDark
+    ? ['#090A0F', '#141722', '#F8FAFC', '#E2B354']
+    : baseTemplateId === 'modern-studio'
+      ? ['#F8FAFC', '#FFFFFF', '#0F172A', '#0D5771']
+      : ['#FAF7F2', '#FFFFFF', '#1C1917', '#9A6B4C'];
+
+  const swatches: [string, string, string, string] = [
+    activeOv.backgroundColor || defaultSwatches[0],
+    activeOv.surfaceColor || defaultSwatches[1],
+    activeOv.textColor || defaultSwatches[2],
+    activeOv.accentColor || bp.profile?.brandColor || defaultSwatches[3],
+  ];
+
+  const cleanName =
+    (meta?.name || '').trim().slice(0, 48) ||
+    `My ${activeOv.heroLayout ? activeOv.heroLayout.replace(/_/g, ' ') : 'Custom'} Style`;
+  const slug = cleanName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 24);
+
+  return {
+    id: meta?.id || `custom-${slug || 'style'}-${Date.now().toString(36)}`,
+    name: cleanName,
+    vibe: (meta?.vibe || 'Saved Custom').trim().slice(0, 32),
+    ...(meta?.prompt ? { prompt: meta.prompt.trim().slice(0, 240) } : {}),
+    baseTemplateId,
+    swatches,
+    overrides: activeOv,
+    sectionVisibility: bp.sectionVisibility ? { ...bp.sectionVisibility } : undefined,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/** Upserts a personal custom template onto the user's blueprint (newest first, max 12). */
+export function saveCustomTemplateToBlueprint(
+  bp: BusinessBlueprint,
+  entry: SavedCustomTemplatePreset
+): BusinessBlueprint {
+  const existing = Array.isArray(bp.savedCustomTemplates) ? bp.savedCustomTemplates : [];
+  const signature = JSON.stringify({
+    base: entry.baseTemplateId,
+    hero: entry.overrides.heroLayout,
+    nav: entry.overrides.navStyle,
+    font: entry.overrides.fontMood,
+    card: entry.overrides.cardStyle,
+    pattern: entry.overrides.backgroundPattern,
+    bg: entry.overrides.backgroundColor,
+    accent: entry.overrides.accentColor,
+  });
+  const filtered = existing.filter((item) => {
+    if (item.id === entry.id) return false;
+    if (item.name.trim().toLowerCase() === entry.name.trim().toLowerCase()) return false;
+    const itemSig = JSON.stringify({
+      base: item.baseTemplateId,
+      hero: item.overrides?.heroLayout,
+      nav: item.overrides?.navStyle,
+      font: item.overrides?.fontMood,
+      card: item.overrides?.cardStyle,
+      pattern: item.overrides?.backgroundPattern,
+      bg: item.overrides?.backgroundColor,
+      accent: item.overrides?.accentColor,
+    });
+    return itemSig !== signature;
+  });
+
+  return {
+    ...bp,
+    templatePresetId: entry.id,
+    savedCustomTemplates: [entry, ...filtered].slice(0, 12),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** Applies one of the user's saved custom templates cleanly without losing any owner content. */
+export function applySavedCustomTemplateToBlueprint(
+  bp: BusinessBlueprint,
+  savedId: string,
+  options?: { keepBrandColors?: boolean }
+): { blueprint: BusinessBlueprint; saved: SavedCustomTemplatePreset } | null {
+  const saved = (bp.savedCustomTemplates || []).find((c) => c.id === savedId);
+  if (!saved) return null;
+
+  const prevTpl = resolveTemplateEngineId(bp.templateId);
+  const prevOverrides: TemplateDesignOverrides =
+    bp.templateDesignOverrides?.[prevTpl] || bp.designOverrides || {};
+
+  const preservedContentPrefs: Partial<TemplateDesignOverrides> = {};
+  for (const key of PRESERVED_CONTENT_OVERRIDE_KEYS) {
+    if (prevOverrides[key] !== undefined) {
+      (preservedContentPrefs as Record<string, unknown>)[key] = prevOverrides[key];
+    }
+  }
+
+  const nextOverrides: TemplateDesignOverrides = {
+    ...preservedContentPrefs,
+    ...JSON.parse(JSON.stringify(saved.overrides || {})),
+    ...(options?.keepBrandColors && bp.profile?.brandColor
+      ? { accentColor: bp.profile.brandColor }
+      : {}),
+  };
+
+  const scopedOverrides = { ...(bp.templateDesignOverrides || {}) };
+  scopedOverrides[saved.baseTemplateId] = nextOverrides;
+
+  const nextVisibility: Record<string, boolean> = {
+    ...(bp.sectionVisibility || {}),
+    ...(saved.sectionVisibility || {}),
+    navbar: saved.sectionVisibility?.navbar === false || nextOverrides.navStyle === 'none' ? false : true,
+  };
+
+  const nextBlueprint: BusinessBlueprint = {
+    ...bp,
+    templateId: saved.baseTemplateId,
+    templatePresetId: saved.id,
+    designOverrides: nextOverrides,
+    templateDesignOverrides: scopedOverrides,
+    sectionVisibility: nextVisibility,
+    updatedAt: new Date().toISOString(),
+  };
+
+  return { blueprint: nextBlueprint, saved };
+}
+
+export function deleteSavedCustomTemplateFromBlueprint(
+  bp: BusinessBlueprint,
+  savedId: string
+): BusinessBlueprint {
+  const nextList = (bp.savedCustomTemplates || []).filter((c) => c.id !== savedId);
+  return {
+    ...bp,
+    templatePresetId: bp.templatePresetId === savedId ? undefined : bp.templatePresetId,
+    savedCustomTemplates: nextList,
+    updatedAt: new Date().toISOString(),
+  };
 }

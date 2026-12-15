@@ -2,10 +2,15 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, Loader2, Palette, Play, Star, X } from 'lucide-react';
+import { ArrowRight, BookmarkPlus, Check, Loader2, Palette, Play, Star, Trash2, X } from 'lucide-react';
 import {
   TEMPLATE_PRESET_CATEGORIES,
   TEMPLATE_PRESETS,
+  applySavedCustomTemplateToBlueprint,
+  deleteSavedCustomTemplateFromBlueprint,
+  saveCustomTemplateToBlueprint,
+  savedCustomToTemplatePreset,
+  snapshotCurrentBlueprintAsCustomTemplate,
   type TemplatePreset,
   type TemplatePresetCategory,
 } from '@/core/template-presets';
@@ -74,12 +79,17 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
     setSaveToast,
   } = useEditor();
   const savedBrandColor = blueprint?.profile?.brandColor;
-  const [selectedCategory, setSelectedCategory] = useState<TemplatePresetCategory>('all');
+  const savedCustomList = useMemo(
+    () => (Array.isArray(blueprint?.savedCustomTemplates) ? blueprint.savedCustomTemplates : []),
+    [blueprint?.savedCustomTemplates]
+  );
+  const [selectedCategory, setSelectedCategory] = useState<TemplatePresetCategory | 'my_custom'>('all');
   const [keepBrandColors, setKeepBrandColors] = useState<boolean>(Boolean(savedBrandColor));
   const [mounted, setMounted] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [isArchitecting, setIsArchitecting] = useState(false);
   const [architectError, setArchitectError] = useState<string | null>(null);
+  const [customSaveName, setCustomSaveName] = useState('');
 
   useEffect(() => {
     setMounted(true);
@@ -96,7 +106,15 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
 
   const activeNiche = useMemo(() => resolveNicheBlueprint(nicheId), [nicheId]);
 
+  const savedCustomPresets = useMemo(
+    () => savedCustomList.map((entry) => savedCustomToTemplatePreset(entry)),
+    [savedCustomList]
+  );
+
   const filteredPresets = useMemo(() => {
+    if (selectedCategory === 'my_custom') {
+      return savedCustomPresets;
+    }
     const base =
       selectedCategory === 'all'
         ? TEMPLATE_PRESETS
@@ -110,13 +128,56 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
       const bRec = b.recommendedNiches.includes(activeNiche.id) ? 1 : 0;
       return bRec - aRec;
     });
-  }, [selectedCategory, activePreset.id, activeNiche.id]);
+  }, [selectedCategory, savedCustomPresets, activePreset.id, activeNiche.id]);
 
   if (!isOpen || !mounted || typeof document === 'undefined') return null;
 
   const handleSelectPreset = (preset: TemplatePreset) => {
+    const isUserCustom = savedCustomList.some((c) => c.id === preset.id);
+    if (isUserCustom && service && blueprint) {
+      const applied = applySavedCustomTemplateToBlueprint(blueprint, preset.id, {
+        keepBrandColors,
+      });
+      if (applied) {
+        service.applyExternalBlueprint(applied.blueprint, projectId);
+        service.saveToLocalStorage(projectId, theme);
+        void handleSave(true);
+        setSaveToast(`✓ Applied your custom template "${applied.saved.name}"`);
+        setTimeout(() => setSaveToast(null), 3000);
+        onClose();
+        return;
+      }
+    }
     handleTemplateSwitch(preset.id, { keepBrandColors });
     onClose();
+  };
+
+  const handleSaveCurrentAsCustom = () => {
+    if (!service || !blueprint) return;
+    const entry = snapshotCurrentBlueprintAsCustomTemplate(blueprint, {
+      name: customSaveName.trim() || `${blueprint.profile?.name || 'My'} Custom Style`,
+      vibe: 'Saved Custom',
+    });
+    const nextBp = saveCustomTemplateToBlueprint(blueprint, entry);
+    service.applyExternalBlueprint(nextBp, projectId);
+    service.saveToLocalStorage(projectId, theme);
+    void handleSave(true);
+    setCustomSaveName('');
+    setSelectedCategory('my_custom');
+    setSaveToast(`✓ Saved "${entry.name}" under My Custom templates`);
+    setTimeout(() => setSaveToast(null), 3000);
+  };
+
+  const handleDeleteSavedCustom = (savedId: string, name: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!service || !blueprint) return;
+    const nextBp = deleteSavedCustomTemplateFromBlueprint(blueprint, savedId);
+    service.applyExternalBlueprint(nextBp, projectId);
+    service.saveToLocalStorage(projectId, theme);
+    void handleSave(true);
+    setSaveToast(`Removed "${name}" from My Custom`);
+    setTimeout(() => setSaveToast(null), 2200);
   };
 
   const handleDesignWithAi = async (promptOverride?: string) => {
@@ -145,7 +206,7 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
         void handleSave(true);
       }
       setSaveToast(
-        `✓ AI designed "${data.archetypeName || 'Custom Layout'}" — edit or toggle any section in Sections`
+        `✓ AI designed "${data.archetypeName || 'Custom Layout'}" & saved it under My Custom!`
       );
       setTimeout(() => setSaveToast(null), 4200);
       setAiPrompt('');
@@ -194,6 +255,26 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
         {/* Category Tabs & Color Preservation Toggle */}
         <div className="px-4 sm:px-6 py-3 bg-[#F8FAFC] border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('my_custom')}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${
+                selectedCategory === 'my_custom'
+                  ? 'bg-[#071C26] text-white border-[#071C26] shadow-2xs'
+                  : 'bg-sky-50 text-[#0D5771] border-sky-200 hover:border-[#0D5771]/50'
+              }`}
+            >
+              <span>My Custom</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                  selectedCategory === 'my_custom'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#0D5771]/10 text-[#0D5771]'
+                }`}
+              >
+                {savedCustomList.length}
+              </span>
+            </button>
             {TEMPLATE_PRESET_CATEGORIES.map((cat) => {
               const isSelected = selectedCategory === cat.id;
               return (
@@ -328,15 +409,62 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredPresets.map((preset) => {
-              const isActive = preset.id === activePreset.id;
-              const isBestForNiche = preset.recommendedNiches.includes(activeNiche.id);
-              return (
+          {/* Save Current Look Bar inside My Custom tab */}
+          {selectedCategory === 'my_custom' && (
+            <div className="rounded-2xl bg-white border border-slate-200 p-3.5 sm:p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shadow-2xs">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900">
+                  Save your current site look as a reusable template
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  AI-built designs auto-save here too — switch freely without losing your favorite looks.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  type="text"
+                  value={customSaveName}
+                  onChange={(e) => setCustomSaveName(e.target.value)}
+                  placeholder="Name this look (optional)"
+                  className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D5771]/30 w-44 sm:w-48"
+                />
                 <button
-                  key={preset.id}
                   type="button"
+                  onClick={handleSaveCurrentAsCustom}
+                  className="px-3 py-1.5 rounded-xl bg-[#0D5771] hover:bg-[#094156] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5" />
+                  <span>Save Look</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {selectedCategory === 'my_custom' && filteredPresets.length === 0 ? (
+            <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-8 text-center space-y-2">
+              <p className="text-sm font-bold text-slate-800">No custom templates saved yet</p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Describe any layout in the AI Designer above — or click <strong>Save Look</strong> — and it will be saved here permanently for this website.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredPresets.map((preset) => {
+              const isUserCustom = selectedCategory === 'my_custom';
+              const isActive = preset.id === activePreset.id;
+              const isBestForNiche = !isUserCustom && preset.recommendedNiches.includes(activeNiche.id);
+              return (
+                <div
+                  key={preset.id}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleSelectPreset(preset)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectPreset(preset);
+                    }
+                  }}
                   className={`group text-left rounded-2xl bg-white border overflow-hidden transition-all cursor-pointer flex flex-col justify-between ${
                     isActive
                       ? 'border-[#0D5771] ring-2 ring-[#0D5771]/25 shadow-md'
@@ -352,11 +480,15 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                       />
 
                       {/* Archetype Personality Pill (Top Left) */}
-                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-slate-950/75 backdrop-blur-xs text-white text-[9.5px] font-bold tracking-wide">
+                      <span
+                        className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full backdrop-blur-xs text-white text-[9.5px] font-bold tracking-wide ${
+                          isUserCustom ? 'bg-[#0D5771]/90' : 'bg-slate-950/75'
+                        }`}
+                      >
                         {preset.previewMeta.archetypeBadge}
                       </span>
 
-                      {/* Top Status Badge */}
+                      {/* Top Status Badge / Delete Custom */}
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
                         {isActive ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0D5771] text-white text-[10px] font-bold shadow-sm">
@@ -369,6 +501,17 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                             For {activeNiche.shortLabel}
                           </span>
                         ) : null}
+                        {isUserCustom && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteSavedCustom(preset.id, preset.name, e)}
+                            aria-label={`Delete ${preset.name}`}
+                            title="Delete saved custom template"
+                            className="w-6 h-6 rounded-full bg-slate-950/70 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -422,10 +565,11 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                       {isActive ? 'Using' : 'Apply →'}
                     </span>
                   </div>
-                </button>
+                </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>,
