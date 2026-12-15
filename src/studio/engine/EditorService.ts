@@ -1868,6 +1868,13 @@ export class EditorService {
       )
     ) {
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [normalized]: false };
+      if (normalized === 'navbar') {
+        const tplId = resolveTemplateEngineId(bp.templateId);
+        const prevOv = bp.templateDesignOverrides?.[tplId] || bp.designOverrides || {};
+        const nextOv = { ...prevOv, navStyle: 'none' as const };
+        bp.designOverrides = nextOv;
+        bp.templateDesignOverrides = { ...(bp.templateDesignOverrides || {}), [tplId]: nextOv };
+      }
       changed = true;
     }
 
@@ -2414,6 +2421,76 @@ export class EditorService {
       };
     }
 
+    if (blockId === 'cuzmify-cards') {
+      const firstImg = (bp.mediaVault || []).find((m) => !isVideoMediaUrl(m.url) && m.mediaKind !== 'video');
+      const imgUrl = firstImg ? getAssetRenderSource(firstImg) || firstImg.url : '';
+      return {
+        label: 'Feature / Team Cards',
+        section: {
+          id: `sec-cards-${uid}`,
+          eyebrow: 'Highlights',
+          title: 'Featured Highlights',
+          subtitle: 'Showcase key offerings, team members, or special packages.',
+          layout: 'cards',
+          items: [
+            {
+              label: 'Signature Quality',
+              detail: 'Thoughtfully crafted from start to finish with client-first care.',
+              tag: 'FEATURED',
+              ...(imgUrl ? { imageUrl: imgUrl } : {}),
+            },
+            {
+              label: 'Fast Turnaround',
+              detail: 'Clear timelines and reliable delivery tailored to your schedule.',
+              tag: 'RELIABLE',
+            },
+            {
+              label: 'Direct Support',
+              detail: 'Message us anytime on WhatsApp for quick answers and custom quotes.',
+              tag: 'DIRECT',
+            },
+          ],
+        },
+      };
+    }
+
+    if (blockId === 'cuzmify-checklist') {
+      return {
+        label: 'Highlights Checklist',
+        section: {
+          id: `sec-checklist-${uid}`,
+          eyebrow: 'What’s Included',
+          title: 'Why Clients Choose Us',
+          subtitle: 'Every booking comes with clear expectations and zero surprises.',
+          layout: 'checklist',
+          items: [
+            { label: 'Personalized Consultation', detail: 'We align on your exact vision before we begin.' },
+            { label: 'Transparent Pricing', detail: 'Clear rates up front with direct WhatsApp confirmation.' },
+            { label: 'Polished Final Delivery', detail: 'Carefully reviewed for quality before handoff.' },
+          ],
+        },
+      };
+    }
+
+    if (blockId === 'cuzmify-hours-info') {
+      const loc = [bp.profile?.city, bp.profile?.country].filter(Boolean).join(', ') || 'Available by appointment';
+      return {
+        label: 'Hours & Info Box',
+        section: {
+          id: `sec-hours-${uid}`,
+          eyebrow: 'Visit & Hours',
+          title: 'Opening Hours & Location',
+          subtitle: 'Reach out anytime — we respond promptly during studio hours.',
+          layout: 'hours_info',
+          items: [
+            { label: 'Monday – Friday', detail: '9:00 AM – 6:00 PM', icon: 'clock' },
+            { label: 'Saturday', detail: '10:00 AM – 5:00 PM', icon: 'clock' },
+            { label: 'Location', detail: loc, icon: 'map-pin' },
+          ],
+        },
+      };
+    }
+
     if (blockId === 'cuzmify-countdown') {
       const targetIso = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
       return {
@@ -2470,6 +2547,16 @@ export class EditorService {
         if (blockId === 'cuzmify-navbar' || blockId === 'cuzmify-footer') {
           const sk = BUILTIN_BLOCK_MAP[blockId];
           bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sk]: true };
+          if (sk === 'navbar') {
+            const tplId = resolveTemplateEngineId(bp.templateId);
+            const prevOv = bp.templateDesignOverrides?.[tplId] || bp.designOverrides || {};
+            if (prevOv.navStyle === 'none') {
+              const restoredStyle = tplId === 'noir-showcase' ? 'floating_pill' : 'classic';
+              const nextOv = { ...prevOv, navStyle: restoredStyle as 'floating_pill' | 'classic' };
+              bp.designOverrides = nextOv;
+              bp.templateDesignOverrides = { ...(bp.templateDesignOverrides || {}), [tplId]: nextOv };
+            }
+          }
           this.commitBlueprintSectionChange(bp, `Shown ${sk}`, 'block_insert');
           return;
         }
@@ -2510,6 +2597,17 @@ export class EditorService {
     if (sectionKey) {
       const bp: BusinessBlueprint = JSON.parse(JSON.stringify(this.blueprintManager.getBlueprint()));
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sectionKey]: true };
+
+      if (sectionKey === 'navbar') {
+        const tplId = resolveTemplateEngineId(bp.templateId);
+        const prevOv = bp.templateDesignOverrides?.[tplId] || bp.designOverrides || {};
+        if (prevOv.navStyle === 'none') {
+          const restoredStyle = tplId === 'noir-showcase' ? 'floating_pill' : 'classic';
+          const nextOv = { ...prevOv, navStyle: restoredStyle as 'floating_pill' | 'classic' };
+          bp.designOverrides = nextOv;
+          bp.templateDesignOverrides = { ...(bp.templateDesignOverrides || {}), [tplId]: nextOv };
+        }
+      }
 
       if (blockId === 'cuzmify-services' && (!bp.modules.services.items || bp.modules.services.items.length === 0)) {
         bp.modules.services = {

@@ -642,6 +642,15 @@ export function applyArchitectPlanToBlueprint(
     }
   }
 
+  // Keep sectionVisibility.navbar and navStyle 100% unified so Sections Layer & Insert Section stay in sync
+  if (nextOverrides.navStyle === 'none') {
+    next.sectionVisibility = { ...(next.sectionVisibility || {}), navbar: false };
+  } else if (next.sectionVisibility?.navbar === false) {
+    nextOverrides.navStyle = 'none';
+  } else if (designIn.navStyle && VALID_NAV_STYLES.has(designIn.navStyle)) {
+    next.sectionVisibility = { ...(next.sectionVisibility || {}), navbar: true };
+  }
+
   // Clear bespokeHero if the architect explicitly chose a native structural hero shell
   if (designIn.heroLayout && VALID_HERO_LAYOUTS.has(designIn.heroLayout) && next.bespokeHero) {
     delete next.bespokeHero;

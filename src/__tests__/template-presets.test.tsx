@@ -16,6 +16,11 @@ import {
   applyArchitectPlanToBlueprint,
   buildDeterministicArchitectPlan,
 } from '@/lib/ai-blueprint-architect';
+import {
+  CANONICAL_INSERT_BLOCKS,
+  buildCanonicalPageSections,
+  isInsertBlockActive,
+} from '@/studio/sections-catalog';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -241,6 +246,29 @@ describe('12 Curated Starter Presets & Hero Slideshow', () => {
     expect(applied.blueprint.modules.services.items).toHaveLength(1);
     // Composable custom block added cleanly
     expect(applied.blueprint.customSections?.some((s) => s.title === 'Studio Highlights')).toBe(true);
+    // Headerless AI architecture omits navbar from Page Sections & keeps it insertable in + Insert Section
+    expect(applied.blueprint.sectionVisibility?.navbar).toBe(false);
+    const archSections = buildCanonicalPageSections(applied.blueprint);
+    expect(archSections.some((s) => s.sectionKey === 'navbar')).toBe(false);
+    const navInsertDef = CANONICAL_INSERT_BLOCKS.find((b) => b.id === 'cuzmify-navbar')!;
+    expect(isInsertBlockActive(navInsertDef, applied.blueprint)).toBe(false);
+
+    // Headerless preset omits navbar from Page Sections; navbar preset restores it cleanly
+    const headerlessPreset = applyTemplatePresetToBlueprint(bp, 'blush-velvet').blueprint;
+    expect(buildCanonicalPageSections(headerlessPreset).some((s) => s.sectionKey === 'navbar')).toBe(false);
+    expect(isInsertBlockActive(navInsertDef, headerlessPreset)).toBe(false);
+
+    const classicPreset = applyTemplatePresetToBlueprint(headerlessPreset, 'editorial-atelier').blueprint;
+    expect(buildCanonicalPageSections(classicPreset).some((s) => s.sectionKey === 'navbar')).toBe(true);
+    expect(isInsertBlockActive(navInsertDef, classicPreset)).toBe(true);
+
+    // Full parity: every native AI custom block layout is also 1-tap insertable by the user
+    const insertableCustomLayouts = new Set(
+      CANONICAL_INSERT_BLOCKS.map((b) => b.customLayout).filter(Boolean)
+    );
+    for (const layout of ['cards', 'checklist', 'hours_info', 'stats_strip', 'process_steps', 'social_bar', 'split_feature', 'banner_cta', 'before_after', 'tabs', 'countdown_banner', 'media_embed', 'ticker_strip']) {
+      expect(insertableCustomLayouts.has(layout as any)).toBe(true);
+    }
   });
 
   it('resolves hero slideshow slides safely (excluding logos) and renders interactive dots when >= 2 photos exist', () => {

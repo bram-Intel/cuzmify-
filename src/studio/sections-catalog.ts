@@ -217,6 +217,33 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
     tone: 'amber',
   },
   {
+    id: 'cuzmify-cards',
+    sectionKey: 'custom',
+    customLayout: 'cards',
+    label: 'Feature / Team Cards',
+    desc: 'Multi-card grid with photo, tag & link',
+    iconName: 'products',
+    tone: 'indigo',
+  },
+  {
+    id: 'cuzmify-checklist',
+    sectionKey: 'custom',
+    customLayout: 'checklist',
+    label: 'Highlights Checklist',
+    desc: 'What’s included & trust checkpoints',
+    iconName: 'faq',
+    tone: 'emerald',
+  },
+  {
+    id: 'cuzmify-hours-info',
+    sectionKey: 'custom',
+    customLayout: 'hours_info',
+    label: 'Hours & Info Box',
+    desc: 'Opening hours, address & policies',
+    iconName: 'countdown',
+    tone: 'sky',
+  },
+  {
     id: 'cuzmify-cta',
     sectionKey: 'custom',
     customLayout: 'banner_cta',
@@ -236,7 +263,11 @@ export const CANONICAL_INSERT_BLOCKS: InsertableSectionDef[] = [
 ];
 
 const SUBPAGE_BLOCK_ORDER = [
+  'cuzmify-navbar',
   'cuzmify-split-feature',
+  'cuzmify-cards',
+  'cuzmify-checklist',
+  'cuzmify-hours-info',
   'cuzmify-before-after',
   'cuzmify-process-steps',
   'cuzmify-stats-strip',
@@ -281,6 +312,12 @@ function getCustomSectionBadge(layout?: string): string {
       return 'Timer';
     case 'banner_cta':
       return 'CTA';
+    case 'cards':
+      return 'Cards';
+    case 'checklist':
+      return 'Checklist';
+    case 'hours_info':
+      return 'Hours';
     default:
       return 'Custom';
   }
@@ -335,6 +372,15 @@ export function buildSlotSectionLabel(slotId: BlueprintSlotId, rawHtml?: string)
   return fallback;
 }
 
+/** Single source of truth for whether the Navigation Bar is actually rendered on the page. */
+export function isNavbarActiveInBlueprint(bp: BusinessBlueprint | null | undefined): boolean {
+  if (!bp) return false;
+  if (bp.sectionVisibility?.navbar === false) return false;
+  const tplId = resolveTemplateEngineId(bp.templateId);
+  const navStyle = bp.templateDesignOverrides?.[tplId]?.navStyle ?? bp.designOverrides?.navStyle;
+  return navStyle !== 'none';
+}
+
 /**
  * Mirrors `renderTemplateEngine()` & `BlueprintSiteRenderer` visibility & ordering rules 1-to-1 so Desktop
  * and Mobile Page Sections always show the exact same sections, custom blocks, and active slot blocks.
@@ -363,8 +409,8 @@ export function buildCanonicalPageSections(bp: BusinessBlueprint | null | undefi
   // 0. Optional Top Announcement Bar slot
   pushSlotIfPresent('top_bar', 'Banner');
 
-  // 1. Top pinned Navbar
-  if (vis.navbar !== false) {
+  // 1. Top pinned Navbar (only listed when actually active — headerless templates omit it until user inserts it!)
+  if (isNavbarActiveInBlueprint(bp)) {
     result.push({
       key: 'navbar',
       sectionKey: 'navbar',
@@ -479,7 +525,7 @@ export function buildSubPageSections(
   const activeInj = getActiveSlotInjections(tplId, bp);
   const result: CanonicalSectionItem[] = [];
 
-  if (vis.navbar !== false) {
+  if (isNavbarActiveInBlueprint(bp)) {
     result.push({
       key: 'navbar',
       sectionKey: 'navbar',

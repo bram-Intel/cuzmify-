@@ -665,14 +665,23 @@ export function SectionSettingsPanel({
               <SegmentedChoice
                 label="Top Navigation Bar"
                 columns={4}
-                value={overrides.navStyle || 'classic'}
+                value={blueprint.sectionVisibility?.navbar === false ? 'none' : overrides.navStyle || 'classic'}
                 options={[
                   { value: 'classic', label: 'Classic' },
                   { value: 'centered', label: 'Centered' },
                   { value: 'floating_pill', label: 'Pill' },
                   { value: 'none', label: 'Hidden' },
                 ]}
-                onChange={(val) => patchDesign({ navStyle: val })}
+                onChange={(val) =>
+                  commitBlueprint((draft) => {
+                    const ov = ensureTemplateOverrides(draft, activeTpl);
+                    ov.navStyle = val;
+                    draft.sectionVisibility = {
+                      ...(draft.sectionVisibility || {}),
+                      navbar: val !== 'none',
+                    };
+                  })
+                }
               />
               <SegmentedChoice
                 label="Text Position"
@@ -1863,14 +1872,23 @@ export function SectionSettingsPanel({
       <SegmentedChoice
         label="Header Style"
         columns={2}
-        value={overrides.navStyle || 'classic'}
+        value={blueprint.sectionVisibility?.navbar === false ? 'none' : overrides.navStyle || 'classic'}
         options={[
           { value: 'classic', label: 'Classic' },
           { value: 'centered', label: 'Centered' },
           { value: 'floating_pill', label: 'Floating Pill' },
           { value: 'none', label: 'Hidden (Clean)' },
         ]}
-        onChange={(val) => patchDesign({ navStyle: val })}
+        onChange={(val) =>
+          commitBlueprint((draft) => {
+            const ov = ensureTemplateOverrides(draft, activeTpl);
+            ov.navStyle = val;
+            draft.sectionVisibility = {
+              ...(draft.sectionVisibility || {}),
+              navbar: val !== 'none',
+            };
+          })
+        }
       />
       <TextField
         label="Header Button Text"

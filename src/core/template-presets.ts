@@ -784,12 +784,18 @@ export function applyTemplatePresetToBlueprint(
       : {};
   }
 
+  const nextVisibility = {
+    ...(bp.sectionVisibility || {}),
+    navbar: nextOverrides.navStyle !== 'none',
+  };
+
   const nextBlueprint: BusinessBlueprint = {
     ...bp,
     templateId: preset.baseTemplateId,
     templatePresetId: preset.id,
     designOverrides: nextOverrides,
     templateDesignOverrides: scopedOverrides,
+    sectionVisibility: nextVisibility,
     injections: nextInjections,
     templateInjections: scopedInjections,
     updatedAt: new Date().toISOString(),
