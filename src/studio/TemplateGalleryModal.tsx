@@ -21,22 +21,22 @@ import { useEditor } from './engine/EditorContext';
 
 const ARCHITECT_QUICK_PROMPTS = [
   {
-    label: '50/50 Split • No Nav',
+    label: 'Split cover',
     prompt:
       'Headerless 50/50 edge-to-edge photo split with subtle wave lines, circular social icons, and crisp clean typography',
   },
   {
-    label: 'Glass Profile Card',
+    label: 'Glass card',
     prompt:
       'Atmospheric blurred backdrop with circular portrait, frosted glass CTA & social dock, no navbar, and hide FAQ & testimonials',
   },
   {
-    label: 'Bold Typo Poster',
+    label: 'Bold poster',
     prompt:
       'Zero-photo bold kinetic typographic launch poster, no navbar, dot-matrix canvas, and crisp brutalist cards',
   },
   {
-    label: 'Moody Editorial Cover',
+    label: 'Moody cover',
     prompt:
       'Headerless moody full-bleed cover with bold left uppercase display typography, monospace subtitle, inline socials, and focus on portfolio & booking',
   },
@@ -87,6 +87,7 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
   const [keepBrandColors, setKeepBrandColors] = useState<boolean>(Boolean(savedBrandColor));
   const [mounted, setMounted] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
+  const [aiExpanded, setAiExpanded] = useState(false);
   const [saveAiToCustom, setSaveAiToCustom] = useState(false);
   const [isArchitecting, setIsArchitecting] = useState(false);
   const [architectError, setArchitectError] = useState<string | null>(null);
@@ -230,19 +231,14 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
       aria-label="Choose a Website Template"
     >
       <div className="w-full max-w-5xl h-[92dvh] sm:h-auto sm:max-h-[88dvh] bg-white rounded-t-[28px] sm:rounded-3xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 bg-white flex items-start sm:items-center justify-between gap-3 shrink-0">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] font-display tracking-tight">
-                Website Templates
-              </h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#0D5771]/10 text-[#0D5771] text-[10px] font-mono font-bold">
-                12 Designer Styles • Zero Data Loss
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 leading-snug">
-              Switch anytime in 1 tap. All your photos, services, WhatsApp, and pages stay intact.
+        {/* Clean, Calm Header */}
+        <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 bg-white flex items-center justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] font-display tracking-tight">
+              Templates
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Switch anytime — your content stays intact.
             </p>
           </div>
 
@@ -250,14 +246,14 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
             type="button"
             onClick={onClose}
             aria-label="Close templates gallery"
-            className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Category Tabs & Color Preservation Toggle */}
-        <div className="px-4 sm:px-6 py-3 bg-[#F8FAFC] border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
+        <div className="px-5 sm:px-7 py-3 bg-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
             <button
               type="button"
@@ -329,50 +325,36 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
           </button>
         </div>
 
-        {/* Cards Grid + AI Composable Blueprint Architect */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#F8FAFC]/60 space-y-5">
-          {/* Design With AI — Composable Blueprint Architect */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#071C26] via-[#0A2E3D] to-[#0D5771] p-4 sm:p-5 text-white shadow-lg border border-sky-400/20 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                  <CuzmifyAiIcon className="w-4 h-4 text-sky-200" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-xs sm:text-sm font-extrabold font-display tracking-tight">
-                      Design Your Own Layout With AI
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full bg-white/15 text-sky-100 text-[9.5px] font-mono font-bold">
-                      100% Composable Sections
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-sky-100/80 leading-snug mt-0.5">
-                    Describe your vibe, hero style, or which sections to show/hide — AI builds it on our native engine (never broken code).
-                  </p>
-                </div>
-              </div>
-            </div>
-
+        {/* Airy Gallery Body + Whisper-Light AI Bar */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-7 bg-[#F8FAFC] space-y-6">
+          {/* Calm Single-Row AI Style Bar (expands quietly on focus) */}
+          <div className="rounded-2xl bg-white border border-slate-200/90 focus-within:border-[#0D5771]/50 focus-within:ring-4 focus-within:ring-[#0D5771]/8 shadow-2xs transition-all">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleDesignWithAi();
               }}
-              className="flex flex-col sm:flex-row gap-2"
+              className="flex items-center gap-2.5 p-2 sm:p-2.5"
             >
+              <div className="w-8 h-8 rounded-xl bg-[#0D5771]/8 text-[#0D5771] flex items-center justify-center shrink-0">
+                <CuzmifyAiIcon className="w-4 h-4" />
+              </div>
               <input
                 type="text"
                 value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
+                onFocus={() => setAiExpanded(true)}
+                onChange={(e) => {
+                  setAiPrompt(e.target.value);
+                  if (!aiExpanded) setAiExpanded(true);
+                }}
                 disabled={isArchitecting}
-                placeholder="e.g. Headerless 50/50 split with my portrait, soft minimal tone, hide FAQ & testimonials..."
-                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/20 text-xs text-white placeholder:text-sky-100/55 focus:outline-none focus:ring-2 focus:ring-sky-300/60"
+                placeholder="Or describe your own style with AI… (e.g. minimal split layout, soft luxury)"
+                className="flex-1 min-w-0 bg-transparent text-xs sm:text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none py-1.5"
               />
               <button
                 type="submit"
                 disabled={isArchitecting || !aiPrompt.trim()}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-sky-50 disabled:opacity-55 text-[#071C26] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#0D5771] hover:bg-[#094156] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
               >
                 {isArchitecting ? (
                   <>
@@ -381,47 +363,49 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
                   </>
                 ) : (
                   <>
-                    <span>Build Layout</span>
+                    <span>Design</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </>
                 )}
               </button>
             </form>
 
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] font-semibold text-sky-200/75 mr-1">Try:</span>
-                {ARCHITECT_QUICK_PROMPTS.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    disabled={isArchitecting}
-                    onClick={() => {
-                      setAiPrompt(chip.prompt);
-                      void handleDesignWithAi(chip.prompt);
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[10.5px] font-semibold text-sky-50 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
+            {(aiExpanded || aiPrompt.trim().length > 0 || Boolean(architectError)) && (
+              <div className="px-3.5 pb-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] text-slate-400 mr-0.5">Ideas:</span>
+                  {ARCHITECT_QUICK_PROMPTS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      disabled={isArchitecting}
+                      onClick={() => {
+                        setAiPrompt(chip.prompt);
+                        void handleDesignWithAi(chip.prompt);
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-[#0D5771]/10 text-[11px] font-medium text-slate-600 hover:text-[#0D5771] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 cursor-pointer select-none shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={saveAiToCustom}
+                    onChange={(e) => setSaveAiToCustom(e.target.checked)}
+                    className="rounded border-slate-300 accent-[#0D5771] cursor-pointer"
+                  />
+                  <span>Save to My Custom</span>
+                </label>
+
+                {architectError && (
+                  <p className="w-full text-[11px] font-medium text-rose-600 bg-rose-50 border border-rose-200/80 rounded-lg px-3 py-1.5">
+                    {architectError}
+                  </p>
+                )}
               </div>
-
-              <label className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold text-sky-100/90 cursor-pointer select-none shrink-0">
-                <input
-                  type="checkbox"
-                  checked={saveAiToCustom}
-                  onChange={(e) => setSaveAiToCustom(e.target.checked)}
-                  className="rounded border-white/40 accent-sky-300 cursor-pointer"
-                />
-                <span>Also save to My Custom</span>
-              </label>
-            </div>
-
-            {architectError && (
-              <p className="text-[11px] font-semibold text-amber-200 bg-amber-950/50 border border-amber-400/30 rounded-lg px-3 py-1.5">
-                {architectError}
-              </p>
             )}
           </div>
 
@@ -464,7 +448,7 @@ export function TemplateGalleryModal({ isOpen, onClose }: TemplateGalleryModalPr
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredPresets.map((preset) => {
               const isUserCustom = selectedCategory === 'my_custom';
               const isActive = preset.id === activePreset.id;
