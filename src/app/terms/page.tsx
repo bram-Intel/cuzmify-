@@ -18,7 +18,7 @@ export default function TermsOfServicePage() {
             Terms of Service
           </h1>
           <p className="text-sm text-[#64748B]">
-            Last updated: November 25, 2026 • Applies to Cuzmify (by Bram Intel)
+            Last updated: December 18, 2026 • Applies to Cuzmify (cuzmify.com)
           </p>
         </div>
 

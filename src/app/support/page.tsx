@@ -18,7 +18,7 @@ export default function SupportPage() {
             Cuzmify Support
           </h1>
           <p className="text-sm text-[#64748B]">
-            Operated by Bram Intel • Support for Cuzmify Studio &amp; Cuzmify MCP Integrations
+            Official Support for Cuzmify Studio &amp; Cuzmify MCP Integrations
           </p>
         </div>
 
