@@ -537,6 +537,18 @@ describe('Cuzmify MCP Tool Registry & Execution', () => {
     expect(bpTool?.annotations.readOnlyHint).toBe(true);
     expect(inspectTool?.annotations.readOnlyHint).toBe(true);
     expect(delSrvTool?.annotations.destructiveHint).toBe(true);
+    for (const toolName of [
+      'update_business_profile',
+      'customize_template_copy',
+      'customize_template_design',
+      'upsert_page',
+      'configure_booking_form',
+      'configure_seo',
+      'configure_whatsapp',
+    ]) {
+      const t = CUZMIFY_MCP_TOOLS.find((x) => x.name === toolName);
+      expect(t?.annotations.destructiveHint).toBe(true);
+    }
     expect(unpubTool).toBeDefined();
 
     // 4. Origin validation & explicit token detection
@@ -830,5 +842,112 @@ describe('Cuzmify MCP Tool Registry & Execution', () => {
     const remRes = executeBlueprintMcpTool('manage_media_vault', { action: 'remove', assetId: 'm2' }, reordRes.blueprint);
     expect(remRes.ok).toBe(true);
     expect(remRes.blueprint.mediaVault.map((m) => m.id)).toEqual(['m1', 'm3']);
+  });
+
+  it('unlocks curated presets, keepBrandColors, 10 hero shells, headerless navbar sync, textures, card archetypes, and brandColor via MCP', () => {
+    // Verify exact 28 tool count (no surprise new tool names) and destructiveHint compliance on all 7 OpenAI-flagged tools
+    expect(CUZMIFY_MCP_TOOLS).toHaveLength(28);
+    for (const flagged of [
+      'update_business_profile',
+      'customize_template_copy',
+      'customize_template_design',
+      'upsert_page',
+      'configure_booking_form',
+      'configure_seo',
+      'configure_whatsapp',
+    ]) {
+      const def = CUZMIFY_MCP_TOOLS.find((t) => t.name === flagged);
+      expect(def?.annotations.destructiveHint).toBe(true);
+    }
+
+    let bp = createDefaultBlueprint({
+      name: 'Kemi Atelier',
+      templateId: 'editorial-atelier',
+      mediaVault: [
+        { id: 'img-1', url: 'https://example.com/1.jpg', name: 'One', type: 'hero', source: 'upload', addedAt: '' },
+        { id: 'img-2', url: 'https://example.com/2.jpg', name: 'Two', type: 'gallery', source: 'upload', addedAt: '' },
+      ],
+    });
+    bp.bespokeHero = { id: 'bh-1', title: 'Old Bespoke', html: '<div>Old</div>' };
+
+    // 1. Set owner signature brandColor via update_business_profile
+    const profRes = executeBlueprintMcpTool('update_business_profile', { brandColor: '#0d5771' }, bp);
+    expect(profRes.ok).toBe(true);
+    expect(profRes.blueprint.profile.brandColor).toBe('#0D5771');
+    bp = profRes.blueprint;
+
+    // 2. get_site_blueprint exposes brandColor & all 12 curated presets
+    const readRes = executeBlueprintMcpTool('get_site_blueprint', {}, bp);
+    expect(readRes.ok).toBe(true);
+    expect((readRes.data as any).brandColor).toBe('#0D5771');
+    expect((readRes.data as any).enginePrimitives.templatePresets).toHaveLength(12);
+
+    // 3. Apply a curated headerless preset (blush-velvet) with keepBrandColors: true
+    const presetRes = executeBlueprintMcpTool(
+      'switch_template_style',
+      { templateId: 'blush-velvet', keepBrandColors: true },
+      bp
+    );
+    expect(presetRes.ok).toBe(true);
+    expect(presetRes.blueprint.templatePresetId).toBe('blush-velvet');
+    expect(presetRes.blueprint.designOverrides?.heroLayout).toBe('split_bleed');
+    expect(presetRes.blueprint.designOverrides?.navStyle).toBe('none');
+    expect(presetRes.blueprint.sectionVisibility?.navbar).toBe(false);
+    expect(presetRes.blueprint.designOverrides?.accentColor).toBe('#0D5771');
+    expect(presetRes.blueprint.bespokeHero).toBeUndefined();
+    bp = presetRes.blueprint;
+
+    // 4. Re-show navbar via toggle_section_visibility and verify navStyle restores automatically
+    const showNav = executeBlueprintMcpTool('toggle_section_visibility', { section: 'navbar', visible: true }, bp);
+    expect(showNav.ok).toBe(true);
+    expect(showNav.blueprint.sectionVisibility?.navbar).toBe(true);
+    expect(showNav.blueprint.designOverrides?.navStyle).toBe('classic');
+    bp = showNav.blueprint;
+
+    // 5. Customize with all newly unlocked design tokens (avatar_glass, tech_mono, brutalist, wave_lines, heroSlideshow, testimonialsLayout, productsMobileColumns, navStyle=none)
+    const desRes = executeBlueprintMcpTool(
+      'customize_template_design',
+      {
+        heroLayout: 'avatar_glass',
+        fontMood: 'tech_mono',
+        cardStyle: 'brutalist',
+        backgroundPattern: 'wave_lines',
+        navStyle: 'none',
+        heroSlideshow: true,
+        heroSlideshowIntervalSec: 5,
+        testimonialsLayout: 'marquee',
+        productsMobileColumns: 2,
+      },
+      bp
+    );
+    expect(desRes.ok).toBe(true);
+    expect(desRes.blueprint.designOverrides?.heroLayout).toBe('avatar_glass');
+    expect(desRes.blueprint.designOverrides?.fontMood).toBe('tech_mono');
+    expect(desRes.blueprint.designOverrides?.cardStyle).toBe('brutalist');
+    expect(desRes.blueprint.designOverrides?.backgroundPattern).toBe('wave_lines');
+    expect(desRes.blueprint.designOverrides?.navStyle).toBe('none');
+    expect(desRes.blueprint.sectionVisibility?.navbar).toBe(false);
+    expect(desRes.blueprint.designOverrides?.heroSlideshow).toBe(true);
+    expect(desRes.blueprint.designOverrides?.heroSlideshowIntervalSec).toBe(5);
+    expect(desRes.blueprint.designOverrides?.testimonialsLayout).toBe('marquee');
+    expect(desRes.blueprint.designOverrides?.productsMobileColumns).toBe(2);
+
+    // 6. reorder_sections supports products & toggle_section_visibility supports footer
+    const reord = executeBlueprintMcpTool(
+      'reorder_sections',
+      { order: ['hero', 'products', 'services', 'portfolio', 'booking'] },
+      desRes.blueprint
+    );
+    expect(reord.ok).toBe(true);
+    expect(reord.blueprint.designOverrides?.sectionOrder).toEqual(['hero', 'products', 'services', 'portfolio', 'booking']);
+
+    const hideFooter = executeBlueprintMcpTool('toggle_section_visibility', { section: 'footer', visible: false }, reord.blueprint);
+    expect(hideFooter.ok).toBe(true);
+    expect(hideFooter.blueprint.sectionVisibility?.footer).toBe(false);
+
+    // 7. Clear brandColor with empty string
+    const clearBrand = executeBlueprintMcpTool('update_business_profile', { brandColor: '' }, hideFooter.blueprint);
+    expect(clearBrand.ok).toBe(true);
+    expect(clearBrand.blueprint.profile.brandColor).toBeUndefined();
   });
 });

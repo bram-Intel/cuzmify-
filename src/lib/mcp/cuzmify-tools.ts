@@ -31,6 +31,12 @@ import {
   resolveTemplateEngineId,
   TEMPLATE_ENGINES,
 } from '@/core/template-engines';
+import {
+  applyTemplatePresetToBlueprint,
+  detectActivePreset,
+  findTemplatePreset,
+  TEMPLATE_PRESETS,
+} from '@/core/template-presets';
 import { FREE_PLAN_SERVICE_LIMIT } from '@/lib/billing-constants';
 import {
   getAssetPosterUrl,
@@ -142,7 +148,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'update_business_profile',
     description:
       'Partially updates business identity, primary Hero headline and bio, and social media links (name, headline, bio, city, country, currency, email, instagramHandle, socialLinks). Omitted fields remain unchanged. Configured socialLinks render official brand SVG icons in the footer and social_bar blocks.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -159,6 +165,11 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         email: { type: 'string', description: 'Public business contact email.' },
         instagramHandle: { type: 'string', description: 'Instagram username without @.' },
+        brandColor: {
+          type: 'string',
+          description:
+            'Optional owner signature brand accent hex color (e.g. "#C95B7A", "#0D5771") preserved when switching templates with keepBrandColors=true. Pass "" to clear.',
+        },
         logoUrl: {
           type: 'string',
           description: 'Public https:// brand logo URL (rendered automatically in navbar, footer & {{brand_logo}} tokens). Pass "" to remove logo.',
@@ -188,7 +199,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'customize_template_copy',
     description:
       'Partially updates template labels, badges, CTA button labels, and section headings (heroBadge, primaryCta, submitButtonText, servicesHeading, portfolioHeading, enquiryHeading, etc.) without resetting omitted fields.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -212,8 +223,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'customize_template_design',
     description:
-      'Partially updates visual design tokens: brand palette colors, button corners/icons/colors, typography, navbar/hero/services/gallery layouts, organic SVG section transitions (curve, wave, diagonal, glow_blend), card surface styles (glass, elevated, editorial, solid), motion presets (cinematic, editorial, subtle), device-scoped spacing overrides, and optional scoped customCss.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+      'Partially updates visual design tokens: brand palette colors, button corners/icons/colors, 7 typography moods, 10 structural hero shells (including 50/50 split_bleed, avatar_glass, typo_poster, editorial_cover, poster), auto-playing hero slideshow, headerless navStyle="none", 8 card archetypes, 7 pure-CSS background patterns, organic SVG section transitions, testimonials layout, scroll/ambient motion presets, device-scoped spacing overrides, and optional scoped customCss.',
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -247,19 +258,52 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         },
         fontMood: {
           type: 'string',
-          description: 'Typography pairing mood.',
-          enum: ['editorial_serif', 'modern_sans', 'bold_display'],
+          description:
+            'Typography pairing mood: "editorial_serif", "modern_sans", "bold_display", "tech_mono" (Space Grotesk + JetBrains Mono), "soft_luxe" (romantic soft serif), "artistic_grotesk" (high-contrast art display), or "corporate_serif" (executive editorial).',
+          enum: [
+            'editorial_serif',
+            'modern_sans',
+            'bold_display',
+            'tech_mono',
+            'soft_luxe',
+            'artistic_grotesk',
+            'corporate_serif',
+          ],
         },
         heroLayout: {
           type: 'string',
           description:
-            'Hero layout architecture: "full_bleed" (edge-to-edge cinema cover with vignette gradient, floating typography, and scroll cue), "centered" (magazine cover with curved showcase frame), "asymmetric" (editorial offset with floating badge), "split" (2-column), or "minimal_card".',
-          enum: ['split', 'centered', 'full_bleed', 'asymmetric', 'minimal_card'],
+            'Structural Hero shell: "split_bleed" (50/50 edge-to-edge photo split), "avatar_glass" (blurred cover + circular avatar + frosted glass social dock), "typo_poster" (kinetic display typography + radiating strokes), "editorial_cover" (full-bleed moody cover + left editorial copy), "poster" (bold streetwear drop poster), "full_bleed" (cinema cover), "centered" (magazine cover), "asymmetric", "split", or "minimal_card".',
+          enum: [
+            'split',
+            'centered',
+            'full_bleed',
+            'asymmetric',
+            'minimal_card',
+            'poster',
+            'split_bleed',
+            'avatar_glass',
+            'typo_poster',
+            'editorial_cover',
+          ],
+        },
+        heroSlideshow: {
+          type: 'boolean',
+          description: 'Enable smooth automatic multi-photo crossfade slideshow in the Hero banner using Media Vault photos.',
+        },
+        heroSlideshowIntervalSec: {
+          type: 'number',
+          description: 'Seconds between Hero slideshow transitions (3 to 10, default: 4).',
         },
         servicesLayout: {
           type: 'string',
           description: 'Services section structural presentation ("editorial_list", "card_grid", or "compact_menu").',
           enum: ['editorial_list', 'card_grid', 'compact_menu'],
+        },
+        testimonialsLayout: {
+          type: 'string',
+          description: 'Client testimonials layout: "grid" (standard cards), "carousel" (swipeable showcase), or "marquee" (continuous editorial ticker).',
+          enum: ['grid', 'carousel', 'marquee'],
         },
         heroTextAlign: {
           type: 'string',
@@ -319,8 +363,14 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         navStyle: {
           type: 'string',
           description:
-            'Responsive Navbar layout style (all 3 auto-collapse to a mobile drawer on small screens): "classic" (brand left, links center, CTA right), "centered" (editorial centered logo), or "floating_pill" (glassmorphic floating pill bar).',
-          enum: ['classic', 'centered', 'floating_pill'],
+            'Responsive Navbar layout style: "classic" (brand left, links center, CTA right), "centered" (editorial centered logo), "floating_pill" (glassmorphic floating pill bar), or "none" (headerless full-viewport landing mode; automatically syncs sectionVisibility.navbar=false).',
+          enum: ['classic', 'centered', 'floating_pill', 'none'],
+        },
+        backgroundPattern: {
+          type: 'string',
+          description:
+            'Subtle pure-CSS architectural background texture: "none", "wave_lines" (organic flowing contours), "iso_grid" (isometric diamond mesh), "tech_grid" (36px glowing grid), "dot_matrix" (artistic dot field), "silk_mesh" (warm silk gradient), or "editorial_lines" (fine print rules).',
+          enum: ['none', 'wave_lines', 'iso_grid', 'tech_grid', 'dot_matrix', 'silk_mesh', 'editorial_lines'],
         },
         atmosphere: {
           type: 'string',
@@ -376,6 +426,10 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
           type: 'number',
           description: 'Products grid column count on desktop (1-4).',
         },
+        productsMobileColumns: {
+          type: 'number',
+          description: 'Products grid column count on mobile phones (1 or 2).',
+        },
         testimonialsLimit: {
           type: 'number',
           description: 'Maximum number of testimonials displayed (1-12).',
@@ -421,13 +475,13 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         cardStyle: {
           type: 'string',
           description:
-            'Surface elevation style across services, testimonials, FAQs, products, and booking cards: "solid" (default), "glass" (frosted translucent glassmorphism), "elevated" (sculptural depth shadows), or "editorial" (borderless hairline).',
-          enum: ['solid', 'glass', 'elevated', 'editorial'],
+            'Surface archetype across services, testimonials, FAQs, products, and booking cards: "solid", "glass" (frosted glassmorphism), "elevated" (sculptural depth shadows), "editorial" (borderless hairline), "brutalist" (hard-offset art frames), "soft_pill" (plush rounded rose/pastel cards), "framed" (gilded double-hairline gallery frame), or "corporate" (crisp top-accented executive cards).',
+          enum: ['solid', 'glass', 'elevated', 'editorial', 'brutalist', 'soft_pill', 'framed', 'corporate'],
         },
         motionPreset: {
           type: 'string',
           description:
-            'Page motion & atmosphere intensity: "none", "subtle" (default), "editorial" (refined scroll choreography), or "cinematic" (drifting ambient light orbs + smooth scroll entrances + silky media motion).',
+            'Site-wide scroll reveal animation & ambient atmosphere intensity: "none" (static, zero entrance animations), "subtle" (gentle fade-up reveals), "editorial" (staggered smooth choreography), or "cinematic" (drifting ambient light orbs + dramatic scroll entrances + silky media motion).',
           enum: ['none', 'subtle', 'editorial', 'cinematic'],
         },
         resetToDefaults: {
@@ -440,7 +494,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'reorder_sections',
     description:
-      'Set the top-to-bottom section order for the active template (hero, services, portfolio, custom, testimonials, faq, booking). Missing keys are appended automatically.',
+      'Set the top-to-bottom section order for the active template (hero, services, products, portfolio, custom, testimonials, faq, booking). Missing keys are appended automatically.',
     annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -448,7 +502,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         siteId: { type: 'string', description: 'Optional site ID.' },
         order: {
           type: 'array',
-          description: 'Ordered list of section keys: hero, services, portfolio, custom, testimonials, faq, booking.',
+          description: 'Ordered list of section keys: hero, services, products, portfolio, custom, testimonials, faq, booking.',
           items: { type: 'string' },
         },
       },
@@ -520,7 +574,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'upsert_page',
     description:
       'Create or update a dedicated sub-page (e.g. /about, /pricing, /lookbook, /policies, /links) rendered with the active template, auto-linked in the Navbar, and accessible at /<slug> (or /s/<subdomain>/<slug>). Every sub-page supports universal structured sections (split_feature, media_embed, cards, process_steps, checklist, tabs, before_after, stats_strip, social_bar, banner_cta, etc.) plus an optional booking form.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -614,7 +668,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'configure_booking_form',
     description:
       'Configures custom questions shown in the website Booking & Enquiry form (such as Event Venue, Budget Range dropdown, Instagram Handle, or Preferred Time). Pass resetToDefault=true to restore default niche fields.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -672,7 +726,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
     name: 'configure_seo',
     description:
       'Partially updates SSR search engine metadata (metaTitle, metaDescription, keywords, canonicalUrl, ogImageUrl, noIndex) and Schema.org LocalBusiness/Service JSON-LD structured data. Omitted fields remain unchanged.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -701,7 +755,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'toggle_section_visibility',
-    description: 'Non-destructively show or hide a built-in page section (hero, services, portfolio, testimonials, faq, booking) without deleting its underlying data.',
+    description:
+      'Non-destructively show or hide any composable page section (navbar, hero, services, products, portfolio, custom, testimonials, faq, booking, footer) without deleting its underlying data. Hiding "navbar" cleanly switches the site into headerless mode.',
     annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -709,8 +764,8 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         siteId: { type: 'string', description: 'Optional site ID.' },
         section: {
           type: 'string',
-          description: 'Target section ID.',
-          enum: ['hero', 'services', 'portfolio', 'testimonials', 'faq', 'booking'],
+          description: 'Target composable section ID.',
+          enum: ['navbar', 'hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking', 'footer'],
         },
         visible: { type: 'boolean', description: 'True to display section, false to hide it.' },
       },
@@ -835,7 +890,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'switch_template_style',
     description:
-      'Switches the active visual template engine (editorial-atelier, noir-showcase, or modern-studio) while preserving all website content and per-template design overrides.',
+      'Switches the active visual template engine or applies any of Cuzmify’s 12 curated designer presets (blush-velvet 50/50 split, zen-minimal glass profile card, artistic-studio typo poster, executive-slate editorial cover, midnight-pulse techy cyber, obsidian-cinema dark cinema, freedom-street streetwear drop, emerald-luxe heritage, sunset-bistro hospitality, royal-couture runway, editorial-atelier, modern-studio, or noir-showcase) losslessly while preserving 100% of owner content.',
     annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -843,8 +898,27 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
         siteId: { type: 'string', description: 'Optional site ID (external MCP).' },
         templateId: {
           type: 'string',
-          description: 'Target template engine ID.',
-          enum: ['editorial-atelier', 'noir-showcase', 'modern-studio'],
+          description: 'Target base engine ID or curated designer preset ID.',
+          enum: [
+            'editorial-atelier',
+            'noir-showcase',
+            'modern-studio',
+            'blush-velvet',
+            'midnight-pulse',
+            'artistic-studio',
+            'zen-minimal',
+            'obsidian-cinema',
+            'executive-slate',
+            'freedom-street',
+            'emerald-luxe',
+            'sunset-bistro',
+            'royal-couture',
+          ],
+        },
+        keepBrandColors: {
+          type: 'boolean',
+          description:
+            'When true, preserves the owner brand accent color (profile.brandColor or current accentColor) and matching dark/light palette polarity while applying the new template layout.',
         },
       },
       required: ['templateId'],
@@ -878,7 +952,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'configure_whatsapp',
     description: 'Partially updates WhatsApp booking phone number, pre-filled enquiry template, or floating chat widget settings. Omitted fields remain unchanged.',
-    annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
+    annotations: DESTRUCTIVE_ANNOTATIONS,
     inputSchema: {
       type: 'object',
       properties: {
@@ -954,7 +1028,7 @@ export const CUZMIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'publish_site',
     description:
-      'Publish the website live (`status: "live"`) to its public `/s/<subdomain>` URL so clients can view and submit bookings. Edits saved while live update immediately; edits made in draft stay private until publish_site is called. To take a live site back offline, call unpublish_site.',
+      'Publish the current draft blueprint live (`status: "live"`) to its public `https://<subdomain>.cuzmify.com` (or connected custom domain) URL so clients can view updates and submit bookings. Edits remain safely in draft until publish_site is called. To take a live site back offline, call unpublish_site.',
     annotations: MUTATE_IDEMPOTENT_ANNOTATIONS,
     inputSchema: {
       type: 'object',
@@ -1142,6 +1216,7 @@ export function executeBlueprintMcpTool(
   switch (toolName) {
     case 'get_site_blueprint': {
       const inspection = inspectRenderedSite(bp, options?.siteMeta);
+      const activePreset = detectActivePreset(bp);
       const isExplicitSiteLookup = typeof args.siteId === 'string' && args.siteId.trim().length > 0;
       const maskDigits = (val: string) => {
         const clean = val.trim();
@@ -1158,8 +1233,12 @@ export function executeBlueprintMcpTool(
           bio: inspection.copyMetrics.subheadline,
           nicheId: bp.nicheId,
           templateId: inspection.template.id,
+          templatePresetId: activePreset.id,
+          templatePresetName: activePreset.name,
           templateName: inspection.template.name,
           templateTagline: inspection.template.tagline,
+          brandColor: bp.profile.brandColor || '',
+          savedCustomTemplatesCount: (bp.savedCustomTemplates || []).length,
           currency: bp.profile.currency,
           city: bp.profile.city,
           country: bp.profile.country,
@@ -1218,6 +1297,13 @@ export function executeBlueprintMcpTool(
             socialIcons: Object.keys(CZ_SOCIAL_ICONS),
             uiIcons: Object.keys(CZ_UI_ICONS),
             customSectionLayouts: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
+            templatePresets: TEMPLATE_PRESETS.map((p) => ({
+              id: p.id,
+              name: p.name,
+              vibe: p.vibe,
+              heroLayout: p.previewMeta.heroStyle,
+              navStyle: p.previewMeta.navStyle,
+            })),
             interactiveAttributes: [
               'data-cz-tabs',
               'data-cz-filter-group',
@@ -1283,6 +1369,13 @@ export function executeBlueprintMcpTool(
             socialIcons: Object.keys(CZ_SOCIAL_ICONS),
             uiIcons: Object.keys(CZ_UI_ICONS),
             customSectionLayouts: [...BLUEPRINT_CUSTOM_SECTION_LAYOUTS],
+            templatePresets: TEMPLATE_PRESETS.map((p) => ({
+              id: p.id,
+              name: p.name,
+              vibe: p.vibe,
+              heroLayout: p.previewMeta.heroStyle,
+              navStyle: p.previewMeta.navStyle,
+            })),
             interactiveAttributes: [
               'data-cz-tabs',
               'data-cz-filter-group',
@@ -1334,6 +1427,18 @@ export function executeBlueprintMcpTool(
       if (typeof args.instagramHandle === 'string' && args.instagramHandle.trim()) {
         bp.profile.instagramHandle = args.instagramHandle.trim().replace(/^@/, '').slice(0, 40);
         updated.push(`@${bp.profile.instagramHandle}`);
+      }
+      if (typeof args.brandColor === 'string') {
+        if (!args.brandColor.trim()) {
+          delete bp.profile.brandColor;
+          updated.push('brandColorCleared');
+        } else {
+          const brandHex = normalizeSafeHex(args.brandColor);
+          if (brandHex) {
+            bp.profile.brandColor = brandHex;
+            updated.push(`brandColor=${brandHex}`);
+          }
+        }
       }
       if (typeof args.logoUrl === 'string') {
         const cleanLogo = args.logoUrl.trim().slice(0, 500);
@@ -1525,13 +1630,29 @@ export function executeBlueprintMcpTool(
         nextDesign.customCss = args.customCss.trim().slice(0, 6000);
         changed.push(nextDesign.customCss ? 'customCss' : 'cleared customCss');
       }
-      if (args.fontMood === 'editorial_serif' || args.fontMood === 'modern_sans' || args.fontMood === 'bold_display') {
+      if (
+        args.fontMood === 'editorial_serif' ||
+        args.fontMood === 'modern_sans' ||
+        args.fontMood === 'bold_display' ||
+        args.fontMood === 'tech_mono' ||
+        args.fontMood === 'soft_luxe' ||
+        args.fontMood === 'artistic_grotesk' ||
+        args.fontMood === 'corporate_serif'
+      ) {
         nextDesign.fontMood = args.fontMood;
         changed.push(`font=${args.fontMood}`);
       }
       if (args.servicesLayout === 'editorial_list' || args.servicesLayout === 'card_grid' || args.servicesLayout === 'compact_menu') {
         nextDesign.servicesLayout = args.servicesLayout;
         changed.push(`servicesLayout=${args.servicesLayout}`);
+      }
+      if (
+        args.testimonialsLayout === 'grid' ||
+        args.testimonialsLayout === 'carousel' ||
+        args.testimonialsLayout === 'marquee'
+      ) {
+        nextDesign.testimonialsLayout = args.testimonialsLayout;
+        changed.push(`testimonialsLayout=${args.testimonialsLayout}`);
       }
 
       // Breakpoint-isolatable layout, padding, hero & grid properties (all / mobile / tablet / desktop)
@@ -1540,10 +1661,27 @@ export function executeBlueprintMcpTool(
         args.heroLayout === 'centered' ||
         args.heroLayout === 'full_bleed' ||
         args.heroLayout === 'asymmetric' ||
-        args.heroLayout === 'minimal_card'
+        args.heroLayout === 'minimal_card' ||
+        args.heroLayout === 'poster' ||
+        args.heroLayout === 'split_bleed' ||
+        args.heroLayout === 'avatar_glass' ||
+        args.heroLayout === 'typo_poster' ||
+        args.heroLayout === 'editorial_cover'
       ) {
         targetSlice.heroLayout = args.heroLayout;
+        if (bp.bespokeHero) {
+          delete bp.bespokeHero;
+        }
         changed.push(`${scope}:heroLayout=${args.heroLayout}`);
+      }
+      if (typeof args.heroSlideshow === 'boolean') {
+        targetSlice.heroSlideshow = args.heroSlideshow;
+        changed.push(`${scope}:heroSlideshow=${args.heroSlideshow}`);
+      }
+      if (typeof args.heroSlideshowIntervalSec === 'number' && !Number.isNaN(args.heroSlideshowIntervalSec)) {
+        const secs = Math.min(10, Math.max(3, Math.round(args.heroSlideshowIntervalSec)));
+        targetSlice.heroSlideshowIntervalSec = secs;
+        changed.push(`${scope}:heroSlideshowInterval=${secs}s`);
       }
       if (args.heroTextAlign === 'left' || args.heroTextAlign === 'center') {
         targetSlice.heroTextAlign = args.heroTextAlign;
@@ -1608,9 +1746,30 @@ export function executeBlueprintMcpTool(
         targetSlice.servicesColumns = cols;
         changed.push(`${scope}:servicesCols=${cols}`);
       }
-      if (args.navStyle === 'classic' || args.navStyle === 'centered' || args.navStyle === 'floating_pill') {
+      if (
+        args.navStyle === 'classic' ||
+        args.navStyle === 'centered' ||
+        args.navStyle === 'floating_pill' ||
+        args.navStyle === 'none'
+      ) {
         nextDesign.navStyle = args.navStyle;
+        bp.sectionVisibility = {
+          ...(bp.sectionVisibility || {}),
+          navbar: args.navStyle !== 'none',
+        };
         changed.push(`navStyle=${args.navStyle}`);
+      }
+      if (
+        args.backgroundPattern === 'none' ||
+        args.backgroundPattern === 'wave_lines' ||
+        args.backgroundPattern === 'iso_grid' ||
+        args.backgroundPattern === 'tech_grid' ||
+        args.backgroundPattern === 'dot_matrix' ||
+        args.backgroundPattern === 'silk_mesh' ||
+        args.backgroundPattern === 'editorial_lines'
+      ) {
+        nextDesign.backgroundPattern = args.backgroundPattern;
+        changed.push(`backgroundPattern=${args.backgroundPattern}`);
       }
       if (
         args.atmosphere === 'none' ||
@@ -1686,6 +1845,11 @@ export function executeBlueprintMcpTool(
         nextDesign.productsColumns = cols;
         changed.push(`productsColumns=${cols}`);
       }
+      if (typeof args.productsMobileColumns === 'number' && !Number.isNaN(args.productsMobileColumns)) {
+        const cols = Math.min(2, Math.max(1, Math.round(args.productsMobileColumns)));
+        nextDesign.productsMobileColumns = cols;
+        changed.push(`productsMobileColumns=${cols}`);
+      }
       if (typeof args.testimonialsLimit === 'number' && !Number.isNaN(args.testimonialsLimit)) {
         const limit = Math.min(12, Math.max(1, Math.round(args.testimonialsLimit)));
         nextDesign.testimonialsLimit = limit;
@@ -1718,7 +1882,11 @@ export function executeBlueprintMcpTool(
         args.cardStyle === 'solid' ||
         args.cardStyle === 'glass' ||
         args.cardStyle === 'elevated' ||
-        args.cardStyle === 'editorial'
+        args.cardStyle === 'editorial' ||
+        args.cardStyle === 'brutalist' ||
+        args.cardStyle === 'soft_pill' ||
+        args.cardStyle === 'framed' ||
+        args.cardStyle === 'corporate'
       ) {
         nextDesign.cardStyle = args.cardStyle;
         changed.push(`cardStyle=${args.cardStyle}`);
@@ -1760,7 +1928,7 @@ export function executeBlueprintMcpTool(
 
     case 'reorder_sections': {
       const activeTpl = resolveTemplateEngineId(bp.templateId);
-      const validKeys = ['hero', 'services', 'portfolio', 'custom', 'testimonials', 'faq', 'booking'];
+      const validKeys = ['hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking'];
       const rawOrder = Array.isArray(args.order) ? args.order : [];
       const cleaned = Array.from(
         new Set(
@@ -2509,13 +2677,26 @@ export function executeBlueprintMcpTool(
     }
 
     case 'toggle_section_visibility': {
-      const valid = ['hero', 'services', 'portfolio', 'testimonials', 'faq', 'booking'];
+      const valid = ['navbar', 'hero', 'services', 'products', 'portfolio', 'custom', 'testimonials', 'faq', 'booking', 'footer'];
       const sec = String(args.section || '').trim().toLowerCase();
       if (!valid.includes(sec)) {
         return { ok: false, blueprint: bp, changeSummary: 'Invalid section name', error: `Section must be one of: ${valid.join(', ')}` };
       }
       const visible = Boolean(args.visible);
       bp.sectionVisibility = { ...(bp.sectionVisibility || {}), [sec]: visible };
+      if (sec === 'navbar') {
+        const activeTpl = resolveTemplateEngineId(bp.templateId);
+        const scopedMap: Record<string, TemplateDesignOverrides> = { ...(bp.templateDesignOverrides || {}) };
+        const curOv: TemplateDesignOverrides = { ...(scopedMap[activeTpl] || bp.designOverrides || {}) };
+        if (!visible) {
+          curOv.navStyle = 'none';
+        } else if (curOv.navStyle === 'none') {
+          curOv.navStyle = activeTpl === 'noir-showcase' ? 'floating_pill' : 'classic';
+        }
+        scopedMap[activeTpl] = curOv;
+        bp.templateDesignOverrides = scopedMap;
+        bp.designOverrides = curOv;
+      }
       bp.updatedAt = new Date().toISOString();
       return {
         ok: true,
@@ -2772,7 +2953,46 @@ export function executeBlueprintMcpTool(
 
     case 'switch_template_style': {
       const prevTpl = resolveTemplateEngineId(bp.templateId);
-      const resolved = resolveTemplateEngineId(String(args.templateId || 'editorial-atelier'));
+      const rawId = String(args.templateId || 'editorial-atelier').trim().toLowerCase();
+      const keepBrandColors = Boolean(args.keepBrandColors);
+      const BASE_ENGINE_IDS = new Set(['editorial-atelier', 'noir-showcase', 'modern-studio']);
+      const matchedPreset = findTemplatePreset(rawId);
+      const resolved = resolveTemplateEngineId(rawId);
+      const isSpecializedPreset = !BASE_ENGINE_IDS.has(rawId) && Boolean(matchedPreset);
+      const isResettingFromSpecializedPreset =
+        BASE_ENGINE_IDS.has(rawId) &&
+        resolved === prevTpl &&
+        Boolean(bp.templatePresetId && bp.templatePresetId !== rawId);
+
+      const previewImageUrl = options?.siteMeta?.id
+        ? `https://cuzmify.com/api/sites/${options.siteMeta.id}/preview-image`
+        : undefined;
+      const previewPolicy =
+        'Only reference the user real Cuzmify liveUrl, previewImageUrl, or mediaItems. Never search the web or display Dribbble or third-party website screenshots as previews of this site.';
+
+      if (isSpecializedPreset || isResettingFromSpecializedPreset) {
+        const { blueprint: appliedBp, preset } = applyTemplatePresetToBlueprint(bp, rawId, { keepBrandColors });
+        if (appliedBp.bespokeHero) {
+          delete appliedBp.bespokeHero;
+        }
+        return {
+          ok: true,
+          blueprint: appliedBp,
+          changeSummary: `Switched template style to ${preset.name} (${preset.vibe})${keepBrandColors ? ' keeping brand colors' : ''}`,
+          data: {
+            templateId: appliedBp.templateId,
+            templatePresetId: preset.id,
+            templateName: preset.name,
+            vibe: preset.vibe,
+            keepBrandColors,
+            designOverrides: appliedBp.designOverrides || {},
+            previewImageUrl,
+            previewPolicy,
+          },
+        };
+      }
+
+      const prevOverrides = bp.templateDesignOverrides?.[prevTpl] || bp.designOverrides || {};
       const scopedMap: Record<string, TemplateDesignOverrides> = { ...(bp.templateDesignOverrides || {}) };
       const scopedInjMap: Record<string, Partial<Record<BlueprintSlotId, string>>> = {
         ...(bp.templateInjections || {}),
@@ -2789,8 +3009,25 @@ export function executeBlueprintMcpTool(
         }
         bp.templateInjections = scopedInjMap;
         bp.injections = scopedInjMap[resolved] ? { ...scopedInjMap[resolved] } : {};
+        if (bp.bespokeHero) {
+          delete bp.bespokeHero;
+        }
+        if (bp.designOverrides.navStyle === 'none') {
+          bp.sectionVisibility = { ...(bp.sectionVisibility || {}), navbar: false };
+        } else if (bp.sectionVisibility?.navbar === false) {
+          bp.sectionVisibility = { ...(bp.sectionVisibility || {}), navbar: true };
+        }
+      }
+      if (keepBrandColors) {
+        const savedBrandAccent = bp.profile?.brandColor || prevOverrides.accentColor;
+        if (savedBrandAccent) {
+          bp.designOverrides = { ...(bp.designOverrides || {}), accentColor: savedBrandAccent };
+          scopedMap[resolved] = { ...bp.designOverrides };
+          bp.templateDesignOverrides = scopedMap;
+        }
       }
       bp.templateId = resolved;
+      delete bp.templatePresetId;
       bp.updatedAt = new Date().toISOString();
       return {
         ok: true,
@@ -2798,13 +3035,11 @@ export function executeBlueprintMcpTool(
         changeSummary: `Switched template style to ${TEMPLATE_ENGINES[resolved].name}`,
         data: {
           templateId: resolved,
+          templatePresetId: resolved === 'noir-showcase' ? 'obsidian-cinema' : resolved,
           templateName: TEMPLATE_ENGINES[resolved].name,
           designOverrides: bp.designOverrides || {},
-          previewImageUrl: options?.siteMeta?.id
-            ? `https://cuzmify.com/api/sites/${options.siteMeta.id}/preview-image`
-            : undefined,
-          previewPolicy:
-            'Only reference the user real Cuzmify liveUrl, previewImageUrl, or mediaItems. Never search the web or display Dribbble or third-party website screenshots as previews of this site.',
+          previewImageUrl,
+          previewPolicy,
         },
       };
     }
